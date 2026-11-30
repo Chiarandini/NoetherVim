@@ -193,6 +193,12 @@ return {
     -- cursor line. Default: 15.
     -- surround = { reach = 15 },
 
+    -- The dashboard menu shows each entry's key and name. true puts a Nerd
+    -- Font icon before each, a bundle's entries included; a table does too,
+    -- with your own icons by entry key, e.g. { f = "F", q = "Q" }.
+    -- Default: false.
+    -- dashboard = { icons = true },
+
 
     -- ── Toggle feedback ───────────────────────────────────────────────────────
     -- Channel for the confirmation message shown when a bracket-prefix toggle

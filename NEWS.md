@@ -4,6 +4,13 @@ Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
 where they are listed.
 
+## 2026-11-30
+
+- **The dashboard menu has no icons:** each entry shows its key and
+  name. `dashboard = { icons = true }` in `lua/user/config.lua` brings
+  NoetherVim's back, and `icons = { f = "F", q = "Q" }` shows them with
+  yours in place for those entries.
+
 ## 2026-11-16
 
 - **`cs` and `ds` stay near the cursor:** with no pair around the cursor

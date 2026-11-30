@@ -36,6 +36,16 @@ local function _header()
 	return vim.o.columns >= 87 and _wordmark or _wordmark_narrow
 end
 
+--- `dashboard.icons` from lua/user/config.lua: `true` keeps each entry's
+--- icon, a table keeps them and puts yours in by entry key, anything else
+--- drops the icon column. Off by default: the glyphs need a Nerd Font, and
+--- a menu of keys and names reads the same without one.
+---@return boolean|table<string, string>
+local function icons()
+	local v = vim.tbl_get(require("noethervim.config").get(), "dashboard", "icons")
+	return (v == true or type(v) == "table") and v or false
+end
+
 --- The key that opens Lazy from anywhere, read from the live keymaps so a
 --- rebind of yours is what the dashboard names.
 ---@return string?
@@ -69,12 +79,21 @@ return {
 						{ icon = "󰈆 ", key = "q", desc = "Quit",               action = ":qa" },
 					},
 				},
-				-- Run by snacks at each opening, after your keymaps exist: the
-				-- Lazy entry names the key that opens it from anywhere.
+				-- Run by snacks at each opening, on a copy of these options and
+				-- after your keymaps and every bundle's entries exist: the Lazy
+				-- entry names the key that opens it from anywhere, and the icons
+				-- follow `dashboard.icons`. An entry without one gets no icon
+				-- column from snacks, rather than a blank one.
 				config = function(opts)
-					local key = lazy_key()
-					for _, item in ipairs(key and opts.preset.keys or {}) do
-						if item.action == ":Lazy" then item.desc = ("Lazy  (%s anywhere)"):format(key) end
+					local key, want = lazy_key(), icons()
+					local keys = opts.preset.keys
+					for _, item in ipairs(type(keys) == "table" and keys or {}) do
+						if key and item.action == ":Lazy" then item.desc = ("Lazy  (%s anywhere)"):format(key) end
+						if not want then
+							item.icon = nil
+						elseif type(want) == "table" and type(want[item.key]) == "string" then
+							item.icon = want[item.key]
+						end
 					end
 				end,
 				sections = {

@@ -603,7 +603,16 @@ Current keys: ~
                                   cursor line.
                                   `0` keeps every pair to the cursor
                                   line. Default: `15`.
-    `q_close`                       `{ [ft] = true | false }`: filetypes
+    `dashboard.icons`               The icon before each dashboard
+                                  entry. `true` shows NoetherVim's, a
+                                  bundle's entries included; they are
+                                  Nerd Font glyphs. A table shows them
+                                  too, with yours in place by entry key:
+                                  `{ f = "F", s = "S" }`. An icon may
+                                  leave out the trailing space.
+                                  Default: `false`, no icons. See
+                                  |noethervim-dashboard|.
+    `q_close`                     `{ [ft] = true | false }`: filetypes
                                   where a bare `q` closes the window.
                                   `true` adds one, `false` removes one
                                   of the defaults; `oil = true` is the
@@ -1464,8 +1473,19 @@ The startup dashboard: ~
 `l` opens lazy.nvim, as `<C-w>ll` does from anywhere; `.` opens Oil
 on the working directory, as `:e .` does. `:Dashboard` brings it back
 later without closing your buffers. A bundle can add an
-entry (named-sessions adds Sessions). It is a snacks.nvim feature, turned
-off in its options: >lua
+entry (named-sessions adds Sessions).
+
+The entries show no icons. `dashboard.icons` in `lua/user/config.lua`
+puts them in, NoetherVim's or your own by entry key: >lua
+    -- lua/user/config.lua: NoetherVim's icons
+    return { dashboard = { icons = true } }
+    -- or NoetherVim's, with your own for f and q
+    return { dashboard = { icons = { f = "F", q = "Q" } } }
+<
+While it is off, no entry shows an icon, not even one you give an entry
+in your own snacks spec. See |noethervim-user-config-data|.
+
+The dashboard is a snacks.nvim feature, turned off in its options: >lua
     -- lua/user/plugins/snacks.lua
     return { "folke/snacks.nvim", opts = { dashboard = { enabled = false } } }
 <

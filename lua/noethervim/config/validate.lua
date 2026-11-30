@@ -10,7 +10,8 @@
 local M = {}
 
 --- The shape of `lua/user/config.lua`. A string is the `vim.validate`
---- type of a value; a table is the schema of a nested table. Add a key here
+--- type of a value, and a list of them its permitted types; any other
+--- table is the schema of a nested table. Add a key here
 --- when adding a user-facing option per `dev-docs/bundle-development.md` §5.
 local SCHEMA = {
   colorscheme             = "string",
@@ -41,6 +42,9 @@ local SCHEMA = {
   },
   surround = {
     reach = "number",
+  },
+  dashboard = {
+    icons = { "boolean", "table" },
   },
   q_close           = "table",
   toggle_feedback   = "string",
@@ -84,7 +88,7 @@ local function walk(prefix, cfg, schema, errors, unknowns)
     local name = prefix .. tostring(key)
     if expected == nil then
       if unknowns then unknowns[#unknowns + 1] = name end
-    elseif type(expected) == "table" then
+    elseif type(expected) == "table" and not vim.islist(expected) then
       if not (value == false and MAY_BE_FALSE[name]) then
         if type(value) ~= "table" then
           errors[#errors + 1] = ("user.config.%s: expected table, got %s"):format(name, type(value))
@@ -133,6 +137,17 @@ local function check(cfg, want_unknowns)
       elseif type(v) ~= "boolean" then
         errors[#errors + 1] = ("user.config.profiles.conservative.%s: expected true or false (a filetype), got %s")
           :format(tostring(key), type(v))
+      end
+    end
+  end
+
+  -- `dashboard.icons`: entry keys mapped to the icon each shows.
+  local icons = vim.tbl_get(cfg, "dashboard", "icons")
+  if type(icons) == "table" then
+    for _, key in ipairs(sorted_keys(icons)) do
+      if type(icons[key]) ~= "string" then
+        errors[#errors + 1] = ("user.config.dashboard.icons.%s: expected an icon string, got %s")
+          :format(tostring(key), type(icons[key]))
       end
     end
   end
