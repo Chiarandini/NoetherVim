@@ -6,6 +6,14 @@ where they are listed.
 
 ## 2026-12-11
 
+- **`<LocalLeader>ll` is VimTeX's again:** it starts latexmk watching
+  the project, so each save rebuilds the PDF, and pressing it again
+  stops it. It used to build once and then rebuild on every save from
+  then on, with no way to stop that from `<LocalLeader>ll`.
+  `:VimtexStop` and `:VimtexStopAll` are VimTeX's own again too. To
+  build only when asked, set
+  `vim.g.vimtex_compiler_latexmk = { continuous = 0 }` in
+  `lua/user/options.lua`.
 - **A plugin's snippet file can no longer be edited by accident:** a
   snippet file a plugin installed through lazy.nvim opens read-only and
   not modifiable, from the snippet pickers, `:e` or `gf` alike, where

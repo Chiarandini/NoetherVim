@@ -230,38 +230,25 @@ return {
         [[Package hyperref Warning: Token not allowed in a PDF string]],
       }
 
-      -- Two deliberate departures from VimTeX, both worth knowing about:
-      --
-      -- `continuous = 0` compiles once per `<LocalLeader>ll` instead of
-      -- leaving a latexmk process watching the file. VimTeX's default is 1.
-      -- One-shot keeps a large project from rebuilding on every keystroke-
-      -- triggered write, at the cost of having to ask for each build.
-      --
       -- `_ = -lualatex` compiles everything with LuaLaTeX rather than letting
       -- VimTeX pick from the document. LuaLaTeX handles fontspec and unicode
       -- maths that pdflatex cannot, and is slower for documents that need
-      -- neither.
+      -- neither. Override it in `lua/user/options.lua`, which runs after
+      -- this.
       --
-      -- Override either in `user/plugins/`; they are ordinary `vim.g` values.
-      vim.g.vimtex_compiler_latexmk = { continuous = 0 }
+      -- The compile keys are VimTeX's own: `<LocalLeader>ll` starts latexmk
+      -- watching the project and pressing it again stops it,
+      -- `<LocalLeader>lk` stops it too, and `<LocalLeader>lS` builds once.
+      -- This bundle used to set `continuous = 0` and rebuild on save from an
+      -- autocmd once a first build had run. That was the watcher again, minus
+      -- `.bib` and other non-buffer changes, and it cost `<LocalLeader>ll`
+      -- its off switch, which every VimTeX user reaches for. To build only on
+      -- request, set `vim.g.vimtex_compiler_latexmk = { continuous = 0 }`.
       vim.g.vimtex_compiler_latexmk_engines = { ["_"] = "-lualatex" }
       -- Subfile projects (subfiles.cls) start in local mode: compiling from
       -- a chapter builds that chapter's standalone PDF, not the whole book.
       -- :VimtexToggleMain switches the buffer to the full project (and back).
       vim.g.vimtex_subfile_start_local = 1
-      vim.api.nvim_create_autocmd("BufWritePost", {
-        pattern  = "*.tex",
-        callback = function()
-          local vimtex = vim.b.vimtex
-          if vimtex and vimtex.compiler then
-            local status = vimtex.compiler.status
-            if status == 2 or status == 3 then
-              vim.cmd("VimtexCompile")
-            end
-          end
-        end,
-        desc = "Auto-compile on save ONLY if VimTeX compiler was started",
-      })
 
       -- ── VimTeX compile lifecycle hooks (deferred until a tex file opens) ──
       -- vimtex itself loads at startup (lazy = false) for inverse-search
@@ -289,9 +276,12 @@ return {
             return pick and pick.state or nil
           end
 
+          -- CompileStarted fires once, when latexmk starts. A watcher's
+          -- rebuilds after a save fire only Compiling, so timing from
+          -- CompileStarted alone reports every rebuild as 0.0s.
           vim.api.nvim_create_autocmd("User", {
             group   = vt_group,
-            pattern = "VimtexEventCompileStarted",
+            pattern = { "VimtexEventCompileStarted", "VimtexEventCompiling" },
             callback = function()
               local state = current_state_pair()
               if state and type(state.tex) == "string" then
@@ -308,7 +298,7 @@ return {
 
           vim.api.nvim_create_autocmd("User", {
             group   = vt_group,
-            pattern = { "VimtexEventCompiling", "VimtexEventCompileStopped", "VimtexEventCompileFailed" },
+            pattern = { "VimtexEventCompileStopped", "VimtexEventCompileFailed" },
             callback = function()
               vstatus.invalidate()
               -- bang = refresh every window's statusline, not just the
@@ -417,56 +407,14 @@ return {
             end, { desc = "open compiled PDF in the system viewer" })
           end
 
-          -- Stopping: vimtex's stop() is a no-op unless a compile is
-          -- mid-run, which with single-shot latexmk (continuous = 0) it
-          -- almost never is, so the BufWritePost auto-compile above would
-          -- keep re-firing forever. Wrap the stop entry points to mark the
-          -- project stopped (status 0, vimtex's stopped-state); the
-          -- auto-compile stands down and the next manual compile re-arms
-          -- it. Both the commands and the <plug> mappings need wrapping:
-          -- <localleader>lk maps to <plug>(vimtex-stop), which calls
-          -- vimtex#compiler#stop() directly, bypassing :VimtexStop.
-          local function statusline_refresh()
-            pcall(function() require("noethervim.lib.latex.status").invalidate() end)
-            pcall(vim.cmd.redrawstatus, { bang = true })
-          end
-
-          local function stop_project()
-            if vim.fn.exists("b:vimtex") == 0 then return end
-            if vim.api.nvim_eval("b:vimtex.compiler.is_running()") == 1 then
-              vim.fn["vimtex#compiler#stop"]()
-            else
-              vim.notify("vimtex: on-save auto-compile disarmed")
-            end
-            vim.cmd("let b:vimtex.compiler.status = 0")
-            statusline_refresh()
-          end
-
-          local function stop_all_projects()
-            vim.fn["vimtex#compiler#stop_all"]()
-            vim.cmd([[
-              for st in vimtex#state#list_all()
-                let st.compiler.status = 0
-              endfor
-              unlet! st
-            ]])
-            statusline_refresh()
-            vim.notify("vimtex: all projects stopped, on-save auto-compile disarmed")
-          end
-
-          vim.api.nvim_buf_create_user_command(ev.buf, "VimtexStop", stop_project,
-            { desc = "stop compilation and on-save auto-compile" })
-          vim.api.nvim_buf_create_user_command(ev.buf, "VimtexStopAll", stop_all_projects,
-            { desc = "stop all compilation and on-save auto-compile" })
-          vim.keymap.set("n", "<plug>(vimtex-stop)", stop_project, { buffer = ev.buf })
-          vim.keymap.set("n", "<plug>(vimtex-stop-all)", stop_all_projects, { buffer = ev.buf })
-
           -- ── Forward search is only as current as the last compile ──────
           -- SyncTeX maps source lines as they were when the PDF was built.
-          -- With `continuous = 0` above, nothing rebuilds unless asked, so a
-          -- PDF can sit hours behind the buffer; the viewer then lands where
-          -- the cursor's line number used to be. That is silent, and it looks
-          -- exactly like a broken viewer configuration.
+          -- Once latexmk is no longer watching the project -- it was stopped,
+          -- or never started, or `continuous = 0` builds only on request --
+          -- nothing rebuilds, so a PDF can sit hours behind the buffer; the
+          -- viewer then lands where the cursor's line number used to be.
+          -- That is silent, and it looks exactly like a broken viewer
+          -- configuration.
           --
           -- Say so before syncing anyway, and name the key that fixes it.
           -- Resolved from the live keymap table rather than written as `\ll`,
@@ -484,23 +432,32 @@ return {
               vim.api.nvim_replace_termcodes(best, true, true, true))
           end
 
-          --- Why forward search may miss, or nil when it should be accurate.
+          --- Why forward search may miss, or nil when it should be accurate,
+          --- and whether a compile would fix it.
           ---
           --- The file to compare against is the SyncTeX map rather than the
           --- PDF. They come apart: a run can refresh the PDF and leave the
           --- `.synctex.gz` from an earlier one, and forward search reads the
           --- map. Fall back to the PDF only when there is no map to check.
+          ---@return string|nil reason
+          ---@return boolean compile_fixes
           local function sync_drift()
-            -- A build in flight is about to make all of this current. Saying
-            -- the PDF is behind during the seconds a compile takes is how a
-            -- warning becomes noise, because the on-save auto-compile means
-            -- the normal editing loop passes through this state every time.
-            local running_ok, running = pcall(vim.fn.eval, "b:vimtex.compiler.is_running()")
-            if running_ok and running == 1 then return nil end
-
+            -- latexmk builds the file on disk, watching or not, so unsaved
+            -- edits are behind any PDF. Saving fixes this, not compiling.
             if vim.bo[ev.buf].modified then
-              return "this buffer has unsaved changes"
+              return "this buffer has unsaved changes", false
             end
+
+            -- While latexmk runs -- watching the project, or partway through
+            -- a build -- it is about to make all of this current, since a
+            -- save reaches the PDF within seconds. Saying the PDF is behind
+            -- in that window is how a warning becomes noise: the normal
+            -- editing loop passes through it on every save. A build that
+            -- failed is already reported, by the statusline and the
+            -- quickfix list, and `<LocalLeader>ll` here would stop the
+            -- watcher rather than rebuild.
+            local running_ok, running = pcall(vim.fn.eval, "b:vimtex.compiler.is_running()")
+            if running_ok and running == 1 then return nil, false end
 
             local function output(ext)
               local ok, path = pcall(vim.fn.eval,
@@ -513,27 +470,34 @@ return {
             local map = output("synctex.gz")
             local built = map or output("pdf")
             -- Nothing compiled at all is vimtex's message to give, not ours.
-            if not built then return nil end
+            if not built then return nil, false end
 
             local src = vim.api.nvim_buf_get_name(ev.buf)
             local edited = src ~= "" and vim.uv.fs_stat(src) or nil
-            if not edited or edited.mtime.sec <= built.mtime then return nil end
+            if not edited or edited.mtime.sec <= built.mtime then return nil, false end
 
             local mins = math.floor((edited.mtime.sec - built.mtime) / 60)
             local age = mins < 1 and "less than a minute"
               or mins < 60 and (mins .. (mins == 1 and " minute" or " minutes"))
               or (math.floor(mins / 60) .. (mins < 120 and " hour" or " hours"))
             return (map and "the SyncTeX data is " or "the PDF is ")
-              .. age .. " behind this file"
+              .. age .. " behind this file", true
           end
 
           -- Overriding the command covers the key too: vimtex defines
           -- `<plug>(vimtex-view)` as `:VimtexView<cr>`, and the command is
           -- resolved when the mapping runs.
+          --
+          -- `:silent VimtexView` is a caller syncing on its own schedule, as
+          -- noethervim-tex's follow mode does on every cursor movement. It
+          -- gets no warning: unsaved changes would repeat one per line moved.
           vim.api.nvim_buf_create_user_command(ev.buf, "VimtexView", function(a)
-            local drift = sync_drift()
+            local drift, compile_fixes
+            if not (a.smods.silent or a.smods.emsg_silent) then
+              drift, compile_fixes = sync_drift()
+            end
             if drift then
-              local key = compile_key()
+              local key = compile_fixes and compile_key()
               vim.notify(
                 ("forward search may be off: %s%s"):format(
                   drift, key and (" (" .. key .. " rebuilds it)") or ""),

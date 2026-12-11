@@ -2018,10 +2018,10 @@ These keymaps activate only in their respective filetype, except for the
     `:VimtexToggleMain` Switch between compiling the current subfile
                        and the full project. Subfile projects
                        (`subfiles.cls`) start in subfile mode
-    `:VimtexStop`       Stop compilation AND disarm the on-save
-                       auto-compile for the project; the next manual
-                       compile re-arms it. `:VimtexStopAll` does the
-                       same for every open project
+    `<LocalLeader>ll`   VimTeX's own compile key, unchanged: starts
+                       latexmk watching the project, so each save
+                       rebuilds the PDF, and stops it when pressed
+                       again. The rest are at |vimtex-default-mappings|
     Note: SearchLeader+t lists this file's headings in a picker (markdown
     and org files too). To list your own sectioning commands, give each a
     depth in a user override: >lua
@@ -2321,6 +2321,8 @@ VimTeX compile indicator (latex bundle): ~
     `stdpath('state')/noethervim/vimtex_baseline.json`). On success the
     compile duration is sent to fidget under the `vimtex` group; the
     statusline shows a persistent `compiled ✓` until the next compile.
+    A trailing `↻` means latexmk is watching the project and rebuilds
+    on each save; `<LocalLeader>ll` stops it.
 
 Snippet jump indicator: ~
 

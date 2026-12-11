@@ -123,21 +123,20 @@ return {
 }
 ```
 
-## Compilation is on request, and the PDF follows the cursor
+## The PDF rebuilds on save, and follows the cursor
 
-VimTeX compiles with `latexmk` once per request rather than continuously
-(`continuous = 0`, against VimTeX's own default of 1), so a large project does
-not rebuild on every write. `<LocalLeader>ll` runs a build,
-`<LocalLeader>lv` jumps the viewer to the cursor, and `<LocalLeader>lf` makes
-the viewer follow the cursor as you move, so the PDF behaves like a second
-view of the document rather than something you check on.
+`<LocalLeader>ll` starts `latexmk` watching the project, so every save
+rebuilds the PDF, and pressing it again stops it. `<LocalLeader>lv` jumps the
+viewer to the cursor, and `<LocalLeader>lf` makes the viewer follow the cursor
+as you move, so the PDF behaves like a second view of the document rather than
+something you check on.
 
 That last one is off until asked for, per buffer: a forward search is a
 viewer round-trip, and paying it on every cursor movement all session is a
 cost most editing does not want.
 
-The cost of building on request is that the PDF drifts behind the source, and
-SyncTeX resolves against the line numbers it recorded at the last build. So
+Once nothing is watching, the PDF drifts behind the source, and SyncTeX
+resolves against the line numbers it recorded at the last build. So
 `<LocalLeader>lv` checks first, and says how far behind the PDF is rather than
 jumping somewhere plausible and wrong.
 

@@ -24,22 +24,19 @@ Table of contents:
 `<LocalLeader>` is `,` by default, and VimTeX's commands live under
 `<LocalLeader>l`.
 
-    `,ll`   compile
+    `,ll`   start compiling, or stop if it is running
     `,lk`   stop compiling
     `,le`   the error and warning list
     `,lt`   the table of contents
 
-The compile model is worth stating, because it differs from VimTeX's own
-default. `,ll` compiles **once** rather than leaving a process watching the
-file. After that first compile, saving the file recompiles it. So the habit
-is: `,ll` once when you sit down, then just write and save.
-
-`:VimtexStop` ends compilation and disarms that on-save rebuild; the next
-manual `,ll` re-arms it. `:VimtexStopAll` does it for every open project.
+`,ll` starts `latexmk` watching the document, so every save recompiles it,
+until you press `,ll` again. So the habit is: `,ll` once when you sit down,
+then just write and save. A `↻` in the statusline means it is watching.
+`,lS` compiles once without watching.
 
 Documents are compiled with LuaLaTeX, which handles `fontspec` and unicode
-mathematics that pdflatex cannot. Both that and the one-shot behavior are
-ordinary `vim.g` values you can override in `lua/user/plugins/`.
+mathematics that pdflatex cannot. It is an ordinary `vim.g` value you can
+override in `lua/user/options.lua`.
 
 Fill in the key that compiles the document:
 

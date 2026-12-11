@@ -72,20 +72,19 @@ navigation, and a math spell dictionary of about a thousand terms.
 
 VimTeX handles compilation. Open a `.tex` file and:
 
-- `<LocalLeader>ll`: build once with latexmk. Nothing watches the file
-  afterwards, so a large book does not rebuild on every keystroke-triggered
-  write; press it again when you want the PDF caught up. A second press while
-  a build is running stops it.
+- `<LocalLeader>ll`: start latexmk watching the file, so every save rebuilds
+  the PDF; press it again to stop. `<LocalLeader>lS` builds once without
+  watching.
 - `<LocalLeader>lv`: open the PDF in your viewer and jump it to the cursor.
 - `<LocalLeader>lc`: clean auxiliary files.
 - `<LocalLeader>le`: show the error/warning log if compilation fails.
 
-Because builds happen on request, the PDF can fall behind the source, and
-SyncTeX maps the line numbers as they were at the last build. When that is the
-case, `<LocalLeader>lv` says so before jumping, naming the key that rebuilds:
+Once nothing is watching, the PDF can fall behind the source, and SyncTeX maps
+the line numbers as they were at the last build. When that is the case,
+`<LocalLeader>lv` says so before jumping, naming the key that rebuilds:
 
 ```
-forward search may be off: the PDF is 13 minutes behind this file (\ll rebuilds it)
+forward search may be off: the PDF is 13 minutes behind this file (,ll rebuilds it)
 ```
 
 Forward search (jump from `.tex` cursor to PDF location) and reverse
@@ -339,6 +338,14 @@ workflows covered in this document:
 -- ~/.config/nvim/lua/user/keymaps.lua
 vim.keymap.set("n", "<LocalLeader>c", "<Plug>(vimtex-compile)",
     { desc = "Compile (custom)" })
+```
+
+**Build only when asked,** if a large book rebuilding on every save is too
+much. `<LocalLeader>ll` then builds once, and nothing watches the file:
+
+```lua
+-- ~/.config/nvim/lua/user/options.lua
+vim.g.vimtex_compiler_latexmk = { continuous = 0 }
 ```
 
 **Point the preamble library somewhere else,** if you keep shared macros

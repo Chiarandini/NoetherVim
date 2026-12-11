@@ -326,7 +326,7 @@ local pdf_filetypes = {
 ---   * a label when both parent and subfile states are visible
 ---   * a rough percent from the cached last successful PDF size
 ---   * the quickfix error count after a failure
----   * a small ↻ marker when continuous mode (`-pvc`) is active
+---   * a small ↻ marker while latexmk is watching (continuous mode, `-pvc`)
 --- The "compiled in N.Ns" notification goes through fidget; the bar keeps
 --- "compiled ✓" until the next compile starts.
 ---@param ctx noethervim.SegmentCtx
@@ -341,7 +341,15 @@ function M.compile(ctx)
   if pick.parent_compiling and pick.sub_compiling then tag = "[parent+sub] "
   elseif pick.role == "parent" then tag = "[parent] "
   elseif pick.role == "sub" then tag = "[subfile] " end
-  local continuous = compiler and tonumber(compiler.continuous) == 1 and " ↻" or ""
+  -- The `continuous` flag is configuration: after a single-shot build
+  -- (`<LocalLeader>lS`) it still reads 1 with nothing running. The marker
+  -- means latexmk is watching, so it needs the job to be alive too.
+  -- jobpid() raises once the job has exited; VimTeX's is_running() tests
+  -- the same way, without a Vimscript call on every redraw.
+  local watching = compiler and tonumber(compiler.continuous) == 1
+    and type(compiler.job) == "number"
+    and pcall(vim.fn.jobpid, compiler.job)
+  local continuous = watching and " ↻" or ""
   if status == 1 then
     return { { tag .. M.progress_label(state) .. " " .. icons.text .. continuous, { fg = palette.orange } } }
   elseif status == 2 then
