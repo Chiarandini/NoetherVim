@@ -48,6 +48,7 @@ local SCHEMA = {
   },
   q_close           = "table",
   toggle_feedback   = "string",
+  tool_warnings     = { "boolean", "table" },
   snippets_disabled = "table",
   keymaps           = "table",
   lsp               = "table",
@@ -148,6 +149,18 @@ local function check(cfg, want_unknowns)
       if type(icons[key]) ~= "string" then
         errors[#errors + 1] = ("user.config.dashboard.icons.%s: expected an icon string, got %s")
           :format(tostring(key), type(icons[key]))
+      end
+    end
+  end
+
+  -- `tool_warnings`: tools by the name the startup warning gives them,
+  -- each `false` to silence it (or `true`, the default).
+  local tools = cfg.tool_warnings
+  if type(tools) == "table" then
+    for _, key in ipairs(sorted_keys(tools)) do
+      if type(key) ~= "string" or type(tools[key]) ~= "boolean" then
+        errors[#errors + 1] = ("user.config.tool_warnings.%s: expected a tool name set to false, got %s")
+          :format(tostring(key), type(key) ~= "string" and "a list entry" or type(tools[key]))
       end
     end
   end

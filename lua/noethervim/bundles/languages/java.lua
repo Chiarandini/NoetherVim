@@ -5,7 +5,7 @@
 ---       a workspace directory of its own. With the debug bundle also enabled
 ---       it loads the Java debug and test jars into the server, which is what
 ---       makes breakpoints and the JUnit adapter work.
----@requires exe=java label="a JDK 25 or newer"
+---@requires exe=java label="a JDK 25 or newer" ft=java
 ---          why="jdtls 1.63 and later run on 25; the project it indexes may target older"
 ---          install="https://adoptium.net/"
 ---@requires note="Maven or Gradle"

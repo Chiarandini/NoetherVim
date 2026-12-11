@@ -6,6 +6,7 @@
 ---       preview inline. With the test bundle also enabled, registers the
 ---       Jest and Vitest adapters.
 ---@requires exe=node label="Node.js"
+---          ft=javascript,typescript,javascriptreact,typescriptreact,vue,svelte,css,scss,less
 ---          why="the ts_ls, cssls and eslint servers Mason installs"
 ---          install="https://nodejs.org/"
 ---@requires exe=npm label="npm"

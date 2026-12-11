@@ -6,7 +6,8 @@
 ---       reactivated per project. With the debug bundle also enabled, registers
 ---       the debugpy adapter against that same environment; with the test
 ---       bundle, the neotest-python adapter.
----@requires exe=python3 label="Python 3" why="virtual-environment discovery"
+---@requires exe=python3 label="Python 3" ft=python
+---          why="virtual-environment discovery"
 ---          install="https://www.python.org/downloads/"
 ---@requires note="debugpy"
 ---          why="stepping through Python, when the debug bundle is also enabled"

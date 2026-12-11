@@ -210,6 +210,15 @@ return {
     -- toggle_feedback = "echo",
 
 
+    -- ── Missing tools ─────────────────────────────────────────────────────────
+    -- A bundle you enabled that needs a tool you have not installed says so,
+    -- once a session: latexmk on the first tex file, gh or tmux when Neovim
+    -- starts with no file to open. `false` silences that warning; a table
+    -- silences only the tools it names, by the name the warning gives them.
+    -- :checkhealth noethervim reports missing tools either way.
+    -- tool_warnings = { latexmk = false },
+
+
     -- ── Key sets ──────────────────────────────────────────────────────────────
     -- Switch off a whole set of NoetherVim's keys. `remaps` is every key that
     -- changes what one of Vim's or Neovim's own keys does (j, k, s, ;, n,

@@ -60,12 +60,17 @@ M.CATEGORIES = {
 ---@field why? string             what stops working without it
 ---@field install? string         how to get it
 ---@field optional? boolean       degrades gracefully rather than breaking
+---@field ft? string[]            the filetypes it is for (`ft=tex,plaintex`); absent for a tool the whole session uses
 ---
 --- `note` covers requirements that cannot be probed from Neovim: a shared
 --- library a plugin links against, "the REPL binary for your language", a
 --- vault path. Health reports them as info rather than pass/fail. They are
 --- declared here anyway because the alternative is what the old prose lists
 --- did, which is lose them.
+---
+--- `ft` decides when a missing required tool is named at startup
+--- (noethervim.catalog.requires): one for a filetype on the first file of
+--- that type, one without on a plain `nvim` with no file to open.
 
 ---@class noethervim.BundleMeta
 ---@field name string
@@ -123,6 +128,7 @@ local function parse_requires(line, lnum, acc)
     why = f.why,
     install = f.install,
     optional = f.optional == 'true',
+    ft = f.ft and vim.split(f.ft, ',', { trimempty = true }) or nil,
   }
 end
 
@@ -203,6 +209,29 @@ function M.scan(bundles_dir)
     out[#out + 1] = M.parse(entry.path, entry.name, entry.category)
   end
   return out
+end
+
+--- The directory the bundles live in, or nil when NoetherVim is not on the
+--- runtimepath.
+---@return string?
+function M.dir()
+  local init = vim.api.nvim_get_runtime_file('lua/noethervim/init.lua', false)[1]
+  return init and vim.fs.joinpath(vim.fn.fnamemodify(init, ':h'), 'bundles') or nil
+end
+
+--- The bundles that are on, as a set of `<category>.<name>`.
+--- lazy.core.config.spec.modules is the authoritative list of what was
+--- imported during lazy.setup(). Per-plugin spec._.module / spec._.imported
+--- do not exist; reading them returns nil for every plugin.
+---@return table<string, true>
+function M.enabled()
+  local set = {}
+  local ok, lazy_cfg = pcall(require, 'lazy.core.config')
+  for _, mod in ipairs(ok and lazy_cfg.spec and lazy_cfg.spec.modules or {}) do
+    local key = mod:match('^noethervim%.bundles%.(.+)$')
+    if key then set[key] = true end
+  end
+  return set
 end
 
 --- Parse a single bundle by its `<category>.<name>` key, as used by

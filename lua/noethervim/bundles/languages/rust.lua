@@ -6,10 +6,10 @@
 ---       lspconfig entry is needed. With the test bundle also enabled, cargo
 ---       tests run through neotest; with the debug bundle, it loads debug
 ---       targets from rust-analyzer once an adapter is installed.
----@requires exe=rust-analyzer label="rust-analyzer"
+---@requires exe=rust-analyzer label="rust-analyzer" ft=rust
 ---          why="every rustaceanvim feature"
 ---          install="rustup component add rust-analyzer"
----@requires exe=cargo label="Cargo"
+---@requires exe=cargo label="Cargo" ft=rust
 ---          why="building and running from the editor"
 ---          install="https://rustup.rs/"
 ---@requires exe=cargo-nextest label="cargo-nextest"

@@ -4,6 +4,16 @@ Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
 where they are listed.
 
+## 2026-12-11
+
+- **A missing tool is named where it matters:** when a bundle you enabled
+  needs a tool that is not installed, a warning says so once a session,
+  with what it is for and how to install it: `latexmk` on the first tex
+  file, `gh` or `tmux` when Neovim starts with no file to open. Tools a
+  bundle marks optional are left out. To silence it, set
+  `tool_warnings = { latexmk = false }` in `lua/user/config.lua` for one
+  tool, or `tool_warnings = false` for all.
+
 ## 2026-11-30
 
 - **The dashboard menu has no icons:** each entry shows its key and

@@ -5,7 +5,7 @@
 ---       math spell dictionary from noethervim-tex, label and heading
 ---       pickers, BibTeX citations, and clipboard image paste. Set
 ---       vim.g.vimtex_view_method to choose a PDF viewer.
----@requires exe=latexmk label="latexmk"
+---@requires exe=latexmk label="latexmk" ft=tex,plaintex
 ---          why="compiling documents through VimTeX"
 ---          install="ships with TeX Live and MacTeX"
 ---@requires exe=pdflatex label="pdflatex"

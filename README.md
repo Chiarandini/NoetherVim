@@ -115,7 +115,10 @@ sudo dnf install neovim ripgrep fd-find
 Some bundles need tools you install yourself. Optional extras are left out
 here; `:checkhealth noethervim` reports the full picture for the bundles you
 actually enabled, and every bundle file lists its own requirements in its
-header.
+header. A bundle you enabled that cannot work without a missing tool also
+says so, once a session, where it matters: `latexmk` on the first `.tex`
+file, `gh` when Neovim starts with no file to open. `tool_warnings` in
+`lua/user/config.lua` silences it.
 
 <details>
 <summary>Bundles: extra tooling</summary>

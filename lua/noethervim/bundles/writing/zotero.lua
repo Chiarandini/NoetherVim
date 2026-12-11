@@ -5,9 +5,11 @@
 ---       running. For LaTeX it complements the latex bundle rather than
 ---       replacing it.
 ---@requires app=Zotero label="Zotero"
+---          ft=tex,plaintex,markdown,quarto,typst,org,asciidoc
 ---          why="the citation picker reads its local database"
 ---          install="https://www.zotero.org/"
 ---@requires exe=sqlite3 label="sqlite3"
+---          ft=tex,plaintex,markdown,quarto,typst,org,asciidoc
 ---          why="sqlite.lua opens the Zotero database through it"
 ---          install="preinstalled on macOS and most Linux distributions"
 -- NoetherVim bundle: Zotero

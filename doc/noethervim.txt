@@ -637,6 +637,19 @@ Current keys: ~
                                   cmdline message (still recorded in
                                   `:messages`). `"off"` suppresses the
                                   message entirely.
+    `tool_warnings`                 A bundle you enabled that needs a
+                                  tool you have not installed says so,
+                                  once a session: a tool for a filetype
+                                  (`latexmk` for tex) on the first file
+                                  of that type, one the whole session
+                                  uses (`gh`, `tmux`) when Neovim starts
+                                  with no file to open. `false` silences
+                                  it; `{ latexmk = false }` silences one
+                                  tool, by the name the warning gives
+                                  it. Tools a bundle marks optional are
+                                  never named, and `:checkhealth
+                                  noethervim` reports missing tools
+                                  either way. Default: `true`.
     `lsp`                           `{ [name] = false }` drops
                                   NoetherVim's settings for a language
                                   server. See |noethervim-user-lsp|.
@@ -1050,6 +1063,15 @@ commands, and requirements) in its header comment. Browse them with
 
                                                   *noethervim-test-adapters*
 Test bundle: ~
+
+When a bundle you enabled needs a tool that is not installed, a warning
+names it, with what it is for and how to install it. It comes where the
+tool matters: a tool for a filetype (`latexmk` for tex) on the first file
+of that type, so `nvim paper.tex` says so and a `git commit` does not;
+one the whole session uses (`gh`, `tmux`) when Neovim starts with no file
+to open. It comes once a session, each session until the tool is there,
+or until `tool_warnings` in `lua/user/config.lua` silences it
+(|noethervim-user-config-data|).
 
 Keymaps live under `<Leader>t`, the sibling of `<Leader>d` for debug: ~
 

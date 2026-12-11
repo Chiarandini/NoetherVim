@@ -292,6 +292,16 @@ function M.setup(opts)
   -- session without a UI, which could not show it.
   if #vim.api.nvim_list_uis() > 0 then require("noethervim.catalog.recommend").setup() end
 
+  -- A bundle you enabled that needs a tool you have not installed says so
+  -- where it matters: on the first file the tool is for, or on a start with
+  -- no file to open (noethervim.catalog.requires). At VeryLazy: it reads each
+  -- enabled bundle's header, which startup need not wait for.
+  vim.api.nvim_create_autocmd("User", {
+    pattern = "VeryLazy",
+    once = true,
+    callback = function() require("noethervim.catalog.requires").setup() end,
+  })
+
   -- Registrations units need from the start, in id order, once NoetherVim
   -- itself is set up.
   local startup = M._host.startup or {}

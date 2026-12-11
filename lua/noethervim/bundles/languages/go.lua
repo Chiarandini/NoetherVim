@@ -4,7 +4,7 @@
 ---       edit struct tags, implement interfaces, fill structs, and run tests
 ---       by file or by function from the editor. With the test bundle also
 ---       enabled, registers the neotest-golang adapter.
----@requires exe=go label="Go toolchain"
+---@requires exe=go label="Go toolchain" ft=go,gomod,gowork,gotmpl
 ---          why="building, testing and every go.nvim command"
 ---          install="https://go.dev/dl/"
 ---@requires exe=dlv label="Delve"
