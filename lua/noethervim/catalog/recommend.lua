@@ -35,15 +35,11 @@ local by_ft
 
 local function scan()
   by_ft = {}
-  local init = vim.api.nvim_get_runtime_file("lua/noethervim/init.lua", false)[1]
-  if not init then return end
-  local enabled, done = {}, offered()
-  for _, mod in ipairs(require("lazy.core.config").spec.modules or {}) do
-    local key = mod:match("^noethervim%.bundles%.(.+)$")
-    if key then enabled[key] = true end
-  end
-  local bundles = vim.fn.fnamemodify(init, ":h") .. "/bundles"
-  for _, meta in ipairs(require("noethervim.catalog.meta").scan(bundles)) do
+  local catalog = require("noethervim.catalog.meta")
+  local bundles = catalog.dir()
+  if not bundles then return end
+  local enabled, done = catalog.enabled(), offered()
+  for _, meta in ipairs(catalog.scan(bundles)) do
     local key = meta.category .. "." .. meta.name
     if meta.recommended and not enabled[key] and not done[key] then
       for _, ft in ipairs(meta.recommended) do
@@ -54,28 +50,14 @@ local function scan()
   end
 end
 
---- Wrap `text` to `width` columns.
-local function wrap(text, width)
-  local lines, line = {}, ""
-  for word in text:gmatch("%S+") do
-    if #line + #word + 1 > width and line ~= "" then
-      table.insert(lines, line)
-      line = word
-    else
-      line = line == "" and word or (line .. " " .. word)
-    end
-  end
-  if line ~= "" then table.insert(lines, line) end
-  return lines
-end
-
 ---@param meta noethervim.BundleMeta
 local function show(meta)
+  local notice = require("noethervim.util.notice")
   local key = meta.category .. "." .. meta.name
   mark(key)
   local width = math.min(68, vim.o.columns - 8)
   local lines = { ("The %s bundle is not enabled. It adds:"):format(meta.name), "" }
-  vim.list_extend(lines, wrap(meta.about or meta.desc or "", width))
+  vim.list_extend(lines, notice.wrap(meta.about or meta.desc or "", width))
   vim.list_extend(lines, {
     "",
     "<CR>   show the change to init.lua that enables it",
@@ -83,28 +65,13 @@ local function show(meta)
     "",
     "This shows once.",
   })
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  vim.bo[buf].bufhidden = "wipe"
-  local win = vim.api.nvim_open_win(buf, true, {
-    relative = "editor", style = "minimal", border = "rounded",
-    title = " NoetherVim ", title_pos = "center",
-    width = width + 2, height = #lines,
-    row = math.floor((vim.o.lines - #lines) / 2) - 1,
-    col = math.floor((vim.o.columns - width - 2) / 2),
+  notice.float({
+    lines = lines,
+    width = width,
+    keys = { { "<CR>", function()
+      require("noethervim.catalog.toggle").enable(meta.category, meta.name)
+    end, desc = "review and enable the bundle" } },
   })
-  vim.wo[win].wrap = true
-  local function close()
-    if vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
-  end
-  vim.keymap.set("n", "<CR>", function()
-    close()
-    require("noethervim.catalog.toggle").enable(meta.category, meta.name)
-  end, { buf = buf, nowait = true, desc = "review and enable the bundle" })
-  for _, lhs in ipairs({ "<Esc>", "q" }) do
-    vim.keymap.set("n", lhs, close, { buf = buf, nowait = true, desc = "close" })
-  end
 end
 
 --- Offer the first not-yet-offered bundle that recommends itself for `ft`.

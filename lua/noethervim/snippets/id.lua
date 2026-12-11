@@ -30,9 +30,19 @@ local function canonical(path)
   return path and (vim.uv.fs_realpath(path) or vim.fs.normalize(path)) or nil
 end
 
+local roots_cache, roots_tick
+
 --- Plugin roots, longest first so a checkout nested inside another root is
 --- attributed to the inner one.
+---
+--- Kept for one turn of the event loop. A picker names every loaded snippet
+--- in one go, and each name would otherwise resolve every plugin directory
+--- again; `vim.uv.now()` is the loop's cached time, so it changes only
+--- between turns, after which a plugin added or removed is seen again.
 local function plugin_roots()
+  if roots_cache and roots_tick == vim.uv.now() then
+    return roots_cache
+  end
   local ok, lazy_config = pcall(require, 'lazy.core.config')
   if not ok then
     return {}
@@ -49,8 +59,11 @@ local function plugin_roots()
   table.sort(roots, function(a, b)
     return #a.dir > #b.dir
   end)
+  roots_cache, roots_tick = roots, vim.uv.now()
   return roots
 end
+
+local owners, owners_tick = {}, nil
 
 --- Owner of a snippet file, and the path within it.
 ---
@@ -61,6 +74,22 @@ end
 --- @return string owner  a lazy plugin name, or 'config', or 'absolute'
 --- @return string rel
 function M.owner(path)
+  -- Kept for one turn of the event loop, like the plugin roots: every
+  -- snippet of a file asks about the same path, and each answer costs a
+  -- realpath call.
+  if owners_tick ~= vim.uv.now() then owners, owners_tick = {}, vim.uv.now() end
+  local hit = owners[path]
+  if hit then return hit[1], hit[2] end
+  local owner, rel = M._owner(path)
+  owners[path] = { owner, rel }
+  return owner, rel
+end
+
+--- `owner`, uncached.
+---@param path string
+---@return string owner
+---@return string rel
+function M._owner(path)
   local target = canonical(path) or path
   for _, root in ipairs(plugin_roots()) do
     if target == root.dir or vim.startswith(target, root.dir .. '/') then
@@ -114,8 +143,9 @@ end
 --- This is deliberately not what the stored file is indexed by. A line moves
 --- whenever anything is inserted above the snippet, so a key built from one
 --- goes stale on an edit that changed nothing about the snippet. Records are
---- stored as a list and matched with `resolve`, which treats the line as a
---- tie-break rather than part of the match.
+--- stored as a list and matched by noethervim.snippets.store, which treats
+--- the line as a tie-break rather than part of the match, and skips the
+--- invalidated husks a file reload leaves behind.
 --- @param id noethervim.SnippetIdentity
 --- @return string
 function M.key(id)
@@ -125,51 +155,43 @@ function M.key(id)
   )
 end
 
---- The live snippet an identity refers to.
+--- Which of the snippets sharing its trigger in its file `snip` is, counted
+--- in the order the file writes them, and how many there are: `iff` for
+--- prose and `iff` for maths are the 1st and 2nd of 2.
 ---
---- The line is a hint, not part of the match. It moves whenever anything is
---- inserted above the snippet, and a disable that evaporated because the
---- reader added a comment would be a bug, not a feature. So the line only
---- breaks a tie between snippets that are otherwise identical, and callers are
---- expected to write back the line they resolved to.
----
---- WHY INVALIDATED SNIPPETS ARE SKIPPED
---- Saving a snippet file does not replace its snippets, it adds new ones and
---- marks the old ones invalidated; both sit in the collection until LuaSnip
---- next collects. Matching the dead one looks like success and does nothing,
---- because it is already hidden and nothing reads it any more, while the live
---- snippet it was superseded by stays switched on.
---- @param id noethervim.SnippetIdentity
---- @param candidates table[] snippets to search, all of `id.ft`
---- @return table|nil snip
---- @return string|nil reason
-function M.resolve(id, candidates)
+--- WHY A COUNT AND NOT THE LINE
+--- A line moves whenever anything is added above the snippet, and two
+--- snippets of one trigger sit a few lines apart, so a line hint that goes
+--- stale by exactly that gap names the other one. Their order in the file
+--- holds through any such edit, and changes only when the file adds or
+--- removes a snippet with that same trigger.
+--- @param snip table
+--- @param ft string
+--- @param list? table[] snippets of `ft` to count among; all loaded ones by default
+--- @return integer nth its place, 0 when it has no recorded source
+--- @return integer total how many share the trigger in its file
+function M.nth(snip, ft, list)
+  local me = M.identity(snip, ft)
+  if not me then return 0, 0 end
+  if not list then
+    local ls = require('luasnip')
+    list = vim.list_extend(vim.list_extend({}, ls.get_snippets(ft) or {}),
+      ls.get_snippets(ft, { type = 'autosnippets' }) or {})
+  end
   local same = {}
-  for _, snip in ipairs(candidates) do
-    if snip.trigger == id.trigger and not snip.invalidated then
-      local other = M.identity(snip, id.ft)
-      if other and other.owner == id.owner and other.file == id.file then
-        table.insert(same, { snip = snip, line = other.line })
+  for _, other in ipairs(list) do
+    if not other.invalidated and other.trigger == snip.trigger then
+      local o = M.identity(other, ft)
+      if o and o.owner == me.owner and o.file == me.file then
+        same[#same + 1] = { snip = other, line = o.line or 0 }
       end
     end
   end
-
-  if #same == 0 then
-    return nil, 'no snippet with that trigger in that file'
+  table.sort(same, function(a, b) return a.line < b.line end)
+  for i, entry in ipairs(same) do
+    if entry.snip == snip then return i, #same end
   end
-  if #same == 1 then
-    return same[1].snip
-  end
-  for _, entry in ipairs(same) do
-    if entry.line == id.line then
-      return entry.snip
-    end
-  end
-  -- Several share the trigger and none sits on the recorded line, so the file
-  -- was edited enough that saying which one was meant is guesswork.
-  return nil,
-    ('%d snippets share this trigger in %s and none is on line %s')
-      :format(#same, id.file, tostring(id.line))
+  return 0, #same
 end
 
 return M

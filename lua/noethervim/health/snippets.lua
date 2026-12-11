@@ -16,6 +16,63 @@ local function edit_snippets_key()
     vim.api.nvim_replace_termcodes(best, true, true, true))
 end
 
+--- Whether `require(mod)` would find something, without running it: loaded
+--- already, on the runtimepath, in a plugin lazy.nvim manages (loaded or
+--- not), or on package.path. A plugin whose bundle is off is not managed,
+--- and so does not count.
+---@param mod string
+---@return boolean
+local function resolvable(mod)
+  if package.loaded[mod] or package.preload[mod] then return true end
+  local rel = (mod:gsub("%.", "/"))
+  local tails = { ".lua", "/init.lua" }
+  for _, tail in ipairs(tails) do
+    if #vim.api.nvim_get_runtime_file("lua/" .. rel .. tail, false) > 0 then return true end
+  end
+  local ok, lazy_config = pcall(require, "lazy.core.config")
+  for _, plugin in pairs(ok and lazy_config.plugins or {}) do
+    for _, tail in ipairs(tails) do
+      if plugin.dir and vim.uv.fs_stat(plugin.dir .. "/lua/" .. rel .. tail) then return true end
+    end
+  end
+  return package.searchpath(mod, package.path) ~= nil
+    or package.searchpath(mod, package.cpath) ~= nil
+end
+
+--- Why LuaSnip cannot load a snippet file of yours, or nil when it can as
+--- far as can be told without running it: a syntax error, or a `require` of
+--- a module nothing installed provides.
+---@param path string
+---@return string[]? advice
+local function unloadable(path)
+  local _, err = loadfile(path)
+  if err then return { err } end
+  local src = table.concat(vim.fn.readfile(path), "\n")
+  local ok, parser = pcall(vim.treesitter.get_string_parser, src, "lua")
+  if not ok then return nil end
+  local query = vim.treesitter.query.parse("lua", [[
+    (function_call
+      name: (identifier) @fn (#eq? @fn "require")
+      arguments: (arguments (string content: (string_content) @mod)))
+  ]])
+  local missing = {}
+  for id, node in query:iter_captures(parser:parse()[1]:root(), src) do
+    if query.captures[id] == "mod" then
+      local mod = vim.treesitter.get_node_text(node, src)
+      if not resolvable(mod) and not vim.tbl_contains(missing, mod) then
+        missing[#missing + 1] = mod
+      end
+    end
+  end
+  if #missing == 0 then return nil end
+  return {
+    ("It requires %s, which nothing installed provides.")
+      :format(table.concat(vim.tbl_map(function(m) return "`" .. m .. "`" end, missing), ", ")),
+    "A snippet copied from a plugin needs that plugin. If you turned off the",
+    "bundle that installs it, turn it back on, or delete the copies that use it.",
+  }
+end
+
 -- ── Snippets ──────────────────────────────────────────────────────────
 local function snippets()
   -- What is loaded, from where, and whether any trigger arrived twice. The
@@ -113,17 +170,26 @@ local function snippets()
     -- ago is indistinguishable from one that never loaded, and this is the
     -- only place that tells the two apart.
     local store_ok, store = pcall(require, "noethervim.snippets.store")
+    --- A record by what it names: the trigger, or the whole file.
+    local function named(rec)
+      return rec.trigger and ("`%s`"):format(rec.trigger)
+        or ("every snippet in %s"):format(vim.fn.fnamemodify(rec.file or "?", ":t"))
+    end
     if store_ok then
       local audit_ok, report = pcall(store.audit)
       if audit_ok and report then
-        local total = report.off_config + report.off_toggle
+        local total = report.off_config + report.off_toggle + report.off_replaced
         if total == 0 and report.on_override == 0 then
           h.ok("no snippets are switched off")
         else
           h.ok(("%d snippet%s switched off (%d from user/config.lua, %d on "
-            .. "this machine only)")
+            .. "this machine only, %d replaced by a copy of yours)")
             :format(total, total == 1 and "" or "s",
-              report.off_config, report.off_toggle))
+              report.off_config, report.off_toggle, report.off_replaced))
+        end
+        if report.file_records > 0 then
+          h.info(("%d of those records name a whole file rather than one snippet")
+            :format(report.file_records))
         end
 
         if report.on_override > 0 then
@@ -132,8 +198,11 @@ local function snippets()
         end
 
         for _, clash in ipairs(report.disagreements) do
-          h.warn(("`%s` is blocked in user/config.lua but switched on here")
-            :format(clash.blocked.trigger), {
+          local what = clash.blocked.trigger
+            and ("%s is blocked in user/config.lua but switched on here"):format(named(clash.blocked))
+            or ("`%s` is switched on here, though user/config.lua blocks every snippet in %s")
+              :format(clash.toggle.trigger or "?", vim.fn.fnamemodify(clash.blocked.file or "?", ":t"))
+          h.warn(what, {
             "The machine-local choice wins, because it was made later.",
             "Remove it from user/config.lua to agree, or switch it off again",
             "to drop the local exception: " .. report.path,
@@ -143,8 +212,10 @@ local function snippets()
         if #report.unresolved > 0 then
           local advice = {}
           for _, item in ipairs(vim.list_slice(report.unresolved, 1, 5)) do
-            advice[#advice + 1] = ("%s in %s: %s")
-              :format(item.record.trigger, item.record.file, item.reason)
+            advice[#advice + 1] = ("%s in %s%s: %s")
+              :format(named(item.record), item.record.file,
+                item.record.source == "replaced" and " (named by a copy of yours)" or "",
+                item.reason)
           end
           advice[#advice + 1] = ""
           advice[#advice + 1] =
@@ -204,11 +275,25 @@ local function snippets()
 
     -- Where the reader's own snippets live, which is the answer to "where do
     -- I put one" and is not guessable from the outside.
-    local mine = vim.fn.stdpath("config") .. "/LuaSnip"
-    if vim.fn.isdirectory(mine) == 1 then
+    local user_dir = require("noethervim.config").user_dir()
+    local mine = user_dir and (user_dir .. "/LuaSnip")
+    if not mine then
+      h.info("the user layer is off, so none of your snippets are loaded")
+    elseif vim.fn.isdirectory(mine) == 1 then
       local n = #vim.fn.glob(mine .. "/**/*.lua", false, true)
       h.ok(("your snippets: %s (%d file%s)")
         :format(vim.fn.fnamemodify(mine, ":~"), n, n == 1 and "" or "s"))
+      -- A file LuaSnip cannot load loses every snippet in it, and LuaSnip says
+      -- so only as a stack trace on the next buffer of that filetype. After a
+      -- copy (noethervim.snippets.copy), the usual cause is a `require` of a
+      -- plugin's module in a file that outlived the plugin.
+      for _, path in ipairs(vim.fn.glob(mine .. "/**/*.lua", false, true)) do
+        local advice = unloadable(path)
+        if advice then
+          h.warn(("%s cannot load, so none of its snippets work")
+            :format(vim.fn.fnamemodify(path, ":~")), advice)
+        end
+      end
     else
       h.info(("your snippets would live in %s, which does not exist yet")
         :format(vim.fn.fnamemodify(mine, ":~")))

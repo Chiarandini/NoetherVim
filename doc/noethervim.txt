@@ -658,8 +658,9 @@ Current keys: ~
                                   `engines` of your own. See
                                   |noethervim-pick|.
     `snippets_disabled`             Snippets kept switched off wherever
-                                  this config is used. See
-                                  |noethervim-snippets|.
+                                  this config is used; an entry without
+                                  `trigger` names every snippet in its
+                                  file. See |noethervim-snippet-disable|.
 
 See `templates/user/config.example.lua` for the annotated template.
 
@@ -852,6 +853,8 @@ Public: ~
 Provisional: ~
     require("noethervim.run")
     require("noethervim.profiles.spell")
+    require("noethervim.snippets").replaces(original, snippet), in your
+    snippet files (|noethervim-snippet-edit|)
     the shape of a statusline segment and of a `busy` entry
     (|noethervim-statusline-segments|, |noethervim-statusline-busy|)
     the shape of a picker engine, and the picker verbs `headings`,
@@ -1061,9 +1064,6 @@ Each bundle file contains full documentation (plugins, keymaps,
 commands, and requirements) in its header comment. Browse them with
 `:NoetherVim bundles` or SearchLeader+cb.
 
-                                                  *noethervim-test-adapters*
-Test bundle: ~
-
 When a bundle you enabled needs a tool that is not installed, a warning
 names it, with what it is for and how to install it. It comes where the
 tool matters: a tool for a filetype (`latexmk` for tex) on the first file
@@ -1072,6 +1072,9 @@ one the whole session uses (`gh`, `tmux`) when Neovim starts with no file
 to open. It comes once a session, each session until the tool is there,
 or until `tool_warnings` in `lua/user/config.lua` silences it
 (|noethervim-user-config-data|).
+
+                                                  *noethervim-test-adapters*
+Test bundle: ~
 
 Keymaps live under `<Leader>t`, the sibling of `<Leader>d` for debug: ~
 
@@ -1202,34 +1205,54 @@ is not in one, `<Leader>j` says so and does nothing.
                                                        *noethervim-snippets*
 Writing custom snippets: ~
 
-LuaSnip loads user snippets from `stdpath("config")/LuaSnip/<filetype>/`.
-Create a directory for the target filetype (e.g. `LuaSnip/tex/`,
-`LuaSnip/python/`) and add `.lua` files inside it; each file should
-return a snippet list. LuaSnip auto-loads them alongside any
-plugin-provided snippets.
+Your snippets live in `stdpath("config")/LuaSnip/`, next to `spell/` and
+`preamble/`, and not under `lua/`: they are not modules, and LuaSnip loads
+and reloads them itself. A filetype takes either form:
+
+    `LuaSnip/tex.lua`          one file, which is what a new one starts as
+    `LuaSnip/tex/<name>.lua`   a folder, once you want to split them up
+
+LuaSnip loads both, so you can start with one file and add a folder later.
+Each file returns a list of snippets. A file is also a group: the snippet
+picker switches a whole file off or on at once (|noethervim-snippet-disable|).
 
 Saving a snippet file puts it to work straight away. That holds for a file
 you have just created for a filetype you had no snippets for before, and it
 holds in every other Neovim you have open at the time. Nothing needs
 restarting.
 
-SearchLeader+es (`:LuaSnipEdit`) jumps to a snippet file for the current
-filetype. Every registered file is listed, yours and the ones plugins
-ship, so the picker doubles as a way to read how a bundled snippet is
-built.
-
-Entries read as owner and filename, for example: >
-    ~/.config/nvim    · preamble.lua
-    NoetherVim-Tex    · commands.lua
+SearchLeader+es (`:LuaSnipEdit`) opens a snippet file for the current
+filetype. Your files come first, then the ones plugins ship, which are
+listed too, so the picker doubles as a way to read how a bundled snippet
+is built: >
+    ~/.config/nvim · tex.lua
+    NoetherVim-tex · environments.lua  (read-only)
+    NoetherVim-tex · math.lua  (read-only)
 <
-The filetype was chosen a prompt earlier, so the `LuaSnip/<ft>/` segment
-every entry shares is left out. The owner is the lazy.nvim plugin name, or
-the tree the file came from when it is one of yours.
+The owner is the lazy.nvim plugin name, or the tree the file came from
+when it is one of yours.
 
-A file owned by a plugin opens with 'readonly' set: a snippet saved there
-is lost on the next |:Lazy| update, and in a `dev` checkout it dirties that
-repository and then loads twice alongside your own copy. Use `:w!` when you
-do mean to edit a plugin you maintain.
+                                                *noethervim-snippet-files*
+How a snippet file opens depends on who owns it, however you open it
+(this picker, the snippet picker, `:e`, `gf`):
+
+    yours                       editable
+    a plugin's installed copy   read-only and not modifiable: lazy.nvim
+                                manages it, and a change there is lost
+                                at the next |:Lazy| update
+    a plugin's checkout         'readonly', which `:w!` still writes: a
+                                `dev = true` plugin you maintain
+
+The first installed copy you open explains this once, with what to do
+instead. A plugin's snippet file outside a `LuaSnip/` folder (NoetherVim-tex
+keeps its optional sets in `snippets/`) is recognised once LuaSnip has
+loaded its snippets; opened before then, it becomes read-only at that
+point. In any snippet file:
+
+    `<LocalLeader>cs`   the snippet picker, showing only this file, with
+                      the cursor on the snippet you were reading
+    `<LocalLeader>ce`   a plugin's file only: copy the snippet under the
+                      cursor into your own file (|noethervim-snippet-edit|)
 
 A filetype you have no snippets of your own for says so in the first
 prompt: >
@@ -1237,16 +1260,13 @@ prompt: >
     all
 <
 Where a plugin already ships snippets for that filetype, the second prompt
-lists yours alongside them, marked `(new)`: >
-    ~/.config/nvim    · rust.lua (new)
+lists a new file of yours first, marked `(new)`: >
+    ~/.config/nvim · rust.lua  (new)
 <
 Where nothing else offers that filetype there is no second prompt, so the
 path is put to you before anything is written. Either way a new file gets
 a skeleton and opens. Do not empty it: a Lua file that returns nil errors
 the next time LuaSnip loads that filetype.
-
-Writing the new file registers it immediately, so its snippets work in the
-same session without a restart.
 
 In a buffer with no 'filetype' there is nothing filetype-specific to edit,
 so the prompt offers only `all` and warns. Neovim maps `.rs` to `rust`,
@@ -1258,6 +1278,56 @@ For LaTeX snippets, `noethervim-tex` exposes helper functions: >lua
     local tex_utils = helper.tex_utils   -- in_mathzone, in_text, etc.
     local get_visual = helper.get_visual_node
 <
+                                                   *noethervim-snippet-edit*
+Changing a plugin's snippet: ~
+
+    `<C-e>`             in the snippet picker (SearchLeader+cs)
+    `<LocalLeader>ce`   on the snippet, in a plugin's snippet file
+
+A plugin's snippet file is read-only, so a snippet is changed by copying it
+into a file of yours. Either key does that in one go: the snippet, and the
+helpers at the top of its file that it uses, go into your file for that
+filetype, wrapped in `replaces(...)`: >lua
+    local replaces = require("noethervim.snippets").replaces
+    ...
+    replaces(
+      { owner = "NoetherVim-tex", file = "LuaSnip/tex/environments.lua", trigger = "EEN" },
+      s({ trig = "EEN", name = "enumerate" }, fmta(...))
+    ),
+<
+While your copy loads, the snippet `replaces` names is switched off. The
+link is in your snippet file, so it holds on every machine your config
+reaches, and deleting the copy brings the original back. Renaming your
+copy's trigger changes nothing about which snippet it replaces. Leaving
+`trigger` out replaces every snippet in that file. Where the plugin's
+file has the trigger more than once (`iff` for prose and for maths), the
+copy also records which one with `nth`: its place among them in the
+file, which holds when the plugin adds lines above them.
+
+If an update renames the snippet or its file, your copy replaces nothing
+and the original is live again beside it. That is said once a session,
+naming your copy, and `:checkhealth noethervim` lists it until the
+`replaces` entry names the snippet again.
+
+A copy can tie your file to the plugin it came from: one from
+NoetherVim-tex brings `require('noethervim-tex.luasnip_helper')` with it.
+Turn that plugin's bundle off and LuaSnip cannot load the file, so every
+snippet in it stops, not only the copy. `:checkhealth noethervim` names a
+snippet file of yours that cannot load and the module it is missing.
+
+The copy goes into the buffer, not onto disk: `u` takes it back, and it
+takes effect when you save. With no file of yours for the filetype,
+`LuaSnip/<ft>.lua` is created; with several, you are asked which. A helper
+your file already declares under the same name is not copied, and the
+copy uses yours. An autosnippet goes into your second table where your
+file returns two (`return { ... }, { autosnippets }`), and otherwise gains
+`snippetType = "autosnippet"`.
+
+On a snippet that is already yours, `<C-e>` opens it, as `<CR>` does; on
+one you already replaced, it opens your copy. A snippet built in a loop
+rather than written out as one entry cannot be copied on its own; its file
+opens instead, to copy what you need by hand.
+
                                                 *noethervim-snippet-disable*
 Switching a snippet off: ~
 
@@ -1268,13 +1338,18 @@ what each one is doing:
 
     on        offered as usual
     off       switched off on this machine
+    file      switched off with the rest of its file
     blocked   switched off by `snippets_disabled` in your config
+    replaced  switched off by a copy of yours (|noethervim-snippet-edit|)
     session   switched off, but with no way to remember it past a restart
     hidden    shipped hidden by whoever wrote it
 
-    `<CR>`      open where it is defined; a plugin's file opens read-only
+    `<CR>`      open where it is defined (|noethervim-snippet-files|)
+    `<C-e>`     edit: yours opens, a plugin's is copied into yours
     `<C-x>`     switch off
     `<C-y>`     switch back on
+    `<A-x>`     switch off every snippet in its file
+    `<A-y>`     switch every snippet in its file back on
     `<C-o>`     copy a `snippets_disabled` entry for `lua/user/config.lua`
     `<A-o>`     show only what is switched off
     `<Tab>`     add to the selection, so one key acts on several
@@ -1283,12 +1358,28 @@ what each one is doing:
 A snippet that is off leaves the completion menu and stops expanding when
 its trigger is typed. Saving the file it came from does not bring it back.
 
-Two places remember the choice, and they answer different questions.
+A file is the way to switch a group off: plugins already split their
+snippets by topic, as NoetherVim-tex does into environments, maths, fonts
+and commands, and your own folder can be split the same way. A file
+switched off stays off for snippets added to it later. One snippet
+switched back on inside it stays on: a choice about one snippet beats a
+choice about its file. `<A-x>` and `<A-y>` also clear this machine's
+choices about single snippets in that file.
+
+Three places remember a choice, and they answer different questions.
 `<C-x>` writes to `stdpath("state")`, which belongs to this machine and is
 not copied along with your config. `snippets_disabled` in
 `lua/user/config.lua` travels with the config and means you never want the
-snippet anywhere. Where the two disagree the machine wins for the session,
+snippet anywhere; an entry without `trigger` names a whole file. Where a
+file has a trigger more than once (`iff` for prose and for maths), an
+entry without `nth` names every one of them, and `<C-o>` adds the `nth`
+that picks yours: `nth = 2` is the second `iff` the file writes. A copy of
+yours in `replaces(...)` switches off the snippet it stands in for. Where
+the machine disagrees with your config, the machine wins for the session,
 and `:checkhealth noethervim` names the snippet and both ways to settle it.
+A replacement always wins: `<C-y>` leaves a replaced snippet off and says
+where your copy is, since both would otherwise be live under one trigger.
+Deleting the copy brings the original back.
 
 Nothing here writes `lua/user/config.lua` for you. `<C-o>` puts the entry
 on the clipboard with its owner and file already filled in, to paste where
@@ -2819,8 +2910,9 @@ group of sections per part of the setup:
   NoetherVim's, overrides with nothing left to extend, core keys you
   redefined, and buffers whose 'spelllang' drifted
 - Bundles: the ones enabled and what each needs installed
-- Snippets: what is loaded per filetype, where your own live, and a
-  trigger defined more than once (a duplicated completion entry)
+- Snippets: what is loaded per filetype, where your own live, a trigger
+  defined more than once (a duplicated completion entry), and a file of
+  yours that cannot load (a syntax error, or a module it needs is gone)
 - Statusline, pickers (which engine serves each verb) and language
   servers
 - Each enabled bundle's own checks (the latex toolchain, test discovery)

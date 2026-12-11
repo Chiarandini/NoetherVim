@@ -254,9 +254,15 @@ return {
     -- To switch one off on this machine only, press <C-x> in that picker
     -- instead. That choice is remembered outside your config, and where the
     -- two disagree the machine-local one wins for the session.
+    --
+    -- Leave `trigger` out to name every snippet in a file, which is how to
+    -- switch a group off: NoetherVim-tex keeps its environments, maths and
+    -- fonts in separate files.
     -- snippets_disabled = {
     --     { ft = "tex", trigger = "iff", owner = "NoetherVim-tex",
     --       file = "snippets/acronyms/tex/acronyms.lua" },
+    --     { ft = "tex", owner = "NoetherVim-tex",
+    --       file = "LuaSnip/tex/environments.lua" },
     -- },
 
 }

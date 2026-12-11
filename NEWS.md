@@ -6,6 +6,22 @@ where they are listed.
 
 ## 2026-12-11
 
+- **A plugin's snippet file can no longer be edited by accident:** a
+  snippet file a plugin installed through lazy.nvim opens read-only and
+  not modifiable, from the snippet pickers, `:e` or `gf` alike, where
+  `:w!` used to write it and `:e` opened it writable. The first one you
+  open says what to do instead, once. A `dev = true` checkout keeps
+  `:w!`.
+- **Changing a plugin's snippet:** `<C-e>` in the snippet picker, or
+  `<LocalLeader>ce` on it in its file, copies it into your own snippet
+  file wrapped in `replaces(...)`, which keeps the original off for as
+  long as the copy exists. See `:help noethervim-snippet-edit`.
+- **Snippets switch off by file:** `<A-x>` and `<A-y>` in the snippet
+  picker act on every snippet in the file, and a `snippets_disabled`
+  entry without `trigger` does the same from `lua/user/config.lua`.
+- **`:LuaSnipEdit` lists your files first,** and marks each plugin's
+  `(read-only)`. In a snippet file, `<LocalLeader>cs` opens the snippet
+  picker on that file.
 - **A missing tool is named where it matters:** when a bundle you enabled
   needs a tool that is not installed, a warning says so once a session,
   with what it is for and how to install it: `latexmk` on the first tex

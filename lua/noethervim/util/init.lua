@@ -205,9 +205,15 @@ local warned_state = false
 ---@param lines string[]
 ---@return boolean written
 function M.write_state(path, lines)
+  -- Written aside and renamed into place, which is atomic: another Neovim
+  -- reading the file meanwhile sees the old contents or the new, never half.
   local ok, res = pcall(function()
     vim.fn.mkdir(vim.fs.dirname(path), "p")
-    return vim.fn.writefile(lines, path)
+    local tmp = ("%s.%d.tmp"):format(path, vim.fn.getpid())
+    if vim.fn.writefile(lines, tmp) ~= 0 then return -1 end
+    local renamed = vim.uv.fs_rename(tmp, path)
+    if not renamed then vim.uv.fs_unlink(tmp) return -1 end
+    return 0
   end)
   if ok and res == 0 then return true end
   if not warned_state then

@@ -238,9 +238,13 @@ switch: `FIG` reads `figure_folders` and offers whichever of them exists
 beside your document or one level up, so it fits either layout instead of
 assuming this one.
 
-`<Space>es` opens the snippet files, with the ones a plugin ships marked
-read-only and a route to start your own for the same filetype. Reading how
-one is built is the fastest way to write a different one.
+`<Space>es` opens the snippet files, yours first, with the ones a plugin ships
+marked read-only and a route to start your own for the same filetype. Reading
+how one is built is the fastest way to write a different one. To change one of
+the plugin's snippets, put the cursor on it in its file and press `,ce` (or
+`<C-e>` on it in the `<Space>cs` picker): it is copied into your own file, and
+the original stays off for as long as your copy exists. A whole file of them,
+the environments say, switches off with `<A-x>` in `<Space>cs`.
 
 ## Navigating by structure, including your own environments
 

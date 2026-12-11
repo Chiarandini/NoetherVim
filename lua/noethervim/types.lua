@@ -89,14 +89,16 @@
 
 ---@class noethervim.DisabledSnippet
 ---
---- One snippet you never want offered, named durably enough to survive a
---- restart and to still mean the same snippet on another machine.
+--- One snippet you never want offered, or every snippet in one file, named
+--- durably enough to survive a restart and to still mean the same snippets on
+--- another machine. `replaces()` in your snippet files takes the same shape.
 ---
----@field ft string Filetype the snippet is registered under, as shown in the snippet picker's second column. `"all"` means every buffer type.
----@field trigger string The trigger, exactly as defined. Triggers repeat on purpose, so this alone names nothing; the owner and file finish the job.
+---@field ft? string Filetype the snippet is registered under, as shown in the snippet picker's second column. `"all"` means every buffer type. Left out, every filetype the file serves.
+---@field trigger? string The trigger, exactly as defined. Triggers repeat on purpose, so this alone names nothing; the owner and file finish the job. Left out, the entry names every snippet in the file; given, every snippet with that trigger there, unless `nth` picks one.
 ---@field owner string Who ships the file: a plugin name as lazy.nvim knows it, or `"config"` for a file in your own `LuaSnip/` tree.
 ---@field file string Path to the defining file inside that owner, never absolute, so the entry survives being copied to a machine that puts plugins elsewhere.
----@field line? integer Line the snippet starts on. Consulted only when two snippets share a trigger in one file, and re-checked rather than trusted, so it does not need keeping current.
+---@field nth? integer Which one, where the file has the trigger more than once (`iff` for prose and for maths): `2` is the second the file writes. Without it, the entry names them all. `<C-o>` in the snippet picker adds it where it matters.
+---@field line? integer Older entries say which one by the line it starts on instead; that still works while the line is exact, but goes stale whenever the plugin adds lines above it. Prefer `nth`.
 
 ---@class noethervim.PickConfig
 ---@field route? table<string, string> Verb to the engine that serves it: `{ files = "fff" }`. A verb with no route here keeps its bundle's, else snacks.
@@ -125,9 +127,9 @@
 ---@field profiles? false|noethervim.ProfilesConfig `false` turns the writing and code profiles off. `classes` moves a filetype to "writing" or "code", or leaves it alone with `false`; `spell_in_code` and `conservative` tune the profiles.
 ---@field lsp? table<string, false> `[name] = false` drops NoetherVim's settings for that server (after/lsp/<name>.lua); lspconfig's and yours remain.
 ---@field toggle_feedback? "notify"|"echo"|"off" Channel for the confirmation message emitted when a bracket-prefix toggle (`[ox` / `]ox`) fires. `"notify"` (default) routes through `vim.notify`, which snacks renders as a toast; `"echo"` uses `nvim_echo` for the classic cmdline message; `"off"` suppresses it.
+---@field tool_warnings? boolean|table<string, boolean> The warning when a bundle you enabled needs a tool that is not installed, once a session where the tool matters: on the first file of its filetype, or at a start with no file for a tool the whole session uses. `false` silences it; `{ latexmk = false }` silences one tool, named as the warning names it. Optional tools are never warned about, and `:checkhealth noethervim` reports missing tools either way. Default: true.
 ---@field snippets_disabled? noethervim.DisabledSnippet[] Snippets to keep switched off wherever this config is used. The snippet picker (`:NoetherVim snippets`, or SearchLeader+cs) copies a correct entry to your clipboard with `<C-o>`, filling in the owner and file. `<C-x>` there switches one off on this machine only, and that choice wins over this list for the session.
 ---@field pick? noethervim.PickConfig Which engine opens each picker verb (files, grep, ...), and engines of your own. See |noethervim-pick|.
----@field tool_warnings? boolean|table<string, boolean> The warning when a bundle you enabled needs a tool that is not installed, once a session where the tool matters: on the first file of its filetype, or at a start with no file for a tool the whole session uses. `false` silences it; `{ latexmk = false }` silences one tool, named as the warning names it. Optional tools are never warned about, and `:checkhealth noethervim` reports missing tools either way. Default: true.
 ---@field keymaps? table<string, boolean> Key sets to switch off. `remaps = false` keeps every key whose Vim meaning NoetherVim changes (`;`, `s`, `n`, ... as Vim has it, while keeping NoetherVim's added keys; `lsp = false` skips the keys mapped when a language server attaches.
 
 return {}

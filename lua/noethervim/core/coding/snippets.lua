@@ -1,5 +1,6 @@
 -- NoetherVim plugin: LuaSnip Snippet Engine
--- Snippet files live in <config>/LuaSnip/*.lua; edit with SearchLeader+es or :LuaSnipEdit.
+-- Snippet files live in <config>/LuaSnip/<ft>.lua or LuaSnip/<ft>/*.lua; edit with
+-- SearchLeader+es or :LuaSnipEdit. Snippet files: noethervim.snippets.files.
 -- Tab/S-Tab jumping is handled by blink.cmp; <C-q> cycles choice nodes.
 local SearchLeader = require("noethervim.util").search_leader
 
@@ -109,6 +110,10 @@ return {
 		-- happens to act on this buffer. Capital for the stronger of the pair,
 		-- next to <Leader>u, which unlinks only the snippet you are in.
 		{ "<leader>U", stop_all_and_report, desc = "stop all snippets" },
+	}, {
+		-- From startup, not when LuaSnip loads on InsertEnter: a snippet file
+		-- opened with :e before then still opens by who owns it, with its keys.
+		startup = { ["snippets.files"] = function() require("noethervim.snippets.files").setup() end },
 	}) },
 		-- LuaSnip is blink.cmp's snippet engine. Without LuaSnip, blink falls
 		-- back to its own engine and none of this applies.
@@ -252,206 +257,13 @@ config = function(_, opts)
 		fs_event_providers = { autocmd = true, libuv = true },
 	})
 
-	-- Snippet files reach the picker from three places: your own config, plugins
-	-- that ship snippets, and `dev` checkouts of those plugins. Ownership comes
-	-- from lazy.nvim's registry rather than a path prefix, because a prefix test
-	-- gets it wrong in both directions: the dev config symlinks LuaSnip/ into
-	-- ~/.config/nvim, so your own files resolve outside stdpath("config"), while
-	-- a dev checkout under ~/programming is nowhere near stdpath("data").
-	-- fs_realpath, not resolve(): it collapses symlinks *and* normalises case.
-	-- Case matters because lazy names a dev directory after the last segment of
-	-- the repo string, and a checkout on disk may be spelled differently. A
-	-- case-insensitive filesystem happily opens both, but a string compare of
-	-- the two fails.
-	local function canonical(path)
-		return vim.uv.fs_realpath(path) or vim.fs.normalize(path)
-	end
-
-	local function lazy_plugins()
-		local ok, lazy_config = pcall(require, "lazy.core.config")
-		if not ok then
-			return {}
-		end
-		local plugins = {}
-		for name, plugin in pairs(lazy_config.plugins) do
-			if plugin.dir then
-				table.insert(plugins, { name = name, dir = canonical(plugin.dir) })
-			end
-		end
-		return plugins
-	end
-
+	-- :LuaSnipEdit lists the snippet files for this buffer's filetypes, yours
+	-- first, and offers a new one where you have none. How each opens is the
+	-- rule every snippet file opens by: yours editable, a plugin's installed
+	-- copy read-only (noethervim.snippets.files).
 	local default = require('noethervim.default')
-
-	default.command('LuaSnipEdit', function()
-		local plugins   = lazy_plugins()
-		local cfg       = require('noethervim.config').user_dir()
-		local shown_cfg = cfg and vim.fn.fnamemodify(cfg, ":~")
-		-- Set by `extend` when its offer is the only entry, which is the case
-		-- LuaSnip opens without asking. Per invocation, so it cannot leak.
-		local unprompted_create = false
-
-		-- Without this the prompt just quietly offers "all", which reads as a bug
-		-- when you believe you are in a Rust buffer and the file is named
-		-- tmp.rust: Neovim maps .rs, not .rust, so the buffer has no filetype and
-		-- there is nothing filetype-specific to edit.
-		if vim.bo.filetype == "" then
-			vim.notify(
-				"LuaSnipEdit: this buffer has no filetype, so only \"all\" snippets apply.\n"
-					.. "Set one with :setfiletype <ft> if that is not what you meant.",
-				vim.log.levels.WARN
-			)
-		end
-
-
-		--- Name of the plugin that owns `path`, or nil when the file is yours.
-		local function owning_plugin(path)
-			local target = canonical(path)
-			for _, plugin in ipairs(plugins) do
-				if target == plugin.dir or vim.startswith(target, plugin.dir .. "/") then
-					return plugin.name
-				end
-			end
-			return nil
-		end
-
-		-- Does the reader already have a snippet file for this filetype, as
-		-- opposed to only the ones plugins ship? Read from the same registry
-		-- LuaSnip's own picker reads, so the answer cannot disagree with it.
-		local function has_own_file(ft)
-			local ok_data, loader_data = pcall(require, "luasnip.loaders.data")
-			if not ok_data then
-				return true            -- cannot tell; do not promise a new file
-			end
-			for _, key in ipairs({ "lua_ft_paths", "snipmate_ft_paths", "vscode_ft_paths" }) do
-				for path, _ in pairs((loader_data[key] or {})[ft] or {}) do
-					if not owning_plugin(path) then
-						return true
-					end
-				end
-			end
-			return false
-		end
-
-		-- LuaSnip offers the filetypes as bare strings, so the one prompt a reader
-		-- always sees says nothing about which of them would write a file. Annotate
-		-- that list for the duration of this call only: the wrapper is dropped as
-		-- soon as the prompt has been built, leaving the second prompt and every
-		-- other caller of vim.ui.select untouched.
-		local orig_select = vim.ui.select
-		vim.ui.select = function(items, sel_opts, on_choice)
-			if type(sel_opts) == "table"
-				and type(sel_opts.prompt) == "string"
-				and sel_opts.prompt:match("^Select filetype")
-			then
-				sel_opts = vim.tbl_extend("force", sel_opts, {
-					format_item = function(ft)
-						return has_own_file(ft) and ft or (ft .. "   (creates a new file)")
-					end,
-				})
-			end
-			return orig_select(items, sel_opts, on_choice)
-		end
-
-		-- luasnip.loaders, not luasnip.loaders.from_lua: the from_lua variant takes
-		-- no arguments and delegates to a lua-only helper that silently discards
-		-- opts, so format/edit never ran (nor did LuaSnip's own $CONFIG shortening).
-		local ok_edit, edit_err = pcall(require("luasnip.loaders").edit_snippet_files, {
-			-- Every path stays listed: reading the snippets a plugin ships is half
-			-- of what this picker is for. Label as owner + filename: the filetype
-			-- was chosen a prompt ago, so the LuaSnip/<ft>/ segment every entry
-			-- shares carries nothing, and the directory reduces to an identity that
-			-- lazy already knows. Filenames alone would collide (your preamble.lua
-			-- and the one a plugin ships), hence the owner.
-			format = function(path, _)
-				local owner = owning_plugin(path)
-				if not owner then
-					-- Yours: name the tree it came from, which is whatever sits above
-					-- LuaSnip/, so an extra_snippet_paths entry reads honestly too.
-					local root = path:match("^(.*)/LuaSnip/") or vim.fn.fnamemodify(path, ":h")
-					owner = vim.fn.fnamemodify(root, ":~")
-				end
-				return ("%-16s · %s"):format(owner, vim.fn.fnamemodify(path, ":t"))
-			end,
-			-- Without this, a filetype you have no snippets for is a dead end:
-			-- LuaSnip asks which filetype, then returns silently because it has
-			-- nothing to offer. Worse, a filetype where only a plugin ships
-			-- snippets skips the second prompt entirely and drops you into a
-			-- read-only file with no route to your own. Offer that route.
-			extend = function(ft, existing)
-				-- Belt and braces against a filetype that cannot name a file: an
-				-- empty one would propose creating a file called ".lua".
-				if type(ft) ~= "string" or not ft:match("^[%w_%-]+$") then
-					return {}
-				end
-				for _, path in ipairs(existing) do
-					if not owning_plugin(path) then
-						return {}          -- you already have one; nothing to add
-					end
-				end
-				-- LuaSnip only prompts when a filetype offers more than one file.
-				-- With nothing else to offer, this entry becomes the sole choice
-				-- and is opened without a prompt, so the `(new)` label is never
-				-- seen and a file appears in your config unasked. Remember that,
-				-- and confirm at the point of writing instead.
-				-- With the user layer off there is no config to write into.
-				if not cfg then return {} end
-				unprompted_create = #existing == 0
-				local target = cfg .. "/LuaSnip/" .. ft .. ".lua"
-				return { { ("%-16s · %s (new)"):format(shown_cfg, ft .. ".lua"), target } }
-			end,
-			-- Writing is what needs guarding, not opening: a snippet saved into a
-			-- plugin's tree is lost on the next :Lazy update, and in a dev checkout
-			-- it dirties that repo and then loads twice alongside your own copy.
-			-- 'readonly' still yields to :w!, which is what you want when you are
-			-- deliberately editing a plugin you maintain.
-			edit = function(file)
-				-- A brand new snippet file has to return a table; an empty buffer
-				-- would make LuaSnip error the next time it loads the filetype.
-				local created = vim.fn.filereadable(file) == 0
-				-- Writing into lua/user/ is the reader's business, so it is never
-				-- a side effect of browsing. When the picker was skipped they were
-				-- never shown the `(new)` label, and this is the first point at
-				-- which the choice is put to them.
-				if created and unprompted_create then
-					-- Yes/No, not Create/Cancel: `&` marks the accelerator, and
-					-- both of those words start with C, so one letter answered
-					-- for both and neither could be typed.
-					local answer = vim.fn.confirm(
-						("You have no snippets of your own for this filetype.\n"
-							.. "Create %s?"):format(vim.fn.fnamemodify(file, ":~")),
-						"&Yes\n&No", 2, "Question")
-					if answer ~= 1 then
-						return
-					end
-				end
-				if created then
-					vim.fn.mkdir(vim.fn.fnamemodify(file, ":h"), "p")
-					vim.fn.writefile({
-						"-- " .. vim.fn.fnamemodify(file, ":t:r") .. " snippets",
-						"local ls = require(\"luasnip\")",
-						"local s = ls.snippet",
-						"local t = ls.text_node",
-						"local i = ls.insert_node",
-						"local fmta = require(\"luasnip.extras.fmt\").fmta",
-						"",
-						"return {",
-						"}",
-					}, file)
-				end
-				vim.cmd("edit " .. vim.fn.fnameescape(file))
-				vim.bo.readonly = owning_plugin(file) ~= nil
-			end,
-		})
-
-		-- Off again immediately. The prompt has already been handed its
-		-- formatter, and leaving the wrapper in place would annotate nothing
-		-- while adding a frame to every vim.ui.select in the session.
-		vim.ui.select = orig_select
-		if not ok_edit then
-			error(edit_err)
-		end
-	end, { desc = "edit snippet files (plugin-owned ones read-only)" })
+	default.command('LuaSnipEdit', function() require('noethervim.snippets.files').edit() end,
+		{ desc = "edit snippet files (yours first; a plugin's read-only)" })
 	default.command('LuaSnipStop', stop_all_and_report,
 		{ desc = 'Stop every snippet in the buffer and clear leftover marks' })
 
