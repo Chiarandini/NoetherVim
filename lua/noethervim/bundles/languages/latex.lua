@@ -392,7 +392,20 @@ return {
               pdf = pdf or (vim.fn.expand("%:p:r") .. ".pdf")
 
               if vim.fn.filereadable(pdf) == 0 then
-                vim.notify(("no compiled PDF at %s (:VimtexCompile builds it)"):format(pdf),
+                -- :VimtexCompile toggles. With latexmk already running --
+                -- mid-build, or watching after a build that failed -- it
+                -- stops latexmk rather than building, so it is named only
+                -- when nothing is running.
+                local hint = ":VimtexCompile builds it"
+                local running_ok, running = pcall(vim.fn.eval, "b:vimtex.compiler.is_running()")
+                if running_ok and running == 1 then
+                  local _, status = pcall(vim.fn.eval, "b:vimtex.compiler.status")
+                  status = tonumber(status)
+                  hint = status == 1 and "latexmk is building it now"
+                    or status == 3 and "the last build failed; :VimtexErrors lists why"
+                    or "latexmk is watching; saving the file rebuilds it"
+                end
+                vim.notify(("no compiled PDF at %s (%s)"):format(pdf, hint),
                   vim.log.levels.WARN)
                 return
               end
