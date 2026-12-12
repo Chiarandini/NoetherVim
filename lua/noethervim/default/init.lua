@@ -253,6 +253,11 @@ local function holder(mode, lhs)
   end
 end
 
+--- The global mapping on `lhs` in `mode` now, whoever made it: what a
+--- buffer row asks about, where blocking() below asks only about one that
+--- keeps NoetherVim off the key.
+M.global = holder
+
 --- Whether a distro write may replace the mapping `m`: one NoetherVim made,
 --- or one of Neovim's own defaults.
 ---@param mode string

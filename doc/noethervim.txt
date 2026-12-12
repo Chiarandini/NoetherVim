@@ -1170,7 +1170,8 @@ Adding a word: ~
 possessive, which Vim does not derive for a lowercase entry and which you
 would otherwise come back and add by hand. `zG` does the same for this
 session only. Both report what they wrote, and adding a word twice does
-nothing.
+nothing. With `keymaps = { remaps = false }` in `lua/user/config.lua`
+they are Vim's own `zg` and `zG`.
 
 Vim already accepts the capitalised and all-caps forms of a lowercase
 entry, so those are never written. Nor is the lowercase form of a

@@ -536,6 +536,25 @@ map("v", "Y", '"*y', { set = "remaps", desc = "yank to clipboard" })
 map("v", "P", '"*P', { set = "remaps", desc = "paste clipboard (keep registers)" })
 
 -- ──────────────────────────────────────────────────────────────
+--  Writing buffers  (the writing profile: tex, markdown, gitcommit, ...)
+-- ──────────────────────────────────────────────────────────────
+-- Buffer rows, mapped where the buffer's profile is writing (profiles/)
+-- and gone when its filetype changes. A filetype's own key, the latex
+-- bundle's accent-aware zg, outranks these.
+
+-- `<Cmd>` runs the fix without leaving insert mode. `<c-g>u` either side
+-- keeps the correction its own undo step.
+map("i", "<c-l>", "<c-g>u<Cmd>lua require('noethervim.profiles.spell').fix_previous()<CR><c-g>u",
+  { profile = "writing", silent = true, desc = "fix spelling" })
+-- Adding a word also adds the forms you will go on to write; see
+-- profiles/spell.lua for which, and why those. `remaps`: Vim's own zg adds
+-- the word alone.
+map("n", "zg", function() require("noethervim.profiles.spell").add_under_cursor(false) end,
+  { profile = "writing", set = "remaps", desc = "add word to spellfile (with variants)" })
+map("n", "zG", function() require("noethervim.profiles.spell").add_under_cursor(true) end,
+  { profile = "writing", set = "remaps", desc = "add word for this session (with variants)" })
+
+-- ──────────────────────────────────────────────────────────────
 --  Select mode
 -- ──────────────────────────────────────────────────────────────
 

@@ -30,6 +30,7 @@
 ---@field set? string|string[] key set ("remaps", "lsp", ...), or sets, that `keymaps` in lua/user/config.lua can switch off; off when any is
 ---@field ft? string|string[] buffer-local in these filetypes, mapped on FileType; a mapping your config made wins
 ---@field lsp? string|true LSP method the attached server must support, or true; buffer-local on LspAttach
+---@field profile? "writing"|"code" buffer-local where the buffer has this profile, mapped on FileType
 ---@field ts? string|string[] treesitter textobjects capture ("@function.outer"), or captures; buffer-local on FileType where the buffer's language defines one
 ---@field verb? string the picker verb the row opens, for `:NoetherVim where` (noethervim.pick.row sets it)
 ---@field expr? boolean passed to vim.keymap.set

@@ -230,7 +230,7 @@ return {
 									if vim.api.nvim_buf_is_loaded(bufnr)
 										and vim.treesitter.language.get_lang(vim.bo[bufnr].filetype) == lang then
 										highlight_buffer(bufnr)
-										rows.map_ts(bufnr)
+										rows.remap(bufnr)
 									end
 								end
 							end)

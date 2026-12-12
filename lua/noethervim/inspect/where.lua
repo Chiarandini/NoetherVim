@@ -93,6 +93,10 @@ function M.key(lhs)
         if ours then
           who = "NoetherVim"
           where = owned.source .. (owned.plugin and (", " .. owned.plugin) or "")
+        elseif m.buffer == 1 and default.class(m.sid) == "distro" then
+          -- A buffer row: its line, which a string right-hand side cannot give.
+          local source = require("noethervim.keymaps.rows").buffer_source(vim.api.nvim_get_current_buf(), mode, lhs)
+          if source then who, where = "NoetherVim", source end
         end
         active = ("%s: %s%s%s"):format(who, where,
           m.desc and m.desc ~= "" and (' "' .. m.desc .. '"') or "",

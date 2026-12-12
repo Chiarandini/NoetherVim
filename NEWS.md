@@ -6,6 +6,16 @@ where they are listed.
 
 ## 2026-12-12
 
+- **The writing profile's keys are NoetherVim keys like any other.**
+  `<C-l>`, `zg` and `zG` in writing buffers leave with the filetype (a tex
+  buffer set to markdown used to end up without them), a mapping your
+  config made wins over them, `:NoetherVim where zg` names the line that
+  maps them, and `zg` / `zG` are in the `remaps` set, so
+  `keymaps = { remaps = false }` leaves Vim's own.
+- **A language server's keys follow the servers.** A server's key that a
+  filetype's own key had taken comes back when that filetype goes, and the
+  keys go when the last server that supports them detaches, where they
+  used to stay behind.
 - **The code text objects are NoetherVim keys like any other.** The
   nvim-treesitter spec's `opts.textobjects` is gone, and NoetherVim warns
   while one is set. Turn one off on its plugin's spec,
@@ -23,7 +33,8 @@ where they are listed.
   The keys NoetherVim maps for a filetype (NoetherVim-tex's `zg`), a
   language server (`gd`, `<F2>`), the writing profile (`zg`, `<C-l>`) and
   the code text objects used to hide a global mapping of yours on the same
-  key in their buffers. Yours means made by your config: a file of yours, a
+  key in their buffers, a global key of NoetherVim's that you mapped over
+  included. Yours means made by your config: a file of yours, a
   Lua function written there, or a plugin spec's `keys`. A string mapping
   made from `init.lua` itself cannot be told from one a plugin makes while
   it starts, so map such a key in `lua/user/keymaps.lua`. Another plugin's
