@@ -1833,6 +1833,10 @@ Other notable keymaps: ~
                       L motion (jump to last visible line) when not on
                       a closed fold.
     `<F2>`            Rename (with count, LSP)
+    `g]<Space>`       |]<Space>| for the screen line: in a wrapped line,
+    `g[<Space>`       split it where the cursor's screen line ends
+                      (starts) and put [count] blank lines between
+                      (|noethervim-display-blank|)
 
     Visual: ~
     `Y`               Yank selection to clipboard
@@ -1925,6 +1929,35 @@ To drop one, set it to `false`: >lua
       swap = { swap_next = { [">A"] = false } },
     } } }
 <
+
+                                                *noethervim-display-blank*
+Blank lines at a screen line ~
+
+Neovim's |]<Space>| and |[<Space>| add blank lines below or above the
+cursor's line. In wrapped prose one line is often a whole paragraph, shown
+as several screen lines. `g]<Space>` and `g[<Space>` are their screen-line
+forms, as |gj| is |j|'s: the line is split where the cursor's screen line
+ends (`g]`) or starts (`g[`), and the blank lines go in between, which
+turns one paragraph into two at the line you are looking at.
+
+    `g]<Space>`       Split after the cursor's screen line
+    `g[<Space>`       Split before it
+
+Where a screen line ends is Neovim's own layout: 'wrap', 'linebreak',
+'breakindent', 'showbreak' and inline virtual text such as inlay hints all
+count. A word is never cut: where a screen line starts in the middle of
+one (without 'linebreak', or after the `-` of `well-known`), the split
+moves back to the start of the word, unless that word fills the whole
+screen line. The spaces at the split are removed, and the second half
+keeps the line's indentation when 'autoindent' is set.
+
+On the first or last screen line, or a line that does not wrap, they do
+what `[<Space>` and `]<Space>` do. A count adds that many blank lines, `.`
+repeats, and the cursor stays on its character.
+
+The cursor's line is drawn without conceal unless 'concealcursor' holds
+`n`; with it, what is drawn can wrap differently from what Neovim's
+layout (and |gj|) reports, and the split follows the layout.
 
                                                         *noethervim-case*
 Capitalization operators ~

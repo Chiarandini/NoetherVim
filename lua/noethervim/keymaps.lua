@@ -329,6 +329,27 @@ do
   map("n", "[f", function() navigate_file(-1) end, { set = "remaps", desc = "prev file in directory" })
 end
 
+-- g]<Space> / g[<Space>: Neovim's ]<Space> / [<Space> for the screen line,
+-- as gj is j's. In wrapped prose they split the paragraph where the
+-- cursor's screen line ends or starts and put the blank lines in between;
+-- see util/display_line.lua. Built as Neovim builds its own pair: an
+-- `operatorfunc` run by the `g@l` the mapping returns, so a count adds that
+-- many lines and `.` repeats.
+--
+-- `remaps` because a mapping that starts with `g]` makes Vim wait after a
+-- typed `g]` to see whether <Space> follows, which delays Vim's own `g]`
+-- (:tselect) when nothing else is on it; the two stay a pair.
+do
+  local function display_blank(side)
+    return function()
+      vim.go.operatorfunc = "v:lua.require'noethervim.util.display_line'." .. side
+      return "g@l"
+    end
+  end
+  map("n", "g]<Space>", display_blank("below"), { expr = true, set = "remaps", desc = "add blank line below screen line" })
+  map("n", "g[<Space>", display_blank("above"), { expr = true, set = "remaps", desc = "add blank line above screen line" })
+end
+
 -- ──────────────────────────────────────────────────────────────
 --  Comments
 -- ──────────────────────────────────────────────────────────────

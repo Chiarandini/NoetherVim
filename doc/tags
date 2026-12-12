@@ -24,6 +24,7 @@ noethervim-dashboard	noethervim.txt	/*noethervim-dashboard*
 noethervim-debug	noethervim.txt	/*noethervim-debug*
 noethervim-diagnostic-display	noethervim.txt	/*noethervim-diagnostic-display*
 noethervim-diff	noethervim.txt	/*noethervim-diff*
+noethervim-display-blank	noethervim.txt	/*noethervim-display-blank*
 noethervim-faq	noethervim.txt	/*noethervim-faq*
 noethervim-filetype-profiles	noethervim.txt	/*noethervim-filetype-profiles*
 noethervim-formatting-core	noethervim.txt	/*noethervim-formatting-core*

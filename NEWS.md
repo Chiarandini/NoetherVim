@@ -6,6 +6,11 @@ where they are listed.
 
 ## 2026-12-12
 
+- **`g]<Space>` / `g[<Space>`:** Neovim's `]<Space>` / `[<Space>` for the
+  screen line. In a wrapped paragraph they split the line where the
+  cursor's screen line ends or starts and put the blank lines between. See
+  `:help noethervim-display-blank`. A mapping on `g]<Space>` makes Vim wait
+  after a typed `g]`, so with `keymaps = { remaps = false }` both are off.
 - **`>>` and `<<` only indent again.** They tried to swap the function
   parameter under the cursor first, and on a parameter did both: indented
   the line and swapped the wrong pair. They also dropped counts, so `3>>`

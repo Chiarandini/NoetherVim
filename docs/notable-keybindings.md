@@ -224,6 +224,11 @@ effortless as possible outweighs the default`;`. `:help noethervim-semicolon` gi
 - `<c-l>` in insert mode in a buffer with writing (latex, markdown, etc.) will auto-fix the last
   spelling mistake: if you wrote `helllo world |` and press `<c-l>` when at `|` then it will give you
   `hello world |` and bring you back to the same cursor position.
+- **`g]<Space>` and `g[<Space>`**: Neovim's `]<Space>` / `[<Space>` for the
+  screen line, as `gj` is `j`'s. In a wrapped paragraph they split the line
+  where the cursor's screen line ends or starts and put a blank line between,
+  turning one paragraph into two at the line you are looking at. A word is
+  never cut, and a count adds more blank lines.
 - **`[f` and `]f`**: previous and next file in the current directory,
   alphabetically, wrapping at the ends. Useful for numbered or dated files:
   chapters, notes, migrations.
