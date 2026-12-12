@@ -77,9 +77,15 @@ return {
 					selection_modes = {
 						["@parameter.outer"] = "v",
 						["@function.outer"] = "V",
-						["@class.outer"] = "<c-v>",
+						["@class.outer"] = "V",
+						["@markdown_metadata.outer"] = "V",
 					},
-					include_surrounding_whitespace = true,
+					-- Off: the plugin extends a selection over whitespace up to
+					-- the next non-blank character, across the line break. That
+					-- made `dac` on a trailing comment join the next line onto
+					-- it, `cir` eat the space after `return`, and `daf` (being
+					-- linewise) take the whole line after the function.
+					include_surrounding_whitespace = false,
 				},
 				swap = {
 					enable = true,

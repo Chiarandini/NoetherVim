@@ -6,6 +6,10 @@ where they are listed.
 
 ## 2026-12-12
 
+- **A selection keeps to its own lines:** `daf` no longer takes the line
+  after the function, `daC` takes the whole class instead of one column,
+  `dac` on a trailing comment no longer joins the next line onto it, `cir`
+  keeps the space after `return`, and `daM` leaves no empty line behind.
 - **Changing a buffer's filetype** removes the old filetype's NoetherVim
   keys: a tex buffer set to python kept `zg` and `<LocalLeader>vw`.
 
