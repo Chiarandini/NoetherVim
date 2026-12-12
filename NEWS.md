@@ -6,6 +6,15 @@ where they are listed.
 
 ## 2026-12-12
 
+- **The code text objects are NoetherVim keys like any other.** The
+  nvim-treesitter spec's `opts.textobjects` is gone, and NoetherVim warns
+  while one is set. Turn one off on its plugin's spec,
+  `{ "nvim-treesitter/nvim-treesitter-textobjects", keys = { { "ac",
+  false } } }`, or all of them with `keymaps = { textobjects = false }` in
+  `lua/user/config.lua`; how they select (`lookahead`, `selection_modes`)
+  is nvim-treesitter-textobjects' own `opts`. `:NoetherVim where af` names
+  the line that maps one, or says the buffer's language has no such
+  object. In LaTeX, `aC` / `iC` select a section.
 - **`{ "<lhs>", false }` without `mode` removes a NoetherVim key in every
   mode** it is mapped in. It used to mean Normal mode only, as lazy.nvim
   reads it, so it could not reach a key mapped only in other modes, such
@@ -55,7 +64,7 @@ where they are listed.
   colours and NoetherVim keys: a tex buffer set to python kept `zg` and
   `<LocalLeader>vw`, and a python buffer set to tex kept python colours.
 - **`highlight.disable` adds to NoetherVim's list** (`latex`, `bibtex`)
-  instead of replacing it, as `textobjects.select.disable` does.
+  instead of replacing it.
 
 ## 2026-12-11
 

@@ -633,7 +633,11 @@ Current keys: ~
                                   `n`, ...) as Vim has it and keeps the
                                   keys it adds. `lsp = false` skips the
                                   keys mapped when a language server
-                                  attaches (`gd`, `<F2>`, ...). Default:
+                                  attaches (`gd`, `<F2>`, ...).
+                                  `textobjects = false` skips the
+                                  treesitter text objects, swaps and
+                                  `]i` / `[i` (|noethervim-textobjects|).
+                                  Default:
                                   every set on. See
                                   |noethervim-user-keymaps|.
     `toggle_feedback`               Channel for the confirmation message
@@ -1901,7 +1905,8 @@ of a markdown file: the buffer's language is markdown, so `af` there is
 mini.ai's function call, not treesitter's function.
 
     `af` / `if`       A function / its body
-    `aC` / `iC`       A class / its body (a heading line, in markdown)
+    `aC` / `iC`       A class / its body (a section in LaTeX, a heading
+                      line in markdown)
     `av` / `iv`       A parameter or argument
     `aL` / `iL`       A loop
     `ai` / `ii`       A conditional
@@ -1915,7 +1920,7 @@ mini.ai's function call, not treesitter's function.
                       of the list it stops. From the indentation in front
                       of the line's first argument, it takes that one.
 
-In tex buffers VimTeX's objects take these keys' places (`ac` / `ic` a
+In tex buffers VimTeX's own objects keep their keys (`ac` / `ic` a
 command, `ae` / `ie` an environment, `am` / `im` an item, `a$` / `i$`
 math), and two pairs are added:
 
@@ -1923,21 +1928,27 @@ math), and two pairs are added:
     `>I` / `<I`       Swap the `\item` under the cursor with the next /
                       previous one in the same list
 
-A key that a filetype plugin or your own ftplugin maps in the buffer stays
-theirs. Where none of these is mapped, `ai` / `ii` are an indent scope and
-`]i` / `[i` jump to its edges (snacks.scope), and the other keys are
-mini.ai's: `aa` an argument, `aq` a quote, `ab` a bracket, `af` a function
-call, and more; see |MiniAi-builtin-textobjects|. `aN` / `iN` reach the
-previous match. Neovim's own `an` / `in` grow and shrink a Visual
-selection by syntax node (|v_an|).
+These are NoetherVim keys like any other (|noethervim-user-keymaps|): a
+mapping of yours on the key wins, global or in the buffer, and so does one
+a filetype plugin makes in the buffer. In a buffer where one of these keys
+is not mapped, `ai` / `ii` are an indent scope and `]i` / `[i` jump to its
+edges (snacks.scope), and the others are mini.ai's: `aa` an argument, `aq`
+a quote, `ab` a bracket, `af` a function call, and more; see
+|MiniAi-builtin-textobjects|. `aN` / `iN` reach the previous match.
+Neovim's own `an` / `in` grow and shrink a Visual selection by syntax node
+(|v_an|).
 
-To drop one, set it to `false`: >lua
-    -- lua/user/plugins/treesitter.lua
-    return { "nvim-treesitter/nvim-treesitter", opts = { textobjects = {
-      select = { keymaps = { ["ac"] = false } },
-      swap = { swap_next = { [">A"] = false } },
-    } } }
+To drop one, name it `false` on the plugin's spec: >lua
+    -- lua/user/plugins/textobjects.lua
+    return { "nvim-treesitter/nvim-treesitter-textobjects",
+      keys = { { "ac", false } } }
 <
+With no `mode` it goes in every mode it has. `vim.keymap.del` cannot reach
+it: the key is mapped in each buffer as it opens, after your keymaps file
+has run.
+`keymaps = { textobjects = false }` in lua/user/config.lua drops them all,
+and `{ remaps = false }` drops `]i` / `[i`, which replace Vim's own. How
+they select (`lookahead`, `selection_modes`) is the plugin's `opts`.
 
                                                 *noethervim-display-blank*
 Blank lines at a screen line ~

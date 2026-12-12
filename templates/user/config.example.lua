@@ -224,7 +224,8 @@ return {
     -- changes what one of Vim's or Neovim's own keys does (j, k, s, ;, n,
     -- ...): with it off, those keys do what Vim does and the additions stay.
     -- `lsp` is the keys mapped when a language server attaches (gd, gD,
-    -- <F2>, ...). A single key is lua/user/keymaps.lua's job.
+    -- <F2>, ...). `textobjects` is the treesitter text objects and swaps
+    -- (af, ac, >A, ]i, ...). A single key is lua/user/keymaps.lua's job.
     -- keymaps = { remaps = false },
 
 

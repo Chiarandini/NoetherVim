@@ -37,6 +37,13 @@ local function overrides()
       h.warn("lua/user/" .. name .. "/ is no longer read; move its files to " .. where)
     end
   end
+  if require("noethervim.util").opts_of("nvim-treesitter")().textobjects ~= nil then
+    h.warn("nvim-treesitter's `opts.textobjects` is no longer read: the text objects are NoetherVim keys. "
+      .. "Drop one with `keys = { { \"ac\", false } }` on nvim-treesitter-textobjects, "
+      .. "or all of them with `keymaps = { textobjects = false }` in lua/user/config.lua; "
+      .. "lookahead and selection_modes are nvim-treesitter-textobjects' own `opts`. "
+      .. "See :help noethervim-textobjects")
+  end
 end
 
 -- ── Override drift ───────────────────────────────────────────────────
