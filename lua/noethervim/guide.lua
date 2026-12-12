@@ -536,7 +536,7 @@ function M.open()
 
   -- Apply highlights
   for _, m in ipairs(B.marks) do
-    pcall(vim.api.nvim_buf_add_highlight, buf, ns_id, m[4], m[1], m[2], m[3])
+    pcall(vim.api.nvim_buf_set_extmark, buf, ns_id, m[1], m[2], { end_col = m[3], hl_group = m[4] })
   end
 
   vim.api.nvim_win_set_cursor(0, { 1, 0 })
@@ -544,7 +544,7 @@ function M.open()
   -- Buffer-local keymaps
   local jump_data = B.jump
   vim.keymap.set("n", "q", "<cmd>close<cr>", {
-    buffer = buf, silent = true, nowait = true,
+    buf = buf, silent = true, nowait = true,
   })
   vim.keymap.set("n", "<CR>", function()
     local row = vim.api.nvim_win_get_cursor(0)[1]
@@ -552,7 +552,7 @@ function M.open()
     if not data then return end
     require("noethervim.inspect").jump_to_keymap(data.mode, data.lhs)
   end, {
-    buffer = buf, silent = true, desc = "jump to keymap source",
+    buf = buf, silent = true, desc = "jump to keymap source",
   })
 end
 

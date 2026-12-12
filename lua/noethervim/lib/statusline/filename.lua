@@ -82,7 +82,7 @@ local function flag_popup(lines, actions)
   })
 
   local function close() pcall(vim.api.nvim_win_close, win, true) end
-  local km = { buffer = buf, noremap = true, silent = true, nowait = true }
+  local km = { buf = buf, noremap = true, silent = true, nowait = true }
   for key, action in pairs(actions) do
     vim.keymap.set("n", key, function() close(); action() end, km)
   end

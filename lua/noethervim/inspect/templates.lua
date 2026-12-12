@@ -133,7 +133,7 @@ function M.write(src, dest)
     return
   end
 
-  local body = vim.diff(current, template, { result_type = "unified", ctxlen = 3 })
+  local body = vim.text.diff(current, template, { result_type = "unified", ctxlen = 3 })
   local diff = ("--- %s\n+++ %s (template)\n%s"):format(dest, src, body or "")
 
   local action = file_exists(dest) and "Overwrite" or "Create"

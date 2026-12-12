@@ -285,7 +285,7 @@ return {
             callback = function()
               local state = current_state_pair()
               if state and type(state.tex) == "string" then
-                compile_start[state.tex] = (vim.uv or vim.loop).now()
+                compile_start[state.tex] = vim.uv.now()
               end
               vstatus.invalidate()
               -- bang = refresh every window's statusline, not just the
@@ -316,7 +316,7 @@ return {
               local state = current_state_pair()
               if state and type(state.tex) == "string" then
                 local started = compile_start[state.tex]
-                local elapsed = started and ((vim.uv or vim.loop).now() - started) or 0
+                local elapsed = started and (vim.uv.now() - started) or 0
                 compile_start[state.tex] = nil
                 vstatus.record_success(state, elapsed)
 

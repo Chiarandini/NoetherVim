@@ -84,7 +84,7 @@ local function yank_type()
 			return
 		end
 		local lines = vim.lsp.util.convert_input_to_markdown_lines(result.contents)
-		lines = vim.lsp.util.trim_empty_lines(lines)
+		lines = vim.split(table.concat(lines, "\n"), "\n", { trimempty = true })
 		if not lines or #lines == 0 then
 			vim.notify("hover returned empty content", vim.log.levels.WARN)
 			return

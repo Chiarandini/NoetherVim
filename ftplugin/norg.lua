@@ -3,7 +3,7 @@ local map = function(mode, lhs, rhs, opt)
 end
 
 local Opts = function(desc)
-	return  {silent = true, buffer = true, desc = desc}
+	return  {silent = true, buf = 0, desc = desc}
 end
 vim.opt_local.spell = true
 

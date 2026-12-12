@@ -178,7 +178,7 @@ vim.api.nvim_create_autocmd("FileType", {
         vim.keymap.set("n", "/", function()
             require("oil_extras.pick").pick()
         end, {
-            buffer = args.buf,
+            buf = args.buf,
             desc = "fuzzy-find entries in this dir",
         })
     end,

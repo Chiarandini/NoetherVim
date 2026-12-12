@@ -184,7 +184,7 @@ return {
       local last_err, last_err_time = nil, 0
       local cooldown_until = {}
       local function report_heirline_error(surface, err)
-        local now = (vim.uv or vim.loop).now()
+        local now = vim.uv.now()
         if err == last_err and (now - last_err_time) < 5000 then return end
         last_err, last_err_time = err, now
         -- Write to |:messages| so the trace is recoverable. We can't
@@ -213,7 +213,7 @@ return {
           -- Each window's bar is evaluated with that window current.
           local key = surface == "tabline" and surface
             or surface .. vim.api.nvim_get_current_win()
-          local now = (vim.uv or vim.loop).now()
+          local now = vim.uv.now()
           if (cooldown_until[key] or 0) > now then return marker end
           local ok, result = pcall(orig, ...)
           if ok then return result end

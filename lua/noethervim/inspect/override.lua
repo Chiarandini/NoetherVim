@@ -185,7 +185,7 @@ function M.override()
     if #existing > 0 and existing[#existing] ~= "" then table.insert(new, "") end
     vim.list_extend(new, add)
     local before = #existing > 0 and (table.concat(existing, "\n") .. "\n") or ""
-    local body = vim.diff(before, table.concat(new, "\n") .. "\n", { result_type = "unified", ctxlen = 3 })
+    local body = vim.text.diff(before, table.concat(new, "\n") .. "\n", { result_type = "unified", ctxlen = 3 })
     require("noethervim.inspect.diff_modal").confirm({
       title   = (is_new and "Create " or "Add to ") .. shown,
       diff    = ("--- %s\n+++ %s\n%s"):format(shown, shown, body or ""),

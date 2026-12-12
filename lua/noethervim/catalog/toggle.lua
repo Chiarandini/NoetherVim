@@ -154,7 +154,7 @@ end
 function M.unified_diff(before, after, path)
   local before_str = table.concat(before, "\n") .. "\n"
   local after_str  = table.concat(after,  "\n") .. "\n"
-  local body = vim.diff(before_str, after_str, { result_type = "unified", ctxlen = 3 })
+  local body = vim.text.diff(before_str, after_str, { result_type = "unified", ctxlen = 3 })
   local header = ("--- %s\n+++ %s\n"):format(path, path)
   return header .. (body or "")
 end

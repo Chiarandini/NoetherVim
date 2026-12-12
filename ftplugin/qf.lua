@@ -25,7 +25,7 @@ local function jump_and_close()
 end
 
 local function map(lhs, rhs, desc)
-  vim.keymap.set("n", lhs, rhs, { buffer = 0, silent = true, desc = desc })
+  vim.keymap.set("n", lhs, rhs, { buf = 0, silent = true, desc = desc })
 end
 
 map("<s-cr>", jump_and_close, "jump to entry and close the list")

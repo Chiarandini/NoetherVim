@@ -58,7 +58,7 @@ function M.confirm(opts)
 
   local function map(key, accepted)
     vim.keymap.set("n", key, function() close(accepted) end,
-      { buffer = buf, nowait = true, silent = true })
+      { buf = buf, nowait = true, silent = true })
   end
   -- `<CR>` accepts, as the affirmative default a prompt is expected to have.
   -- Rejection needs a deliberate key, so nothing is bound to it by accident.

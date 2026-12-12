@@ -378,7 +378,7 @@ local function bind_stepping(mode, buffer)
 	for _, s in ipairs(stepping) do
 		for _, lhs in ipairs(s.keys) do
 			vim.keymap.set(mode, lhs, function() require("dap")[s.action]() end, {
-				buffer = buffer,
+				buf    = buffer,
 				desc   = "DAP: " .. s.label,
 			})
 		end
