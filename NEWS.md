@@ -6,6 +6,16 @@ where they are listed.
 
 ## 2026-12-11
 
+- **VimTeX's text objects work in LaTeX buffers again:** `ac` / `ic`
+  select a command such as `\textbf{...}`, and `[M` jumps to the
+  previous `\end{...}`. NoetherVim's treesitter text objects had taken
+  those keys in tex buffers, where they matched nothing. A treesitter
+  text object or motion now also leaves alone any key a filetype plugin
+  or your own ftplugin mapped in that buffer, and is removed when a
+  buffer's filetype changes, so `:set ft=tex` gets VimTeX's keys too.
+- **`textobjects.select.disable` adds to NoetherVim's list** (`latex`,
+  `bibtex`) instead of replacing it. To replace it, set it from an
+  `opts` function.
 - **`<LocalLeader>ll` is VimTeX's again:** it starts latexmk watching
   the project, so each save rebuilds the PDF, and pressing it again
   stops it. It used to build once and then rebuild on every save from

@@ -34,7 +34,7 @@ return {
 			},
 		},
 		build = ":TSUpdate",
-		opts_extend = { "ensure_installed" },
+		opts_extend = { "ensure_installed", "textobjects.select.disable" },
 
 		opts = {
 			ensure_installed = { "lua", "vim", "vimdoc", "query", "markdown", "markdown_inline" },
@@ -48,7 +48,7 @@ return {
 			textobjects = {
 				select = {
 					enable = true,
-					disable = { "latex" },
+					disable = { "latex", "bibtex" },
 					lookahead = true,
 					keymaps = {
 						["af"] = "@function.outer",
@@ -150,32 +150,67 @@ return {
 				return value, "textobjects", nil
 			end
 
-			-- Text objects install per buffer rather than globally. `select`
-			-- carries a `disable` list, and a filetype opting out has to end
-			-- up with no mapping at all: a global map that returned early
-			-- would still shadow VimTeX's `ac` / `ic` (a command) in tex
-			-- buffers, and VimTeX declines to map a key that is taken.
+			-- Text objects and motions install per buffer rather than
+			-- globally, and on each buffer they give way to the filetype's
+			-- own keys. A filetype plugin knows its language better than a
+			-- generic capture does: in a tex buffer VimTeX's `ac` / `ic` (a
+			-- command) and `[M` (the previous \end) are the keys wanted, and
+			-- latex has no comment or function capture for ours to find.
+			--   • `select` carries a `disable` list, and a language opting out
+			--     has to end up with no mapping at all: a global map that
+			--     returned early would still take the key.
+			--   • A key some other plugin or your ftplugin already mapped in
+			--     the buffer stays theirs, as buffer rows yield in
+			--     keymaps/rows.lua.
+			--   • The maps are removed through b:undo_ftplugin when the
+			--     filetype changes. Vim runs that *before* the new
+			--     filetype's plugins load, and VimTeX declines to map a key
+			--     that is taken, so removing them any later is too late:
+			--     `:set ft=tex` on a markdown buffer left `ac` / `ic` dead.
 			local select_blocked = {}
 			for _, name in ipairs(textobjects.select and textobjects.select.disable or {}) do
 				select_blocked[name] = true
 			end
 
+			--- True when something already mapped `lhs` in this buffer.
+			local function taken(bufnr, mode, lhs)
+				local raw = vim.keycode(lhs)
+				for _, m in ipairs(vim.api.nvim_buf_get_keymap(bufnr, mode)) do
+					if m.lhsraw == raw or m.lhsrawalt == raw then return true end
+				end
+				return false
+			end
+
+			-- Run by b:undo_ftplugin. No single quotes: it sits inside one.
+			local undo = "exe 'lua for _, k in ipairs(vim.b.noethervim_textobjects or {}) do"
+				.. " pcall(vim.keymap.del, k[1], k[2], { buf = 0 }) end"
+				.. " vim.b.noethervim_textobjects = nil'"
+
 			local function install_textobjects(bufnr)
+				local installed = {}
+				local function map(modes, lhs, rhs, desc)
+					for _, mode in ipairs(modes) do
+						if not taken(bufnr, mode, lhs) then
+							vim.keymap.set(mode, lhs, rhs, { buf = bufnr, desc = desc })
+							installed[#installed + 1] = { mode, lhs }
+						end
+					end
+				end
+
 				local ft = vim.bo[bufnr].filetype
 				-- `disable` names parsers, as highlight.disable does, and a
 				-- parser is not always named after its filetype: a `tex`
 				-- buffer is parsed by `latex`. Matching the filetype alone
-				-- let `{ "latex" }` block nothing, and `ac` / `ic` selected
-				-- a comment in every tex buffer.
+				-- let `{ "latex" }` block nothing.
 				local lang = vim.treesitter.language.get_lang(ft) or ft
 				local blocked = select_blocked[ft] or select_blocked[lang]
 				if textobjects.select and textobjects.select.enable and not blocked then
 					local select = require("nvim-treesitter-textobjects.select")
 					for lhs, value in pairs(textobjects.select.keymaps or {}) do
 						local query, group, desc = capture(value)
-						vim.keymap.set({ "x", "o" }, lhs, function()
+						map({ "x", "o" }, lhs, function()
 							select.select_textobject(query, group)
-						end, { buffer = bufnr, desc = desc or ("select " .. query) })
+						end, desc or ("select " .. query))
 					end
 				end
 
@@ -187,11 +222,19 @@ return {
 					}) do
 						for lhs, value in pairs(textobjects.move[direction] or {}) do
 							local query, group, desc = capture(value)
-							vim.keymap.set({ "n", "x", "o" }, lhs, function()
+							map({ "n", "x", "o" }, lhs, function()
 								move[direction](query, group)
-							end, { buffer = bufnr, desc = desc or (direction .. " " .. query) })
+							end, desc or (direction .. " " .. query))
 						end
 					end
+				end
+
+				if #installed == 0 then return end
+				vim.b[bufnr].noethervim_textobjects = installed
+				-- Appended on its own line, as Neovim's own ftplugins do.
+				local prev = vim.b[bufnr].undo_ftplugin
+				if not (prev and prev:find(undo, 1, true)) then
+					vim.b[bufnr].undo_ftplugin = (prev and prev ~= "") and (prev .. "\n" .. undo) or undo
 				end
 			end
 
