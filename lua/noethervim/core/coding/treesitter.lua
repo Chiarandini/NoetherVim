@@ -153,16 +153,23 @@ return {
 			-- Text objects install per buffer rather than globally. `select`
 			-- carries a `disable` list, and a filetype opting out has to end
 			-- up with no mapping at all: a global map that returned early
-			-- would still shadow the `af` / `if` that noethervim-tex defines
-			-- for tex buffers.
+			-- would still shadow VimTeX's `ac` / `ic` (a command) in tex
+			-- buffers, and VimTeX declines to map a key that is taken.
 			local select_blocked = {}
-			for _, ft in ipairs(textobjects.select and textobjects.select.disable or {}) do
-				select_blocked[ft] = true
+			for _, name in ipairs(textobjects.select and textobjects.select.disable or {}) do
+				select_blocked[name] = true
 			end
 
 			local function install_textobjects(bufnr)
 				local ft = vim.bo[bufnr].filetype
-				if textobjects.select and textobjects.select.enable and not select_blocked[ft] then
+				-- `disable` names parsers, as highlight.disable does, and a
+				-- parser is not always named after its filetype: a `tex`
+				-- buffer is parsed by `latex`. Matching the filetype alone
+				-- let `{ "latex" }` block nothing, and `ac` / `ic` selected
+				-- a comment in every tex buffer.
+				local lang = vim.treesitter.language.get_lang(ft) or ft
+				local blocked = select_blocked[ft] or select_blocked[lang]
+				if textobjects.select and textobjects.select.enable and not blocked then
 					local select = require("nvim-treesitter-textobjects.select")
 					for lhs, value in pairs(textobjects.select.keymaps or {}) do
 						local query, group, desc = capture(value)
