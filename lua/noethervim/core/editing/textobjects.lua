@@ -7,14 +7,18 @@ return {
 		version = false,
 		event = "VeryLazy",
 		-- mini.ai's search modifiers default to `an`/`in` for the next
-		-- textobject and `al`/`il` for the last one, and `il` is the
-		-- inner-line object from keymaps.lua -- documented, older, and
-		-- reached far more often than "inside the previous quote".
+		-- textobject and `al`/`il` for the last one.
 		--
-		-- Last moves to the capitalised form of next, which is the
-		-- relationship `n` and `N` already have in search. That also
-		-- leaves `al`/`il` free for treesitter's loop objects to stay
-		-- off, which they now are (they sit on `aL`/`iL`).
+		-- Next is off. `an`/`in` are Neovim 0.12's own: in Visual mode they
+		-- grow and shrink the selection by syntax node (:h v_an). mini.ai's
+		-- default search already looks ahead to the next match, so `ca(`
+		-- on a line with no parentheses around the cursor finds the next
+		-- pair anyway. `mappings = { around_next = "an" }` brings it back.
+		--
+		-- Last sits on `aN`/`iN`, not `al`/`il`: `il` is the inner-line
+		-- object from keymaps.lua -- documented, older, and reached far
+		-- more often than "inside the previous quote". The capital is the
+		-- relationship `n` and `N` already have in search.
 		--
 		-- mini.ai maps its keys itself, to functions a row cannot call, so
 		-- they are not rows. A key a row would yield (one of yours is on
@@ -24,8 +28,8 @@ return {
 			local keys = {
 				around      = { "a",  { "x", "o" } },
 				inside      = { "i",  { "x", "o" } },
-				around_next = { "an", { "x", "o" } },
-				inside_next = { "in", { "x", "o" } },
+				around_next = { "",   { "x", "o" } },
+				inside_next = { "",   { "x", "o" } },
 				around_last = { "aN", { "x", "o" } },
 				inside_last = { "iN", { "x", "o" } },
 				goto_left   = { "g[", { "n", "x", "o" } },

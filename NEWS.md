@@ -25,6 +25,11 @@ where they are listed.
   after the function, `daC` takes the whole class instead of one column,
   `dac` on a trailing comment no longer joins the next line onto it, `cir`
   keeps the space after `return`, and `daM` leaves no empty line behind.
+- **`an` / `in` are Neovim's:** in Visual mode they grow and shrink the
+  selection by syntax node. mini.ai's "next" modifier is off, since its
+  default search already finds the next match; set
+  `mappings = { around_next = "an", inside_next = "in" }` in mini.ai's
+  spec to bring it back.
 - **A new file gets treesitter:** `nvim new.py` used to start with no
   highlighting and no text objects until the file was saved and reopened.
 - **Changing a buffer's filetype** removes the old filetype's treesitter
