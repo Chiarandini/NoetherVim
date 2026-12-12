@@ -12,7 +12,6 @@ local function real(path)
 end
 
 local roots = {
-  { "yours", real(vim.fn.stdpath("config")) },
   { "NoetherVim", real((debug.getinfo(1, "S").source:sub(2):gsub("/lua/noethervim/inspect/where%.lua$", ""))) },
   { "plugin", real(vim.fn.stdpath("data") .. "/lazy") },
   { "Neovim", vim.env.VIMRUNTIME and real(vim.env.VIMRUNTIME) or nil },
@@ -23,6 +22,9 @@ local roots = {
 ---@return string who, string shown
 local function owner_of(path)
   local p = real(path)
+  -- Your config directory through its symlinked entries too: a config that
+  -- links `lua/` in from elsewhere keeps its files there.
+  if require("noethervim.user_layer").in_config(p, true) then return "yours", vim.fn.fnamemodify(p, ":~") end
   for _, root in ipairs(roots) do
     if root[2] and vim.startswith(p, root[2] .. "/") then
       local rest = p:sub(#root[2] + 2)
@@ -52,23 +54,7 @@ local function origin(m)
   return "unknown", "sid " .. tostring(m.sid)
 end
 
---- Lazy specs that declare `lhs` in `mode` through `keys`.
----@return { plugin: table, key: table }[]
-local function lazy_keys(lhs, mode)
-  local out = {}
-  local id = vim.keycode(lhs)
-  for _, plugin in pairs(require("lazy.core.config").plugins) do
-    for _, key in pairs(plugin._.handlers and plugin._.handlers.keys or {}) do
-      local modes = type(key.mode) == "table" and key.mode or { key.mode or "n" }
-      local hit = false
-      for _, m in ipairs(modes) do
-        if m == mode or (m == "v" and (mode == "x" or mode == "s")) then hit = true end
-      end
-      if hit and vim.keycode(key.lhs) == id then table.insert(out, { plugin = plugin, key = key }) end
-    end
-  end
-  return out
-end
+local lazy_keys = require("noethervim.util").lazy_keys
 
 ---@param lines string[]
 local function report(lines)
@@ -94,7 +80,8 @@ function M.key(lhs)
     end, default.yielded)
     local owned = default.owned.map[mode .. " " .. id]
     local specs = lazy_keys(lhs, mode)
-    if not vim.tbl_isempty(m) or #yielded > 0 or #specs > 0 then
+    local ts = require("noethervim.keymaps.rows").ts_rows_on(lhs, mode, vim.api.nvim_get_current_buf())
+    if not vim.tbl_isempty(m) or #yielded > 0 or #specs > 0 or #ts > 0 then
       local active = "(nothing)"
       local who = nil
       -- A NoetherVim mapping carries NoetherVim's script id; one made over
@@ -112,6 +99,16 @@ function M.key(lhs)
           m.buffer == 1 and " (this buffer only)" or "")
       end
       table.insert(lines, ("  %s  active   %s"):format(mode, active))
+      -- A text object exists only where the buffer's language has the object.
+      for _, t in ipairs(ts) do
+        if not t.defined then
+          local ts_list = t.row.ts
+          if type(ts_list) ~= "table" then ts_list = { ts_list } end
+          local capture = table.concat(ts_list, " or ")
+          table.insert(lines, ('     here     NoetherVim maps it where the language defines %s; %s does not (%s"%s")')
+            :format(capture, t.lang, t.source .. " ", t.row.desc or ""))
+        end
+      end
       if ours and owned.verb then
         local engine, from = require("noethervim.pick").serving(owned.verb)
         table.insert(lines, ("     verb     %s, served by %s (route: %s; see :NoetherVim where %s)")

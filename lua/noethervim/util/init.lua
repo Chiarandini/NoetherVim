@@ -226,6 +226,29 @@ function M.write_state(path, lines)
   return false
 end
 
+--- lazy.nvim `keys` entries on `lhs` in the single mode `mode`, from every
+--- plugin's spec, `{ lhs, false }` removals included.
+---@param lhs string
+---@param mode string
+---@return { plugin: table, key: table }[]
+function M.lazy_keys(lhs, mode)
+  local out = {}
+  local id = vim.keycode(lhs)
+  for _, plugin in pairs(require("lazy.core.config").plugins) do
+    for _, key in pairs(plugin._.handlers and plugin._.handlers.keys or {}) do
+      if vim.keycode(key.lhs) == id then
+        for _, m in ipairs(type(key.mode) == "table" and key.mode or { key.mode or "n" }) do
+          if m == mode or (m == "v" and (mode == "x" or mode == "s")) then
+            table.insert(out, { plugin = plugin, key = key })
+            break
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+
 --- Run the Ex command `cmd` when `buf`'s filetype changes: it is appended to
 --- b:undo_ftplugin, once. Vim runs that *before* the new filetype's plugins
 --- load, which is the only point a buffer-local key can be handed back in

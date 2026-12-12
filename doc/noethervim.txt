@@ -259,13 +259,20 @@ a lazily loaded plugin's included: >lua
     -- Add personal keymaps
     vim.keymap.set("n", "<space>ev", "<cmd>e $MYVIMRC<cr>", { desc = "edit vimrc" })
 <
-Nothing maps a core key again later, so these last for the session. Two
-other ways to take a key away:
+Nothing maps a core key again later, so these last for the session. The
+keys NoetherVim maps in a buffer later (for a filetype, a language server,
+or the code text objects) leave a key alone when a mapping of yours is on
+it, global or in that buffer. A mapping is yours when your config makes it:
+a file of yours such as this one, a Lua function written in your config,
+or a plugin spec's `keys`. Such a key does not exist yet when this file
+runs, so `vim.keymap.del` cannot remove it; take it away with one of these
+two, which work for every key:
 
   - On the spec of the plugin the key belongs to, from `user/plugins/`,
     in lazy.nvim's own form: >lua
         return { "kevinhwang91/nvim-ufo", keys = { { "L", false } } }
-<   `:NoetherVim where L` names that plugin.
+<   `:NoetherVim where L` names that plugin. Without `mode` it removes
+    the key in every mode NoetherVim maps it in.
   - A whole set at once, with `keymaps` in `lua/user/config.lua`
     (|noethervim-user-config-data|): `{ remaps = false }` gives `j`, `s`,
     `;`, `n` and every other key NoetherVim changes back their Vim meaning,
@@ -273,7 +280,9 @@ other ways to take a key away:
 
 At the top of `init.lua`, before any of NoetherVim's keys exist,
 `vim.keymap.del` has nothing to delete; map the key to `<Nop>` there
-instead, and NoetherVim leaves it alone.
+instead, and NoetherVim leaves it alone. For a key NoetherVim maps in a
+buffer, map it here rather than in `init.lua`: a string mapping made there
+looks the same as one a plugin makes while it starts.
 NoetherVim keymap philosophy: >
     SearchLeader    fuzzy navigation / search (default: <Space>)
     <Leader>        global actions

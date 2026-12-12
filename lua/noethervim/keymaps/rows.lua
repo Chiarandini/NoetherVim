@@ -17,18 +17,30 @@
 ---   - a mapping of yours (or another plugin's) is already on the key; one of
 ---     Neovim's own default mappings is replaced as usual
 ---   - its owner plugin is not in the spec, or its spec says `{ lhs, false }`
----   - its `set` is switched off: `keymaps = { remaps = false }` in
----     lua/user/config.lua
+---   - its `set` (or one of them) is switched off: `keymaps = { remaps =
+---     false }` in lua/user/config.lua
 ---
---- `ft` rows are buffer-local, mapped on FileType; `lsp` rows are
---- buffer-local, mapped on LspAttach when the server supports the method.
---- Both skip a buffer mapping of yours (after/ftplugin runs first).
+--- Buffer rows map buffer-local keys: `ft` rows on FileType, `lsp` rows on
+--- LspAttach when the server supports the method, and `ts` rows on FileType
+--- when the buffer's language defines the treesitter capture they act on.
+--- A buffer row skips a buffer mapping that is not NoetherVim's (yours from
+--- after/ftplugin, which runs first, or a filetype plugin's), and a global
+--- mapping your config made (user_layer.made_by_config), which its
+--- buffer-local key would otherwise hide. It does not skip another plugin's
+--- global mapping: the buffer's key is the more specific one. That is why
+--- this is narrower than the "yours" global rows yield to, which counts any
+--- source but NoetherVim and Neovim: snacks' global `ai` / `ii` / `]i` and
+--- mini.ai's `a` / `i` are such sources, and carry init.lua's script id
+--- besides, so yielding to them would drop the text objects everywhere. A
+--- filetype change removes the old filetype's `ft` and `ts` rows before the
+--- new filetype's plugins load.
 ---
 --- Fields: see noethervim.Row in types.lua.
 
 local M = {}
 
-local NOT_OPTS = { owner = true, set = true, mode = true, ft = true, lsp = true, verb = true, _source = true }
+local NOT_OPTS = { owner = true, set = true, mode = true, ft = true, lsp = true, ts = true, verb = true,
+  _source = true }
 
 local home = vim.env.HOME and vim.fs.normalize(vim.env.HOME)
 
@@ -107,7 +119,7 @@ local function source_of(row)
   return row.owner and (row.owner .. "'s row") or "a NoetherVim row"
 end
 
---- Rows after replacement by identity (mode, lhs, ft, lsp): a later row
+--- Rows after replacement by identity (mode, lhs, ft, lsp, ts): a later row
 --- replaces an earlier one, and a row whose rhs is `false` removes it.
 ---@param rows noethervim.Row[]
 ---@return { row: noethervim.Row, mode: string }[]
@@ -119,7 +131,8 @@ function M.resolve(rows)
     for _, mode in ipairs(modes) do
       local fts = list(row.ft)
       table.sort(fts)
-      local id = table.concat({ mode, vim.keycode(row[1]), table.concat(fts, ","), tostring(row.lsp or "") }, "\0")
+      local id = table.concat({ mode, vim.keycode(row[1]), table.concat(fts, ","), tostring(row.lsp or ""),
+        table.concat(list(row.ts), ",") }, "\0")
       if not by[id] then table.insert(order, id) end
       by[id] = { row = row, mode = mode }
     end
@@ -131,8 +144,11 @@ function M.resolve(rows)
   return out
 end
 
---- `{ lhs, false }` entries on a plugin's spec, as "mode keycode" keys. The
---- spec is read once per plugin: it does not change after startup.
+--- `{ lhs, false }` entries on a plugin's spec, as "mode keycode" keys. An
+--- entry with no `mode` removes the key in every mode ("* keycode"): lazy.nvim
+--- reads it as Normal mode, where a row that exists only in Visual and
+--- Operator-pending mode (`ac`) would never be found. The spec is read once
+--- per plugin: it does not change after startup.
 local removed_cache = {} ---@type table<string, table<string, true>>
 ---@param plugin table
 local function removed_keys(plugin)
@@ -142,7 +158,7 @@ local function removed_keys(plugin)
   for _, key in ipairs(ok and keys or {}) do
     if type(key) == "table" and key[2] == false and type(key[1]) == "string" then
       local modes = list(key.mode)
-      if #modes == 0 then modes = { "n" } end
+      if #modes == 0 then modes = { "*" } end
       for _, m in ipairs(modes) do
         for _, single in ipairs(m == "v" and { "v", "x", "s" } or { m }) do
           out[single .. " " .. vim.keycode(key[1])] = true
@@ -159,17 +175,20 @@ end
 ---@param mode string
 ---@return string?
 function M.off(row, mode)
-  if row.set then
-    local sets = require("noethervim.config").get().keymaps
-    if type(sets) == "table" and sets[row.set] == false then
-      return "set `" .. row.set .. "` is off in lua/user/config.lua"
+  local sets = row.set and require("noethervim.config").get().keymaps
+  if type(sets) == "table" then
+    for _, set in ipairs(list(row.set)) do
+      if sets[set] == false then
+        return "set `" .. set .. "` is off in lua/user/config.lua"
+      end
     end
   end
   if not row.owner then return nil end
   local plugin = require("lazy.core.config").plugins[row.owner]
   if not plugin or plugin._.cond == false then return row.owner .. " is not enabled" end
   local removed = removed_keys(plugin)
-  if removed[mode .. " " .. vim.keycode(row[1])] then
+  local keycode = vim.keycode(row[1])
+  if removed[mode .. " " .. keycode] or removed["* " .. keycode] then
     return "{ \"" .. row[1] .. "\", false } on " .. row.owner
   end
 end
@@ -228,60 +247,160 @@ local function buffer_claim(buf, mode, lhs)
   end
 end
 
+--- A global mapping your config made on `lhs`, which a buffer row would
+--- hide in its buffer. Not another plugin's: its global key is the less
+--- specific one, and a buffer row is mapped over it as Vim would.
+---@param mode string
+---@param lhs string
+local function global_claim(mode, lhs)
+  local m = require("noethervim.default").blocking(mode, lhs)
+  if m and require("noethervim.user_layer").made_by_config(m, mode) then return m end
+end
+
+--- Whether a buffer key is free for one of NoetherVim's buffer keys mapped
+--- outside the rows (the writing profile's `zg`): no buffer row holds it,
+--- no buffer mapping of anyone else's, and no global mapping your config
+--- made, by the rules a buffer row keeps.
+---@param buf integer
+---@param mode string
+---@param lhs string
+---@return boolean
+function M.buffer_free(buf, mode, lhs)
+  if (vim.b[buf].noethervim_rows or {})[mode .. " " .. vim.keycode(lhs)] then return false end
+  return not (buffer_claim(buf, mode, lhs) or global_claim(mode, lhs))
+end
+
 local noted = {} ---@type table<string, true>
 
---- Map buffer rows of one kind. An `lsp` row leaves a key an `ft` row
---- mapped in the buffer: the filetype's key is the more specific one.
+--- Rows whose key the filetype gave the buffer, which a later filetype must
+--- not inherit.
+local FILETYPE_KINDS = { ft = true, ts = true }
+
+--- Map buffer rows of one kind. An `lsp` or `ts` row leaves a key an `ft`
+--- row mapped in the buffer: the filetype's key is the more specific one.
 ---@param buf integer
 ---@param entries { row: noethervim.Row, mode: string }[]
----@param kind "ft"|"lsp"
+---@param kind "ft"|"lsp"|"ts"
 local function map_buffer(buf, entries, kind)
   local ours = vim.b[buf].noethervim_rows or {}
-  local ft_keys = vim.b[buf].noethervim_ft_rows or {}
+  local undo = vim.b[buf].noethervim_filetype_rows or {}
   for _, e in ipairs(entries) do
     local row, mode = e.row, e.mode
     local key = mode .. " " .. vim.keycode(row[1])
-    local claim = not M.off(row, mode) and buffer_claim(buf, mode, row[1])
-    if claim then
+    local held = ours[key]
+    -- Already in place: mapped by a row of this kind (lazy.nvim fires
+    -- FileType again when it loads a plugin for the filetype; a second
+    -- server attaches), or by an `ft` row, which outranks the others. Asked
+    -- first, because the questions below read every global mapping when
+    -- the buffer has one of its own on the key.
+    if not (held == kind or (kind ~= "ft" and held == "ft")) then
+      local off = M.off(row, mode)
+      local claim = not off and (buffer_claim(buf, mode, row[1]) or global_claim(mode, row[1])) or nil
       -- One record per key, not per buffer: `where` needs the fact, not a log.
-      if not noted[key] then
+      if (off or claim) and not noted[key] then
         noted[key] = true
-        require("noethervim.default").note_map(record(row, mode), claim)
+        local rec = record(row, mode)
+        if off then
+          rec.by, rec.off = off, true
+          table.insert(require("noethervim.default").yielded, rec)
+        else
+          require("noethervim.default").note_map(rec, claim)
+        end
       end
-    elseif not M.off(row, mode) and not (kind == "lsp" and ours[key] == "ft") then
-      stub_target(row, mode)
-      local rhs, opts = keymap_args(row)
-      vim.api.nvim_buf_set_keymap(buf, mode, row[1], rhs, opts)
-      -- Recorded once: lazy.nvim fires FileType again when it loads a
-      -- plugin for the filetype, which maps the same rows over themselves.
-      if kind == "ft" and ours[key] ~= "ft" then ft_keys[#ft_keys + 1] = { mode, row[1], key } end
-      ours[key] = kind
+      if not off and not claim then
+        stub_target(row, mode)
+        local rhs, opts = keymap_args(row)
+        vim.api.nvim_buf_set_keymap(buf, mode, row[1], rhs, opts)
+        if FILETYPE_KINDS[kind] and not FILETYPE_KINDS[held] then undo[#undo + 1] = { mode, row[1], key } end
+        ours[key] = kind
+      end
     end
   end
   vim.b[buf].noethervim_rows = ours
-  if #ft_keys > 0 then
-    vim.b[buf].noethervim_ft_rows = ft_keys
+  if #undo > 0 then
+    vim.b[buf].noethervim_filetype_rows = undo
     require("noethervim.util").undo_ftplugin(buf,
-      [[exe 'lua require("noethervim.keymaps.rows").undo_ft()']])
+      [[exe 'lua require("noethervim.keymaps.rows").undo_filetype()']])
   end
 end
 
---- Remove the current buffer's `ft` rows. Run by b:undo_ftplugin when its
---- filetype changes, so the old filetype's keys (`zg` in tex) neither
---- linger in the new one nor keep its own plugins off them.
-function M.undo_ft()
+--- Remove the current buffer's `ft` and `ts` rows. Run by b:undo_ftplugin
+--- when its filetype changes, so the old filetype's keys (`zg` in tex)
+--- neither linger in the new one nor keep its own plugins off them.
+function M.undo_filetype()
   local buf = vim.api.nvim_get_current_buf()
   local ours = vim.b[buf].noethervim_rows or {}
-  for _, k in ipairs(vim.b[buf].noethervim_ft_rows or {}) do
+  for _, k in ipairs(vim.b[buf].noethervim_filetype_rows or {}) do
     pcall(vim.keymap.del, k[1], k[2], { buf = buf })
     ours[k[3]] = nil
   end
   vim.b[buf].noethervim_rows = ours
-  vim.b[buf].noethervim_ft_rows = nil
+  vim.b[buf].noethervim_filetype_rows = nil
 end
 
---- Map every row: global rows now, `ft` and `lsp` rows from autocmds made
---- here. Call it from a sourced file so the mappings are signed.
+--- The captures `lang`'s textobjects query defines, as "@name" keys. The
+--- query is Neovim's cached one, and that cache is reset when the
+--- runtimepath changes, so a query a plugin extends later is seen then.
+---@param lang string
+---@return table<string, true>
+local function captures(lang)
+  local ok, query = pcall(vim.treesitter.query.get, lang, "textobjects")
+  local found = {}
+  for _, name in ipairs(ok and query and query.captures or {}) do
+    found["@" .. name] = true
+  end
+  return found
+end
+
+local ts_rows = {} ---@type { row: noethervim.Row, mode: string }[]
+
+--- Map the `ts` rows whose capture the buffer's language defines.
+---@param buf integer
+local function map_ts(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then return end
+  local ft = vim.bo[buf].filetype
+  if ft == "" then return end
+  local found = captures(vim.treesitter.language.get_lang(ft) or ft)
+  local entries = vim.tbl_filter(function(e)
+    for _, capture in ipairs(list(e.row.ts)) do
+      if found[capture] then return true end
+    end
+    return false
+  end, ts_rows)
+  map_buffer(buf, entries, "ts")
+end
+
+--- For `:NoetherVim where`: the `ts` rows on `lhs` in `mode`, each with
+--- where it is declared and whether `buf`'s language defines its capture.
+---@param lhs string
+---@param mode string
+---@param buf integer
+---@return { row: noethervim.Row, source: string, defined: boolean, lang: string }[]
+function M.ts_rows_on(lhs, mode, buf)
+  local out, id = {}, vim.keycode(lhs)
+  local ft = vim.bo[buf].filetype
+  local lang = ft ~= "" and (vim.treesitter.language.get_lang(ft) or ft) or nil
+  local found = lang and captures(lang) or {}
+  for _, e in ipairs(ts_rows) do
+    if e.mode == mode and vim.keycode(e.row[1]) == id then
+      local defined = false
+      for _, capture in ipairs(list(e.row.ts)) do defined = defined or found[capture] == true end
+      table.insert(out, { row = e.row, source = source_of(e.row), defined = defined, lang = lang or "no filetype" })
+    end
+  end
+  return out
+end
+
+--- Map `buf`'s `ts` rows again, for a buffer whose parser arrived after its
+--- FileType: a parser installed mid-session. Through an autocmd setup()
+--- made, so the mappings carry NoetherVim's script id as on FileType.
+---@param buf integer
+function M.map_ts(buf)
+  vim.api.nvim_exec_autocmds("User", { pattern = "NoetherVimTsRows", data = buf, modeline = false })
+end
+
+--- Map every row: global rows now, `ft`, `lsp` and `ts` rows from autocmds
+--- made here. Call it from a sourced file so the mappings are signed.
 ---@param rows noethervim.Row[]
 function M.apply(rows)
   local ok, resolved = pcall(M.resolve, rows)
@@ -290,6 +409,7 @@ function M.apply(rows)
     return
   end
   local by_ft, lsp_rows, broken = {}, {}, {}
+  ts_rows = {}
   for _, e in ipairs(resolved) do
     if e.row.ft then
       for _, ft in ipairs(list(e.row.ft)) do
@@ -298,6 +418,8 @@ function M.apply(rows)
       end
     elseif e.row.lsp then
       table.insert(lsp_rows, e)
+    elseif e.row.ts then
+      table.insert(ts_rows, e)
     else
       local mapped, err = pcall(M.map_global, e.row, e.mode)
       if not mapped then
@@ -315,6 +437,19 @@ function M.apply(rows)
       group = group,
       pattern = vim.tbl_keys(by_ft),
       callback = function(ev) map_buffer(ev.buf, by_ft[ev.match] or {}, "ft") end,
+    })
+  end
+  -- After the `ft` rows' autocmd, so an `ft` row is in place when a `ts`
+  -- row on the same key looks.
+  if #ts_rows > 0 then
+    vim.api.nvim_create_autocmd("FileType", {
+      group = group,
+      callback = function(ev) map_ts(ev.buf) end,
+    })
+    vim.api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = "NoetherVimTsRows",
+      callback = function(ev) map_ts(ev.data) end,
     })
   end
   if #lsp_rows > 0 then

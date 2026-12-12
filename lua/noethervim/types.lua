@@ -27,9 +27,10 @@
 ---@field owner? string lazy.nvim name of the plugin the row belongs to; skipped when that plugin is absent or its keys hold { lhs, false }
 ---@field mode? string|string[] default "n"
 ---@field desc? string shown by which-key, :NoetherVim where and the keymap guide
----@field set? string key set ("remaps", "lsp", ...) that `keymaps` in lua/user/config.lua can switch off
----@field ft? string|string[] buffer-local in these filetypes, mapped on FileType; a buffer mapping of yours wins
+---@field set? string|string[] key set ("remaps", "lsp", ...), or sets, that `keymaps` in lua/user/config.lua can switch off; off when any is
+---@field ft? string|string[] buffer-local in these filetypes, mapped on FileType; a mapping your config made wins
 ---@field lsp? string|true LSP method the attached server must support, or true; buffer-local on LspAttach
+---@field ts? string|string[] treesitter textobjects capture ("@function.outer"), or captures; buffer-local on FileType where the buffer's language defines one
 ---@field verb? string the picker verb the row opens, for `:NoetherVim where` (noethervim.pick.row sets it)
 ---@field expr? boolean passed to vim.keymap.set
 ---@field silent? boolean passed to vim.keymap.set

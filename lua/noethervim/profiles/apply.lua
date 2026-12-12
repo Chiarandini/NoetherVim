@@ -83,30 +83,30 @@ local function windows(buf)
   end, vim.fn.win_findbuf(buf))
 end
 
---- Whether a buffer key is free of the distro's `ft` rows, which are mapped
---- before this file's FileType autocmd runs: a filetype's own key (the latex
---- bundle's accent-aware zg) is more specific than the profile's.
-local function row_free(buf, mode, lhs)
-  return not (vim.b[buf].noethervim_rows or {})[mode .. " " .. vim.keycode(lhs)]
-end
+-- Each key is mapped only where rows.buffer_free says the key is free: no
+-- `ft` row took it (those are mapped before this file's FileType autocmd
+-- runs, and a filetype's own key, the latex bundle's accent-aware zg, is
+-- more specific than the profile's), no one else mapped it in the buffer,
+-- and your config did not map it globally.
+local buffer_free = require("noethervim.keymaps.rows").buffer_free
 
 local function writing_keys(buf)
   if vim.b[buf].noethervim_writing_keymap then return end
   -- `<Cmd>` runs the fix without leaving insert mode. `<c-g>u` either side
   -- keeps the correction its own undo step.
-  if row_free(buf, "i", "<c-l>") then
+  if buffer_free(buf, "i", "<c-l>") then
     vim.keymap.set("i", "<c-l>",
       "<c-g>u<Cmd>lua require('noethervim.profiles.spell').fix_previous()<CR><c-g>u",
       { buf = buf, silent = true, desc = "fix spelling" })
   end
   -- Adding a word also adds the forms you will go on to write; see
   -- profiles/spell.lua for which, and why those.
-  if row_free(buf, "n", "zg") then
+  if buffer_free(buf, "n", "zg") then
     vim.keymap.set("n", "zg", function()
       require("noethervim.profiles.spell").add_under_cursor(false)
     end, { buf = buf, desc = "add word to spellfile (with variants)" })
   end
-  if row_free(buf, "n", "zG") then
+  if buffer_free(buf, "n", "zG") then
     vim.keymap.set("n", "zG", function()
       require("noethervim.profiles.spell").add_under_cursor(true)
     end, { buf = buf, desc = "add word for this session (with variants)" })

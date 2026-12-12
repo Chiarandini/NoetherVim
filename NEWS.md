@@ -6,6 +6,20 @@ where they are listed.
 
 ## 2026-12-12
 
+- **`{ "<lhs>", false }` without `mode` removes a NoetherVim key in every
+  mode** it is mapped in. It used to mean Normal mode only, as lazy.nvim
+  reads it, so it could not reach a key mapped only in other modes, such
+  as a text object.
+- **A global mapping of yours wins over NoetherVim's keys in a buffer.**
+  The keys NoetherVim maps for a filetype (NoetherVim-tex's `zg`), a
+  language server (`gd`, `<F2>`), the writing profile (`zg`, `<C-l>`) and
+  the code text objects used to hide a global mapping of yours on the same
+  key in their buffers. Yours means made by your config: a file of yours, a
+  Lua function written there, or a plugin spec's `keys`. A string mapping
+  made from `init.lua` itself cannot be told from one a plugin makes while
+  it starts, so map such a key in `lua/user/keymaps.lua`. Another plugin's
+  global mapping still gives way to these keys, and the writing profile's
+  keys now also leave a key another plugin mapped in the buffer.
 - **`g]<Space>` / `g[<Space>`:** Neovim's `]<Space>` / `[<Space>` for the
   screen line. In a wrapped paragraph they split the line where the
   cursor's screen line ends or starts and put the blank lines between. See
