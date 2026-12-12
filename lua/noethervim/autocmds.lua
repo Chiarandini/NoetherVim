@@ -114,7 +114,7 @@ do
         pending = true
         vim.defer_fn(function()
           pending = false
-          pcall(vim.cmd, "checktime")
+          pcall(vim.api.nvim_command, "checktime")
         end, 100)
       end,
     }
@@ -231,7 +231,7 @@ vim.api.nvim_create_autocmd("TermLeave", {
 -- redraw. Cheap to rule out: WinClosed fires rarely.
 vim.api.nvim_create_autocmd("WinClosed", {
   group    = vim.api.nvim_create_augroup("noethervim_statusline_redraw", { clear = true }),
-  callback = function() vim.schedule(function() pcall(vim.cmd, "redrawstatus!") end) end,
+  callback = function() vim.schedule(function() pcall(vim.api.nvim_command, "redrawstatus!") end) end,
 })
 
 -- ──────────────────────────────────────────────────────────────

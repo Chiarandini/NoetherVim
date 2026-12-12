@@ -34,8 +34,9 @@ local function LspRename()
 		if not new_name or #new_name == 0 or curr_name == new_name then return end
 		local clients = vim.lsp.get_clients({ bufnr = 0 })
 		if #clients == 0 then return end
-		local params = vim.lsp.util.make_position_params(0, clients[1].offset_encoding)
-		params.newName = new_name
+		local position = vim.lsp.util.make_position_params(0, clients[1].offset_encoding)
+		---@type lsp.RenameParams
+		local params = { textDocument = position.textDocument, position = position.position, newName = new_name }
 		vim.lsp.buf_request(0, 'textDocument/rename', params, function(_, res, ctx)
 			if not res then return end
 			local client = vim.lsp.get_client_by_id(ctx.client_id)
@@ -349,7 +350,7 @@ return {
 		"williamboman/mason.nvim",
 		version = "*",
 		build = function()
-			pcall(vim.cmd, "MasonUpdate")
+			pcall(vim.api.nvim_command, "MasonUpdate")
 		end,
 		-- mason.setup() is what appends the package registries, and
 		-- the keymap below can load mason.nvim on its own without

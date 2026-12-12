@@ -581,7 +581,7 @@ else
 					-- while the same mapping under `:normal` does. Reading that
 					-- as "the key is broken" would have been a harness bug
 					-- reported as a bundle one.
-					pcall(vim.cmd, "normal " .. lhs)
+					pcall(vim.api.nvim_command, "normal " .. lhs)
 					poll(20000, function() return called end)
 					neotest.run.run = real
 					record("5c keymap", called and "PASS" or "FAIL",

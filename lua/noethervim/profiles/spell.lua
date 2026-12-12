@@ -51,7 +51,7 @@ function M.fix_previous()
 
   local brow, bcol, bad
   vim.api.nvim_win_call(win, function()
-    if not pcall(vim.cmd, "silent! normal! [s") then return end
+    if not pcall(vim.api.nvim_command, "silent! normal! [s") then return end
     local pos = vim.api.nvim_win_get_cursor(win)
     -- Landed at or after where we started: `[s` wrapped, so nothing behind.
     if pos[1] > row or (pos[1] == row and pos[2] >= col) then return end

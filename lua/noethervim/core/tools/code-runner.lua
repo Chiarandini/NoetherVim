@@ -31,6 +31,7 @@ local function command_for(ft)
 			vim.notify("No runner for filetype: " .. ft, vim.log.levels.WARN)
 			return nil
 		end
+		---@cast cwd string run.command returns a directory with every command
 		return ("cd %s && %s $end"):format(vim.fn.shellescape(cwd), cmd)
 	end
 end

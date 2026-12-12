@@ -16,7 +16,7 @@ local function trouble_or_qf(trouble_fn, qf_cmd)
 		if ok and trouble.is_open() then
 			trouble_fn(trouble)
 		else
-			local success, err = pcall(vim.cmd, qf_cmd)
+			local success, err = pcall(vim.api.nvim_command, qf_cmd)
 			if not success and err then
 				vim.notify(err:gsub("^.*:%s*", ""), vim.log.levels.WARN)
 			end

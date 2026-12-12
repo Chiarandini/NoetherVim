@@ -33,7 +33,7 @@ M.LSPActive = {
         local health, border = vim.g.health, vim.o.winborder
         vim.g.health = vim.tbl_extend("force", health or {}, { style = "float" })
         vim.o.winborder = "rounded"
-        local ok, err = pcall(vim.cmd, "checkhealth vim.lsp")
+        local ok, err = pcall(vim.api.nvim_command, "checkhealth vim.lsp")
         vim.g.health, vim.o.winborder = health, border
         if not ok then vim.notify(tostring(err), vim.log.levels.ERROR) end
       end, 100)

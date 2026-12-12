@@ -900,6 +900,7 @@ function M.jump(mode, lhs, opts)
       -- 'ignorecase' the bare name also hits prose like the "Blink.cmp"
       -- in a file's header comment, which is a useless landing.
       if locate_in_buffer(lhs, mode) == 0 then
+        ---@cast plugin string the spec file was found for it
         local quoted = "[\"'][^\"']*" .. vim.fn.escape(plugin, "/\\.*$^~[]") .. "[\"']"
         if pcall(vim.fn.search, quoted, "w") then vim.cmd("norm! zzzv") end
       end

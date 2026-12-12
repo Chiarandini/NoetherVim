@@ -94,6 +94,7 @@ local function snapshot_keymaps(lists)
   local snap = {}
   for _, mode in ipairs({ "n", "i", "v", "x", "s", "o", "c", "t" }) do
     for _, km in ipairs(lists and lists[mode] or vim.api.nvim_get_keymap(mode)) do
+      ---@cast km vim.api.keyset.get_keymap
       snap[mode .. "|" .. km.lhs] = {
         mode     = mode,
         lhs      = km.lhs,
@@ -357,7 +358,7 @@ function M.setup(opts)
       if doc_dir then
         local dir = vim.fn.fnamemodify(doc_dir, ":h")
         if not vim.uv.fs_stat(dir .. "/tags") then
-          pcall(vim.cmd, "helptags " .. vim.fn.fnameescape(dir))
+          pcall(vim.api.nvim_command, "helptags " .. vim.fn.fnameescape(dir))
         end
       end
     end,

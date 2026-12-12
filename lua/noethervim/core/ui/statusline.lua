@@ -195,7 +195,7 @@ return {
         -- because echomsg can't handle literal multi-line strings.
         vim.schedule(function()
           local msg = ("heirline %s: %s"):format(surface, tostring(err)):gsub("\n", " | ")
-          pcall(vim.cmd, "echomsg " .. vim.fn.string(msg))
+          pcall(vim.api.nvim_command, "echomsg " .. vim.fn.string(msg))
         end)
       end
       -- How to redraw each surface once its cooldown ends. The broken window
@@ -222,7 +222,7 @@ return {
           cooldown_until[key] = now + delay
           -- Kick off a redraw past the cooldown so the retry happens
           -- even if no other event triggers one.
-          vim.defer_fn(function() pcall(vim.cmd, redraw_cmd) end, delay + 50)
+          vim.defer_fn(function() pcall(vim.api.nvim_command, redraw_cmd) end, delay + 50)
           return marker
         end
       end

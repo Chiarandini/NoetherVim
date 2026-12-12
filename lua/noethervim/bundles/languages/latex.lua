@@ -391,7 +391,7 @@ return {
           --
           -- A :PDF of yours, from your ftplugin/tex.lua (which runs before
           -- this), stays.
-          if not vim.api.nvim_buf_get_commands(ev.buf, {}).PDF then
+          if not vim.api.nvim_buf_get_commands(ev.buf, {})["PDF"] then
             vim.api.nvim_buf_create_user_command(ev.buf, "PDF", function()
               local pdf
               if vim.fn.exists("b:vimtex") == 1 then

@@ -570,7 +570,7 @@ return {
 
 		-- File browser: fuzzy search + directory traversal (<BS> to go up, a/r/d/c for file ops)
 		{ SearchLeader .. "<space>", function()
-			Snacks.picker.browse({ title = vim.fn.fnamemodify(vim.uv.cwd(), ":~") })
+			Snacks.picker.browse({ title = vim.fn.fnamemodify(vim.fn.getcwd(), ":~") })
 		end, desc = "file browser" },
 		-- Recent files
 		pick(SearchLeader .. "fo", "recent", { args = { title = "Recent Files" }, desc = "[f]ind [o]ld files (recent files)" }),

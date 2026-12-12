@@ -44,6 +44,19 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Neovim's own types. .luarc.json reads them from $VIMRUNTIME/lua, and
+      # the action below brings lua-language-server but no Neovim, so without
+      # this every call into the vim.* API went unchecked. Pinned to the
+      # oldest Neovim NoetherVim supports: a newer release's types would pass
+      # an API 0.12 lacks, and fail one it has deprecated since.
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: v0.12.6
+
+      - name: Point VIMRUNTIME at Neovim's runtime
+        run: echo "VIMRUNTIME=$(nvim --clean --headless -c 'lua io.write(vim.env.VIMRUNTIME)' -c q)" >> "$GITHUB_ENV"
+
       - name: Run lua-language-server
         # v0 pins lua-language-server 3.7.4, which predates tuple type
         # syntax (`[string, string][]`, added in 3.8.0) and so rejects

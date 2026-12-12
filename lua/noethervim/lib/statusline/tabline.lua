@@ -104,7 +104,7 @@ local function tab_display_name(tabpage)
     return nil, vim.fn.fnamemodify(filename, ":t")
   end
 
-  local git_root = ctx.cached_git_root(vim.fn.fnamemodify(expanded, ":h"))
+  local git_root = ctx.cached_git_root(vim.fn.fnamemodify(expanded --[[@as string]], ":h"))
   if git_root == "" then
     return nil, vim.fn.fnamemodify(filename, ":t")
   end

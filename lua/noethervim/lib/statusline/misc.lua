@@ -143,8 +143,11 @@ end
 
 local function start_busy()
   if busy_timer then return end
-  busy_timer = vim.uv.new_timer()
-  busy_timer:start(80, 80, vim.schedule_wrap(function()
+  -- new_timer() returns nil when libuv cannot make one; no spinner then.
+  local timer = vim.uv.new_timer()
+  if not timer then return end
+  busy_timer = timer
+  timer:start(80, 80, vim.schedule_wrap(function()
     if any_win_busy() then
       busy_frame = busy_frame % #busy_frames + 1
       vim.cmd.redrawstatus()

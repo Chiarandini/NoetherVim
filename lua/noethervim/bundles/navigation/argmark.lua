@@ -49,7 +49,7 @@ local function count() return vim.v.count end
 local function not_listed()
 	if vim.v.count > 0 then return nil end
 	local here = vim.api.nvim_buf_get_name(0)
-	for _, f in ipairs(vim.fn.argv()) do
+	for _, f in ipairs(vim.fn.argv() --[[@as string[] ]]) do
 		if here ~= "" and vim.fn.fnamemodify(f, ":p") == here then return nil end
 	end
 	return "arglist: this buffer is not in it"
