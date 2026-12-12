@@ -237,7 +237,8 @@ effortless as possible outweighs the default`;`. `:help noethervim-semicolon` gi
   `aL` a loop, `ai` a conditional, `ar` a return, `ac` a comment, each with
   an `i` form for the inside. They exist only in languages that have that
   structure, so `af` in a markdown paragraph is still mini.ai's function
-  call. `>A` / `<A` swap the argument under the cursor with its neighbour, and in LaTeX `>I` / `<I` do the same for `\item`s, with
+  call. `>A` / `<A` swap the argument under the cursor with its neighbour in
+  the same list, and in LaTeX `>I` / `<I` do the same for `\item`s, with
   `]i` / `[i` to jump between them. See `:help noethervim-textobjects`.
 - **`zv` and `zx`**: `zz10<C-e>` and `zz10<C-y>`. Centre the cursor line, then
   scroll the window ten lines, leaving the cursor on the same buffer line.

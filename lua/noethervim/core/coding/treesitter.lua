@@ -230,7 +230,8 @@ return {
 				local ft = vim.bo[bufnr].filetype
 				local found = {}
 				local installed = {}
-				local function map(modes, lhs, value, method)
+				--- `expr`: `method` returns the keys to run (the swaps' `g@l`).
+				local function map(modes, lhs, value, method, expr)
 					local query, group, desc = capture(value)
 					if not query then return end
 					found[group] = found[group] or captures(lang, group)
@@ -241,8 +242,8 @@ return {
 					if not any then return end
 					for _, mode in ipairs(modes) do
 						if not taken(bufnr, mode, lhs) then
-							vim.keymap.set(mode, lhs, function() method(query, group) end,
-								{ buf = bufnr, desc = desc or table.concat(type(query) == "table" and query or { query }, " ") })
+							vim.keymap.set(mode, lhs, function() return method(query, group) end,
+								{ buf = bufnr, expr = expr, desc = desc or table.concat(type(query) == "table" and query or { query }, " ") })
 							installed[#installed + 1] = { mode, lhs }
 						end
 					end
@@ -269,12 +270,14 @@ return {
 					end
 				end
 
+				-- Not the plugin's own swap: that one takes the next capture
+				-- anywhere later in the buffer, past the end of the list.
 				local swap = textobjects.swap
 				if swap and swap.enable then
-					local fns = require("nvim-treesitter-textobjects.swap")
-					for _, direction in ipairs({ "swap_next", "swap_previous" }) do
+					local fns = require("noethervim.lib.treesitter.swap")
+					for direction, fn in pairs({ swap_next = fns.next, swap_previous = fns.previous }) do
 						for lhs, value in pairs(swap[direction] or {}) do
-							map({ "n" }, lhs, value, fns[direction])
+							map({ "n" }, lhs, value, fn, true)
 						end
 					end
 				end

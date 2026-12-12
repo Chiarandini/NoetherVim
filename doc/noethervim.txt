@@ -1897,7 +1897,10 @@ mini.ai's function call, not treesitter's function.
     `aM`              The YAML front matter of a markdown file
 
     `>A` / `<A`       Swap the argument under the cursor with the next /
-                      previous one.
+                      previous one in the same list. A count moves it
+                      that many places, `.` repeats it, and at either end
+                      of the list it stops. From the indentation in front
+                      of the line's first argument, it takes that one.
 
 In tex buffers VimTeX's objects take these keys' places (`ac` / `ic` a
 command, `ae` / `ie` an environment, `am` / `im` an item, `a$` / `i$`
@@ -1905,7 +1908,7 @@ math), and two pairs are added:
 
     `]i` / `[i`       Next / previous `\item`
     `>I` / `<I`       Swap the `\item` under the cursor with the next /
-                      previous one
+                      previous one in the same list
 
 A key that a filetype plugin or your own ftplugin maps in the buffer stays
 theirs. Where none of these is mapped, `ai` / `ii` are an indent scope and

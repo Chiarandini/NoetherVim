@@ -9,7 +9,9 @@ where they are listed.
 - **`>>` and `<<` only indent again.** They tried to swap the function
   parameter under the cursor first, and on a parameter did both: indented
   the line and swapped the wrong pair. They also dropped counts, so `3>>`
-  indented one line. Swapping parameters is now `>A` / `<A`.
+  indented one line. Swapping parameters is now `>A` / `<A`, which stays
+  inside one parameter list (the old swap could trade a function's last
+  parameter with the first one of the next function).
 - **The LaTeX item keys are tex-only:** `]i` / `[i` jump between
   `\item`s and `>I` / `<I` swap them, in tex buffers only. `>i` / `<i`
   are gone, so `>ip`, `<i{` and `>iw` indent again in every buffer, and
