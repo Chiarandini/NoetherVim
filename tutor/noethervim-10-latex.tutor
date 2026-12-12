@@ -69,7 +69,7 @@ Structural motions, on the bracket pair as usual:
     `]g` `[g`   next and previous theorem environment
     `]p` `[p`   proofs
     `]x` `[x`   examples
-    `]P` `]X`   the matching `\end` of a theorem or example
+    `]P` `]X`   the matching `\end` of a proof or example
 
 There is also a paragraph text object that understands LaTeX rather than
 blank lines:

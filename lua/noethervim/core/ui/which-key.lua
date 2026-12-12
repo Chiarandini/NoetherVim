@@ -191,8 +191,8 @@ return {
 			opts.spec = opts.spec or {}
 			table.insert(opts.spec, 1, {
 				mode = { "n", "v" },
-				{"[" , icon = {icon = icons.toggle_on, color = "yellow"}, group = "toggleOn" },
-				{"]" , icon = {icon = icons.toggle_off, color = "yellow"}, group= "toggleOff" },
+				{"[" , icon = {icon = icons.toggle_on, color = "yellow"}, group = "previous / on" },
+				{"]" , icon = {icon = icons.toggle_off, color = "yellow"}, group= "next / off" },
 				{"[o" , icon = {icon = icons.options_on, color = "yellow"}, group= "Options (on)" },
 				{"]o" , icon = {icon = icons.options_off, color = "yellow"}, group= "Options (off)" },
 				{SearchLeader , icon = {icon = icons.search, color = "yellow"}, group= "Search" },
