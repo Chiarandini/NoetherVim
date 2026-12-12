@@ -226,4 +226,18 @@ function M.write_state(path, lines)
   return false
 end
 
+--- Run the Ex command `cmd` when `buf`'s filetype changes: it is appended to
+--- b:undo_ftplugin, once. Vim runs that *before* the new filetype's plugins
+--- load, which is the only point a buffer-local key can be handed back in
+--- time: a filetype plugin declines a key that is taken, so a key removed on
+--- the FileType that follows stays dead.
+---@param buf integer
+---@param cmd string a single line; wrap Lua as `exe 'lua ...'`
+function M.undo_ftplugin(buf, cmd)
+  local prev = vim.b[buf].undo_ftplugin
+  if prev and prev:find(cmd, 1, true) then return end
+  -- On its own line, as Neovim's own ftplugins append.
+  vim.b[buf].undo_ftplugin = (prev and prev ~= "") and (prev .. "\n" .. cmd) or cmd
+end
+
 return M

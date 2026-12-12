@@ -4,6 +4,11 @@ Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
 where they are listed.
 
+## 2026-12-12
+
+- **Changing a buffer's filetype** removes the old filetype's NoetherVim
+  keys: a tex buffer set to python kept `zg` and `<LocalLeader>vw`.
+
 ## 2026-12-11
 
 - **VimTeX's text objects work in LaTeX buffers again:** `ac` / `ic`

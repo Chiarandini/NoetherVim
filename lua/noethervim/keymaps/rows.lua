@@ -237,6 +237,7 @@ local noted = {} ---@type table<string, true>
 ---@param kind "ft"|"lsp"
 local function map_buffer(buf, entries, kind)
   local ours = vim.b[buf].noethervim_rows or {}
+  local ft_keys = vim.b[buf].noethervim_ft_rows or {}
   for _, e in ipairs(entries) do
     local row, mode = e.row, e.mode
     local key = mode .. " " .. vim.keycode(row[1])
@@ -251,10 +252,32 @@ local function map_buffer(buf, entries, kind)
       stub_target(row, mode)
       local rhs, opts = keymap_args(row)
       vim.api.nvim_buf_set_keymap(buf, mode, row[1], rhs, opts)
+      -- Recorded once: lazy.nvim fires FileType again when it loads a
+      -- plugin for the filetype, which maps the same rows over themselves.
+      if kind == "ft" and ours[key] ~= "ft" then ft_keys[#ft_keys + 1] = { mode, row[1], key } end
       ours[key] = kind
     end
   end
   vim.b[buf].noethervim_rows = ours
+  if #ft_keys > 0 then
+    vim.b[buf].noethervim_ft_rows = ft_keys
+    require("noethervim.util").undo_ftplugin(buf,
+      [[exe 'lua require("noethervim.keymaps.rows").undo_ft()']])
+  end
+end
+
+--- Remove the current buffer's `ft` rows. Run by b:undo_ftplugin when its
+--- filetype changes, so the old filetype's keys (`zg` in tex) neither
+--- linger in the new one nor keep its own plugins off them.
+function M.undo_ft()
+  local buf = vim.api.nvim_get_current_buf()
+  local ours = vim.b[buf].noethervim_rows or {}
+  for _, k in ipairs(vim.b[buf].noethervim_ft_rows or {}) do
+    pcall(vim.keymap.del, k[1], k[2], { buf = buf })
+    ours[k[3]] = nil
+  end
+  vim.b[buf].noethervim_rows = ours
+  vim.b[buf].noethervim_ft_rows = nil
 end
 
 --- Map every row: global rows now, `ft` and `lsp` rows from autocmds made
