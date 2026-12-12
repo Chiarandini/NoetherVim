@@ -233,6 +233,12 @@ effortless as possible outweighs the default`;`. `:help noethervim-semicolon` gi
   whole line up to the break, so `dal` empties a line and keeps it, where `dd`
   would take the line with it, and `yal` puts the line in a register as text,
   ready for `p` to drop it inside another line instead of below it.
+- **Code text objects**: `af` a function, `aC` a class, `av` a parameter,
+  `aL` a loop, `ai` a conditional, `ar` a return, `ac` a comment, each with
+  an `i` form for the inside. They exist only in languages that have that
+  structure, so `af` in a markdown paragraph is still mini.ai's function
+  call. `>A` / `<A` swap the argument under the cursor with its neighbour, and in LaTeX `>I` / `<I` do the same for `\item`s, with
+  `]i` / `[i` to jump between them. See `:help noethervim-textobjects`.
 - **`zv` and `zx`**: `zz10<C-e>` and `zz10<C-y>`. Centre the cursor line, then
   scroll the window ten lines, leaving the cursor on the same buffer line.
 - **`<C-w>t`**: a twelve-line terminal along the bottom that toggles rather

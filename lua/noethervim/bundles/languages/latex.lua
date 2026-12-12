@@ -619,6 +619,10 @@ return {
   {
     "Chiarandini/NoetherVim-tex",
     event = "VeryLazy",
+    -- And on the first tex buffer, which opens before VeryLazy when you
+    -- start with `nvim paper.tex`: its query adds `@item.outer`, and the
+    -- treesitter unit maps `]i` / `>I` only where that capture exists.
+    ft = "tex",
     dependencies = { "L3MON4D3/LuaSnip" },
     specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("NoetherVim-tex", {
       -- Accent spell-check. zg / zw / z= understand LaTeX accent macros:

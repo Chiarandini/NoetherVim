@@ -1839,6 +1839,7 @@ Other notable keymaps: ~
     `P`               Paste clipboard (keep registers)
     `p`               Paste over (keep register)
     `il` / `al`       Line text objects (|noethervim-line-objects|)
+    `af` / `if` ...   Code text objects (|noethervim-textobjects|)
     `<Down>` / `<Up>` Move block
 
     Insert: ~
@@ -1875,6 +1876,52 @@ Both take an operator and both work on a Visual selection.
 
 Both take a register prefix, so `"_dal` clears a line without disturbing
 the unnamed register and `"ayal` puts one in register `a`.
+
+                                                *noethervim-textobjects*
+Code text objects ~
+
+In a buffer whose language treesitter knows, NoetherVim adds text objects
+for the structure of the code. Each key is mapped only where the buffer's
+own language has that kind of object, so in prose, help and other buffers
+the key keeps whatever meaning it has there. That includes the code fences
+of a markdown file: the buffer's language is markdown, so `af` there is
+mini.ai's function call, not treesitter's function.
+
+    `af` / `if`       A function / its body
+    `aC` / `iC`       A class / its body (a heading line, in markdown)
+    `av` / `iv`       A parameter or argument
+    `aL` / `iL`       A loop
+    `ai` / `ii`       A conditional
+    `ar` / `ir`       A return statement / its value
+    `ac` / `ic`       A comment
+    `aM`              The YAML front matter of a markdown file
+
+    `>A` / `<A`       Swap the argument under the cursor with the next /
+                      previous one.
+
+In tex buffers VimTeX's objects take these keys' places (`ac` / `ic` a
+command, `ae` / `ie` an environment, `am` / `im` an item, `a$` / `i$`
+math), and two pairs are added:
+
+    `]i` / `[i`       Next / previous `\item`
+    `>I` / `<I`       Swap the `\item` under the cursor with the next /
+                      previous one
+
+A key that a filetype plugin or your own ftplugin maps in the buffer stays
+theirs. Where none of these is mapped, `ai` / `ii` are an indent scope and
+`]i` / `[i` jump to its edges (snacks.scope), and the other keys are
+mini.ai's: `aa` an argument, `aq` a quote, `ab` a bracket, `af` a function
+call, and more; see |MiniAi-builtin-textobjects|. `aN` / `iN` reach the
+previous match. Neovim's own `an` / `in` grow and shrink a Visual
+selection by syntax node (|v_an|).
+
+To drop one, set it to `false`: >lua
+    -- lua/user/plugins/treesitter.lua
+    return { "nvim-treesitter/nvim-treesitter", opts = { textobjects = {
+      select = { keymaps = { ["ac"] = false } },
+      swap = { swap_next = { [">A"] = false } },
+    } } }
+<
 
                                                         *noethervim-case*
 Capitalization operators ~

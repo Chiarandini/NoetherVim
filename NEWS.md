@@ -6,12 +6,30 @@ where they are listed.
 
 ## 2026-12-12
 
+- **`>>` and `<<` only indent again.** They tried to swap the function
+  parameter under the cursor first, and on a parameter did both: indented
+  the line and swapped the wrong pair. They also dropped counts, so `3>>`
+  indented one line. Swapping parameters is now `>A` / `<A`.
+- **The LaTeX item keys are tex-only:** `]i` / `[i` jump between
+  `\item`s and `>I` / `<I` swap them, in tex buffers only. `>i` / `<i`
+  are gone, so `>ip`, `<i{` and `>iw` indent again in every buffer, and
+  elsewhere `]i` / `[i` are snacks' scope jumps again.
+- **Code text objects exist only where the buffer's language has them,**
+  so `af` in markdown is mini.ai's function call, and `das` in a text file
+  deletes a sentence again. That includes a markdown file's code fences,
+  where treesitter's objects used to reach. `as`, `[M` and `]z` are Vim's
+  again. See `:help noethervim-textobjects`.
 - **A selection keeps to its own lines:** `daf` no longer takes the line
   after the function, `daC` takes the whole class instead of one column,
   `dac` on a trailing comment no longer joins the next line onto it, `cir`
   keeps the space after `return`, and `daM` leaves no empty line behind.
-- **Changing a buffer's filetype** removes the old filetype's NoetherVim
-  keys: a tex buffer set to python kept `zg` and `<LocalLeader>vw`.
+- **A new file gets treesitter:** `nvim new.py` used to start with no
+  highlighting and no text objects until the file was saved and reopened.
+- **Changing a buffer's filetype** removes the old filetype's treesitter
+  colours and NoetherVim keys: a tex buffer set to python kept `zg` and
+  `<LocalLeader>vw`, and a python buffer set to tex kept python colours.
+- **`highlight.disable` adds to NoetherVim's list** (`latex`, `bibtex`)
+  instead of replacing it, as `textobjects.select.disable` does.
 
 ## 2026-12-11
 
