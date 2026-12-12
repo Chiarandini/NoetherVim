@@ -250,6 +250,15 @@ return {
       -- :VimtexToggleMain switches the buffer to the full project (and back).
       vim.g.vimtex_subfile_start_local = 1
 
+      -- VimTeX's buffer keys and NoetherVim's :PDF leave with the tex or bib
+      -- filetype, or a buffer set to another one keeps them:
+      -- lib/latex/leave.lua.
+      vim.api.nvim_create_autocmd("FileType", {
+        group    = vim.api.nvim_create_augroup("noethervim_latex_leave", { clear = true }),
+        pattern  = { "tex", "bib" },
+        callback = function(ev) require("noethervim.lib.latex.leave").arm(ev.buf) end,
+      })
+
       -- ── VimTeX compile lifecycle hooks (deferred until a tex file opens) ──
       -- vimtex itself loads at startup (lazy = false) for inverse-search
       -- support, but the lifecycle plumbing here (vimtex_status, the User
@@ -418,6 +427,8 @@ return {
                 vim.fn.jobstart({ "xdg-open", pdf }, { detach = true })
               end
             end, { desc = "open compiled PDF in the system viewer" })
+            -- Removed with the tex filetype: lib/latex/leave.lua.
+            vim.b[ev.buf].noethervim_pdf_command = true
           end
 
           -- ── Forward search is only as current as the last compile ──────

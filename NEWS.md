@@ -16,6 +16,10 @@ where they are listed.
   filetype's own key had taken comes back when that filetype goes, and the
   keys go when the last server that supports them detaches, where they
   used to stay behind.
+- **VimTeX's keys leave with the tex filetype.** A tex or bib buffer set
+  to another filetype kept VimTeX's keys (`ac`, `]]`, its insert-mode
+  maps), which kept that filetype's own keys and the code text objects off
+  them, and NoetherVim's `:PDF`. Set back to tex, it gets them all again.
 - **The code text objects are NoetherVim keys like any other.** The
   nvim-treesitter spec's `opts.textobjects` is gone, and NoetherVim warns
   while one is set. Turn one off on its plugin's spec,
