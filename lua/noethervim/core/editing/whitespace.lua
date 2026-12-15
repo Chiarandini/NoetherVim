@@ -27,7 +27,22 @@ return {
 			filetype_exclude = { "snippets", "diff" },
 		},
 		config = function(_, opts)
-			require("tidy").setup(opts)
+			local tidy = require("tidy")
+			tidy.setup(opts)
+			-- tidy puts the cursor back after its `:%s` but not the view. The
+			-- substitution reports "N substitutions on N lines", and under
+			-- Neovim's ui2 message UI a message redraws the screen on the
+			-- spot, while the cursor still sits on the last line tidy fixed.
+			-- The window scrolls there, and putting the cursor back then
+			-- recentres it: saving a file with trailing whitespace off-screen
+			-- jumped the view. tidy's save hook calls `run` through the
+			-- module table, so wrapping it here covers saves too.
+			local run = tidy.run
+			tidy.run = function()
+				local view = vim.fn.winsaveview()
+				run()
+				vim.fn.winrestview(view)
+			end
 		end,
 	},
 	{
