@@ -1022,7 +1022,7 @@ Neovim 0.11+ maps `<Tab>` to `vim.snippet.jump` when a session is active, and bl
 
 **Afterwards:** a notice (`converted`) summarises what was converted and what was not, and says that `snippets_disabled` can now be deleted. On that start it is the only migration notice (§14).
 
-**Guarantee, tested as M-DIFF:** on the fixture corpus, the set of snippets off before equals the set off after, minus exactly the records the report lists, by class: unresolved, ambiguous, unreliable `nth`, and toggles that the old system's machine-only semantics applied differently. The test asserts equality with that closed list.
+**Guarantee, tested as M-DIFF:** on the fixture corpus, the set of snippets off before equals the set off after, minus exactly the records the report lists, by class: unresolved, ambiguous, unreliable `nth`, toggles that the old system's machine-only semantics applied differently, and snippets now unnamed. It also allows one class the other way: **newly reached**, snippets that today's system could not name (G2, such as multi-prefix aliases a whole-file record missed), which the converted record now covers. The oracle is snipdex.nvim's `tests/characterisation/today_store.json`. The test asserts equality with that closed list.
 
 ## 18. Edge-case register
 
