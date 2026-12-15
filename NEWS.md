@@ -4,6 +4,23 @@ Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
 where they are listed.
 
+## 2026-12-15
+
+- **Folding is Neovim's own; nvim-ufo is gone.** Folds come from the
+  tree-sitter tree, or from the language server while one that can fold is
+  attached, and Neovim keeps them up to date as you edit. ufo rebuilt every
+  fold after each save and each exit from Insert mode, and for an instant
+  had them all closed: a plugin that reacted to that moment (nvim-scrollbar
+  does) made the window scroll, so a view scrolled past the end of the file
+  with `<C-e>` snapped back. A closed fold still shows the number of lines
+  it hides. `zr`, `zm`, `zR`, `zM` and `L` are Vim's own again, so `L` no
+  longer peeks into a closed fold; `zo` opens it. A filetype with neither a
+  parser nor a folding server has no folds, where ufo folded it by indent;
+  `:help noethervim-folds` shows how to have that back. A spec for
+  `kevinhwang91/nvim-ufo` in `lua/user/plugins/` now installs ufo on its
+  own, configured only by you: delete it, or keep it if you want ufo back.
+  `:Lazy clean` removes ufo and promise-async.
+
 ## 2026-12-12
 
 - **The writing profile's keys are NoetherVim keys like any other.**

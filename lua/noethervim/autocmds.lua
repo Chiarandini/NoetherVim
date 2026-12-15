@@ -271,3 +271,76 @@ vim.api.nvim_create_autocmd("BufReadPost", {
     end)
   end,
 })
+
+-- ──────────────────────────────────────────────────────────────
+--  Folds
+-- ──────────────────────────────────────────────────────────────
+-- options.lua folds by the tree-sitter tree. A language server that can
+-- fold knows the structure better (texlab's environments and sections),
+-- so while one is attached to a buffer its folds are used, and the tree's
+-- again when the last one detaches. Only NoetherVim's own two expressions
+-- are swapped for each other: a 'foldexpr' of yours, or of another plugin,
+-- is never touched. Nothing is written when the window already has the
+-- right one, because setting 'foldexpr' makes the LSP client drop the
+-- buffer's folding ranges and ask the server again.
+
+local TREE_FOLDS   = "v:lua.vim.treesitter.foldexpr()"
+local SERVER_FOLDS = "v:lua.vim.lsp.foldexpr()"
+
+vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach", "BufWinEnter" }, {
+  group = vim.api.nvim_create_augroup("noethervim_folds", { clear = true }),
+  callback = function(ev)
+    local leaving = ev.event == "LspDetach" and ev.data.client_id or nil
+    local want = TREE_FOLDS
+    for _, client in ipairs(vim.lsp.get_clients({ bufnr = ev.buf, method = "textDocument/foldingRange" })) do
+      if client.id ~= leaving then want = SERVER_FOLDS end
+    end
+    for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
+      local has = vim.wo[win].foldexpr
+      if has ~= want and (has == TREE_FOLDS or has == SERVER_FOLDS) then
+        require("noethervim.default").setlocal(ev.buf, "foldexpr", want, { win = win })
+      end
+    end
+  end,
+})
+
+-- A closed fold's line ends with the number of lines the fold hides. It is
+-- drawn as the screen is, so nothing has to follow folds opening and
+-- closing. Only under NoetherVim's empty 'foldtext': a 'foldtext' of yours
+-- draws the whole line itself. Neovim draws no `eol` virtual text on a
+-- closed fold's line, so the count is an overlay where the line's text
+-- ends, or as far right as it still fits. `combine` keeps the cells'
+-- Folded background under it, where an overlay's own highlight would
+-- replace it.
+local fold_count = vim.api.nvim_create_namespace("noethervim.fold_count")
+local fold_arrow = require("noethervim.util.icons").downleftarrow
+
+vim.api.nvim_set_decoration_provider(fold_count, {
+  on_win = function(_, win, buf, toprow, botrow)
+    if not vim.wo[win].foldenable or vim.wo[win].foldtext ~= "" then return false end
+    vim.api.nvim_win_call(win, function()
+      local info = vim.fn.getwininfo(win)[1]
+      local room = info.width - info.textoff
+      local leftcol = vim.fn.winsaveview().leftcol
+      local lnum = toprow + 1
+      while lnum <= botrow + 1 do
+        local last = vim.fn.foldclosedend(lnum)
+        if last == -1 then
+          lnum = lnum + 1
+        else
+          local text = (" %s %d "):format(fold_arrow, last - lnum)
+          local col = vim.fn.strdisplaywidth(vim.fn.getline(lnum)) - leftcol
+          vim.api.nvim_buf_set_extmark(buf, fold_count, lnum - 1, 0, {
+            virt_text = { { text, "MoreMsg" } },
+            virt_text_pos = "overlay",
+            hl_mode = "combine",
+            virt_text_win_col = math.max(0, math.min(col, room - vim.fn.strdisplaywidth(text))),
+            ephemeral = true,
+          })
+          lnum = last + 1
+        end
+      end
+    end)
+    return false
+  end,
+})

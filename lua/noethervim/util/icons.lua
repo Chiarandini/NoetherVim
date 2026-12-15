@@ -129,8 +129,9 @@ local M = {
 	power_plug = '󰚥',
 	bars = '',
 
-	-- for UFO (folding)
-	downleftarrow = '󰁂',
+	-- for the line count on a closed fold (autocmds.lua). Plain Unicode
+	-- rather than a Nerd Font glyph, which draws wider than its one cell.
+	downleftarrow = '↙',
 
 	-- for the snippet jump indicator
 	arrowleft = '',

@@ -27,6 +27,7 @@ noethervim-diff	noethervim.txt	/*noethervim-diff*
 noethervim-display-blank	noethervim.txt	/*noethervim-display-blank*
 noethervim-faq	noethervim.txt	/*noethervim-faq*
 noethervim-filetype-profiles	noethervim.txt	/*noethervim-filetype-profiles*
+noethervim-folds	noethervim.txt	/*noethervim-folds*
 noethervim-formatting-core	noethervim.txt	/*noethervim-formatting-core*
 noethervim-ftplugin	noethervim.txt	/*noethervim-ftplugin*
 noethervim-g	noethervim.txt	/*noethervim-g*
@@ -86,6 +87,7 @@ noethervim-tabline-bufferline	noethervim.txt	/*noethervim-tabline-bufferline*
 noethervim-templates	noethervim.txt	/*noethervim-templates*
 noethervim-test-adapters	noethervim.txt	/*noethervim-test-adapters*
 noethervim-textobjects	noethervim.txt	/*noethervim-textobjects*
+noethervim-textobjects-yours	noethervim.txt	/*noethervim-textobjects-yours*
 noethervim-toggle	noethervim.txt	/*noethervim-toggle*
 noethervim-uninstall	noethervim.txt	/*noethervim-uninstall*
 noethervim-user-autocmds	noethervim.txt	/*noethervim-user-autocmds*

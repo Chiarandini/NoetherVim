@@ -4,8 +4,8 @@
 --- plugin's lazy.nvim `keys`:
 ---
 ---   specs = { { "NoetherVim", optional = true,
----     opts = require("noethervim.keymaps.rows").contribute("nvim-ufo", {
----       { "L", peek, desc = "peek fold" },
+---     opts = require("noethervim.keymaps.rows").contribute("dial.nvim", {
+---       { "<C-a>", increment, desc = "increment" },
 ---     }) } }
 ---
 --- setup() maps every row once, at startup, through a sourced file, so each
@@ -646,7 +646,7 @@ end
 --- theirs.
 ---
 ---   specs = { { "NoetherVim", optional = true,
----     opts = require("noethervim.keymaps.rows").contribute("nvim-ufo", { ... }) } }
+---     opts = require("noethervim.keymaps.rows").contribute("dial.nvim", { ... }) } }
 ---
 --- A function rather than a table: lazy.nvim's `opts_extend` only reaches
 --- fragments merged after the one that declares it, and a unit's spec can

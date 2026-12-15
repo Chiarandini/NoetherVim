@@ -31,6 +31,7 @@ local TRACKED_OPTIONS = {
   "scrolloff", "sidescrolloff", "smoothscroll",
   "shortmess", "visualbell", "termguicolors",
   "foldcolumn", "foldlevel", "foldlevelstart", "foldenable",
+  "foldmethod", "foldexpr", "foldtext",
   "autochdir",
   "sessionoptions",
   "undofile", "undolevels", "undoreload",

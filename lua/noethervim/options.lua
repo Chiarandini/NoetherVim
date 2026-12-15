@@ -151,6 +151,13 @@ opt.foldcolumn    = "0"
 opt.foldlevel     = 99
 opt.foldlevelstart = 99
 opt.foldenable    = true
+-- Folds follow the tree-sitter tree. While a language server that can fold
+-- is attached, its folds are used instead (autocmds.lua). An empty
+-- 'foldtext' draws a closed fold's first line with its highlighting;
+-- autocmds.lua adds the number of lines the fold hides.
+opt.foldmethod    = "expr"
+opt.foldexpr      = "v:lua.vim.treesitter.foldexpr()"
+opt.foldtext      = ""
 opt.fillchars     = "fold: "
 
 -- Autochdir

@@ -277,9 +277,10 @@ which work for every key:
 
   - On the spec of the plugin the key belongs to, from `user/plugins/`,
     in lazy.nvim's own form: >lua
-        return { "kevinhwang91/nvim-ufo", keys = { { "L", false } } }
-<   `:NoetherVim where L` names that plugin. Without `mode` it removes
-    the key in every mode NoetherVim maps it in.
+        return { "monaqa/dial.nvim", keys = { { "<C-a>", false } } }
+<   `:NoetherVim where <C-a>` names that plugin. Without `mode` it
+    removes the key in every mode NoetherVim maps it in, here Normal and
+    Visual.
   - A whole set at once, with `keymaps` in `lua/user/config.lua`
     (|noethervim-user-config-data|): `{ remaps = false }` gives `j`, `s`,
     `;`, `n` and every other key NoetherVim changes back their Vim meaning,
@@ -451,6 +452,26 @@ A line can carry marks from more than one source, and only the top one is
 drawn; the click follows the glyph you can see rather than the line. The
 left button is the only one taken, so the right button still opens the
 context menu.
+
+                                                        *noethervim-folds*
+Folds ~
+
+A file folds by its structure. The tree-sitter tree gives the folds, and
+while a language server that can fold is attached, its folds are used
+instead, such as texlab's environments and sections. Folds start open
+('foldlevelstart' is 99) and follow your edits, and Vim's own fold keys
+(`zc`, `zo`, `zM`, `zR`, ...) work on them as documented.
+
+A closed fold shows its first line, highlighted as usual, followed by an
+arrow and the number of lines the fold hides.
+
+A 'foldmethod' or 'foldexpr' of yours, in `lua/user/options.lua` or an
+ftplugin, is used as it is: NoetherVim only switches between its own two
+expressions. A 'foldtext' of yours draws the whole line, count included.
+A filetype with neither a tree-sitter parser nor a folding server has no
+folds; to fold it by indent, in `after/ftplugin/<ft>.lua`: >lua
+    vim.opt_local.foldmethod = "indent"
+<
 
 ------------------------------------------------------------------------------
 4.5 HIGHLIGHTS                                    *noethervim-user-highlights*
@@ -1850,9 +1871,6 @@ Other notable keymaps: ~
     `n` / `N`         Consistent search direction: `n` always forwards,
                       `N` always backwards
     `-`               Highlight word under cursor + count
-    `L`               Fold-peek (nvim-ufo); falls through to the default
-                      L motion (jump to last visible line) when not on
-                      a closed fold.
     `<F2>`            Rename (with count, LSP)
     `g]<Space>`       |]<Space>| for the screen line: in a wrapped line,
     `g[<Space>`       split it where the cursor's screen line ends
