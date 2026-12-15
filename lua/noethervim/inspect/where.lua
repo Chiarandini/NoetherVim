@@ -32,6 +32,9 @@ local function owner_of(path)
       return root[1], vim.fn.fnamemodify(p, ":~")
     end
   end
+  -- A plugin lazy.nvim loads from a directory of its own (`dir`, `dev`).
+  local plugin = require("noethervim.user_layer").plugin_of(p)
+  if plugin then return "plugin " .. plugin, vim.fn.fnamemodify(p, ":~") end
   return "another source", vim.fn.fnamemodify(p, ":~")
 end
 

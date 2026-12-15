@@ -290,7 +290,14 @@ end
 ---@param m? table the mapping that was kept
 function M.note_map(rec, m)
   if m then
-    rec.by = m.desc and m.desc ~= "" and (m.desc .. ", " .. M.describe(m.sid)) or M.describe(m.sid)
+    -- Where a Lua function was written says more than the script id, which
+    -- is init.lua's for anything a plugin maps while it starts.
+    local made = M.describe(m.sid)
+    local info = m.callback and debug.getinfo(m.callback, "S")
+    if info and info.source:sub(1, 1) == "@" then
+      made = vim.fn.fnamemodify(info.source:sub(2), ":~") .. ":" .. info.linedefined
+    end
+    rec.by = m.desc and m.desc ~= "" and (m.desc .. ", " .. made) or made
     table.insert(M.yielded, rec)
   else
     own(rec)

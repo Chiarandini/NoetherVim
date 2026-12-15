@@ -123,4 +123,90 @@ function M.made_by_config(m, mode)
   return false
 end
 
+local distro ---@type table<string, true>?
+
+--- The lazy.nvim names of the plugins NoetherVim's own specs declare. They
+--- are read again from the `noethervim.*` modules lazy.nvim imported, as
+--- lazy.nvim keeps no record of the module a spec came from. A spec module
+--- only returns its specs, and lazy.nvim itself reads one again when it
+--- changes, so reading it twice does nothing else.
+---@return table<string, true>
+local function distro_plugins()
+  if distro then return distro end
+  local set = {} ---@type table<string, true>
+  local get_name = require("lazy.core.plugin").Spec.get_name
+  local function add(spec)
+    if type(spec) == "string" then
+      set[get_name(spec)] = true
+    elseif type(spec) == "table" then
+      local source = type(spec[1]) == "string" and spec[1] or spec.url or spec.dir
+      local name = spec.name or (source and get_name(source))
+      if name then
+        set[name] = true
+      else
+        for _, s in ipairs(spec) do add(s) end
+      end
+      add(spec.dependencies)
+      add(spec.specs)
+    end
+  end
+  for _, modname in ipairs(require("lazy.core.config").spec.modules or {}) do
+    if vim.startswith(modname, "noethervim.") then
+      local rel = "lua/" .. modname:gsub("%.", "/")
+      local path = vim.api.nvim_get_runtime_file(rel .. ".lua", false)[1]
+        or vim.api.nvim_get_runtime_file(rel .. "/init.lua", false)[1]
+      local chunk = path and loadfile(path)
+      if chunk then
+        local ok, specs = pcall(chunk)
+        if ok then add(specs) end
+      end
+    end
+  end
+  distro = set
+  return set
+end
+
+local plugin_dirs ---@type { [1]: string, [2]: string }[]?
+
+--- The lazy.nvim plugin whose directory holds `path`, or nil: one in
+--- lazy.nvim's root, or one it loads from a directory of its own (`dir`,
+--- `dev`).
+---@param path string
+---@return string?
+function M.plugin_of(path)
+  if not plugin_dirs then
+    plugin_dirs = {}
+    for name, plugin in pairs(require("lazy.core.config").plugins) do
+      if plugin.dir then table.insert(plugin_dirs, { name, real(plugin.dir) }) end
+    end
+  end
+  local p = real(path)
+  for _, d in ipairs(plugin_dirs) do
+    if vim.startswith(p, d[2] .. "/") then return d[1] end
+  end
+end
+
+--- Whether a plugin you added made the mapping `m`: one your specs declare
+--- and NoetherVim's do not. You chose it, so its keys are yours as your own
+--- are, where a plugin NoetherVim brings (snacks' `ai` / `ii`) is part of
+--- NoetherVim. The plugin is known from the file of the mapping's Lua
+--- callback, or the script that made it; a string mapping made from Lua
+--- while plugins start carries `init.lua`'s id and no file of its own, so
+--- it is not.
+---@param m table
+---@return boolean
+function M.made_by_your_plugin(m)
+  local path ---@type string?
+  if m.callback then
+    local info = debug.getinfo(m.callback, "S")
+    if info and info.source:sub(1, 1) == "@" then path = info.source:sub(2) end
+  end
+  if not path and m.sid and m.sid > 0 then
+    local script = vim.fn.getscriptinfo({ sid = m.sid })[1]
+    path = script and script.name
+  end
+  local name = path and M.plugin_of(path)
+  return name ~= nil and name ~= "NoetherVim" and not distro_plugins()[name]
+end
+
 return M

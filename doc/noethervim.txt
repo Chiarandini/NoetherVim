@@ -261,12 +261,19 @@ a lazily loaded plugin's included: >lua
 <
 Nothing maps a core key again later, so these last for the session. The
 keys NoetherVim maps in a buffer later (for a filetype, a language server,
-or the code text objects) leave a key alone when a mapping of yours is on
-it, global or in that buffer. A mapping is yours when your config makes it:
-a file of yours such as this one, a Lua function written in your config,
-or a plugin spec's `keys`. Such a key does not exist yet when this file
-runs, so `vim.keymap.del` cannot remove it; take it away with one of these
-two, which work for every key:
+the writing profile, or the code text objects) leave a key alone when a
+mapping of yours is on it, global or in that buffer. A mapping is yours
+when your config makes it: a file of yours such as this one, a Lua
+function written in your config, or a plugin spec's `keys`. A global
+mapping that a plugin you added makes is yours too, when NoetherVim can
+tell it is that plugin's: one to a Lua function, or one made by the
+plugin's own Vimscript. A string mapping a Lua plugin makes while it
+starts (mini.nvim's modules map so) is marked only with `init.lua`'s id,
+which every plugin set up at startup shares, so it is not; nor is one a
+plugin NoetherVim brings makes, such as snacks' `ii`. A key NoetherVim
+maps in a buffer does not exist yet when this file runs, so
+`vim.keymap.del` cannot remove it; take it away with one of these two,
+which work for every key:
 
   - On the spec of the plugin the key belongs to, from `user/plugins/`,
     in lazy.nvim's own form: >lua

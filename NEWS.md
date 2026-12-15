@@ -52,9 +52,14 @@ where they are listed.
   included. Yours means made by your config: a file of yours, a
   Lua function written there, or a plugin spec's `keys`. A string mapping
   made from `init.lua` itself cannot be told from one a plugin makes while
-  it starts, so map such a key in `lua/user/keymaps.lua`. Another plugin's
-  global mapping still gives way to these keys, and the writing profile's
-  keys now also leave a key another plugin mapped in the buffer.
+  it starts, so map such a key in `lua/user/keymaps.lua`. A global mapping
+  that a plugin you added makes counts as yours too, when NoetherVim can
+  tell it is that plugin's: one to a Lua function, or one made by the
+  plugin's own Vimscript. A string mapping a Lua plugin makes while it
+  starts (mini.nvim's modules map so) carries `init.lua`'s id and nothing
+  else, so it gives way to these keys, as one of a plugin NoetherVim brings
+  (snacks' `ii`) does. The writing profile's keys now also leave a key
+  another plugin mapped in the buffer.
 - **`g]<Space>` / `g[<Space>`:** Neovim's `]<Space>` / `[<Space>` for the
   screen line. In a wrapped paragraph they split the line where the
   cursor's screen line ends or starts and put the blank lines between. See

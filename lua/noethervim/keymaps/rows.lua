@@ -28,12 +28,13 @@
 --- When two kinds want one key, the higher in KINDS below takes it.
 --- A buffer row skips a buffer mapping that is not NoetherVim's (yours from
 --- after/ftplugin, which runs first, or a filetype plugin's), and a global
---- mapping your config made (user_layer.made_by_config), which its
---- buffer-local key would otherwise hide. It does not skip another plugin's
---- global mapping: the buffer's key is the more specific one. That is why
---- this is narrower than the "yours" global rows yield to, which counts any
---- source but NoetherVim and Neovim: snacks' global `ai` / `ii` / `]i` and
---- mini.ai's `a` / `i` are such sources, and carry init.lua's script id
+--- mapping your config made or a plugin you added made
+--- (user_layer.made_by_config, made_by_your_plugin), which its buffer-local
+--- key would otherwise hide. It does not skip the global mapping of a plugin
+--- NoetherVim brings: the buffer's key is the more specific one. That is
+--- why this is narrower than the "yours" global rows yield to, which counts
+--- any source but NoetherVim and Neovim: snacks' global `ai` / `ii` / `]i`
+--- and mini.ai's `a` / `i` are such sources, and carry init.lua's script id
 --- besides, so yielding to them would drop the text objects everywhere. A
 --- filetype change removes the old filetype's rows before the new
 --- filetype's plugins load.
@@ -250,16 +251,18 @@ local function buffer_claim(buf, mode, lhs)
   end
 end
 
---- A global mapping your config made on `lhs`, which a buffer row would
---- hide in its buffer. Not another plugin's: its global key is the less
---- specific one, and a buffer row is mapped over it as Vim would. Whatever
---- holds the key now is asked, so a global key of NoetherVim's that you
---- mapped over counts as yours.
+--- A global mapping on `lhs` that your config or a plugin you added made,
+--- which a buffer row would hide in its buffer. Not one of a plugin
+--- NoetherVim brings: its global key is the less specific one, and a buffer
+--- row is mapped over it as Vim would. Whatever holds the key now is asked,
+--- so a global key of NoetherVim's that you mapped over counts as yours.
 ---@param mode string
 ---@param lhs string
 local function global_claim(mode, lhs)
   local m = require("noethervim.default").global(mode, lhs)
-  if m and require("noethervim.user_layer").made_by_config(m, mode) then return m end
+  if not m then return end
+  local user = require("noethervim.user_layer")
+  if user.made_by_config(m, mode) or user.made_by_your_plugin(m) then return m end
 end
 
 --- The kinds of buffer row, by rank: a row maps over a key a lower kind
