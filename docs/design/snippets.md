@@ -283,7 +283,7 @@ Keys are computed per file, over all its instances (the snippets table and the a
   - **unnamed** when those lines are unknown or equal (several snippets built by one helper or loop call).
 - **Added at runtime** (`ls.add_snippets()` outside any loader):
   - attributed to the plugin whose file is the nearest frame on the call stack, skipping the plugin manager's own frames;
-  - when the plugin manager's loader is the caller, as it is for lazy's `opts = {}` and `config = true` specs (`lazy/core/loader.lua:384-388`), the add is credited to the plugin it is configuring (`require("lazy.core.loader").loading`, top entry, through the port);
+  - when the plugin manager's loader is the caller, as it is for lazy's `opts = {}` and `config = true` specs (`lazy/core/loader.lua:384-388`), the add is credited to the plugin it is configuring: `require("lazy.core.loader").loading`'s top entry is that plugin's object, and its `.name` goes through the port (verified, S4);
   - otherwise it is credited to `@user`;
   - a tail call (`return ls.add_snippets(...)`) loses the plugin's frame in LuaJIT, so it is credited by these same rules to the caller. Health lists runtime adds credited to `@user`, with their call site;
   - **its key is `{ collection, name }`** (no file). Uniqueness is judged **per filetype**: a name repeated among the collection's snippets added to one filetype leaves those snippets unnamed in that filetype only, and a second filetype arriving later never unnames anything. The same name added to tex and to markdown is one entry serving both, as with a file serving two filetypes. Names come from code, default to the trigger (`snippet.lua:204`), and do not depend on order, so P1 holds. So a single unwanted snippet of luasnip-latex-snippets can be switched off without losing the pack. (That pack repeats a few names, such as `d/dx` and `hat`, which stay unnamed. It adds its snippets from `once = true` FileType autocmds, one filetype at a time.)
@@ -702,6 +702,7 @@ One model for every original.
   - The third argument matches how from_vscode parses (`from_vscode.lua:14-25`). `parse_snippet`'s defaults trim and dedent, which changes 199 of friendly's 6,343 bodies; react-es7's `useEffect` loses its trailing empty line (round-5 probe `copyexp.lua`).
   - The entry's `luasnip` fields are carried into `ctx` (`wordTrig`, `priority`, and `autotrigger` as `snippetType = "autosnippet"`, the singular spelling LuaSnip normalises, `snippet.lua:216-229`), so it expands as the original did (`from_vscode.lua:91-103`).
   - For several prefixes, the copy is `ms({ {trig = p1}, {trig = p2}, common = ctx }, parse(nil, <body>, { trim_empty = false, dedent = false }))`. **Verified (S13 core):** both aliases expand.
+  - **The body is first sanitised as LuaSnip's parser does** (every `\r` removed, `util/parser/init.lua:36`), because a long string would turn a lone `\r` into `\n`. 34 friendly bodies hold carriage returns (S13).
   - **The body goes into a Lua long string** with one extra leading newline, which the long string drops, so a body that starts with a newline (19 friendly bodies) survives.
     - Its level is chosen over `body .. "]"`, above any `]=*]` that string contains. 12 friendly bodies contain `]]` or `]=]`, and 61 end in `]`, which would otherwise close the string early.
     - Verified over all 6,343 friendly bodies: 0 failures (round-6 probe `longstr_fix.lua`).
@@ -1338,21 +1339,21 @@ Baselines are measured in Phase 0 on today's main. Each figure is the median of 
 
 ## 22. Spikes
 
-Probes: `/tmp/snip-spikes.N7O6/` (spikes), `/tmp/rv-src.87778/` (round 1), `/tmp/rv2-src.rVHFg/probes/` (round 2, including `hook.lua`, a literal build of the §8.2 hook). They become integration tests in Phase 0, with S10's classifier collecting upvalue *names*.
+**Every spike is verified** (Phase 0, 2026-12-15). Each is a permanent spec in snipdex.nvim's `tests/spikes/`, run by `bash tests/run.sh`.
 
 | Spike | Question | Result / fallback |
 |---|---|---|
 | S1 | The intake hook plus mechanism A for every instance kind, zero proxies parsed | **Verified 2026-12-15.** Round 2 verified `originals` for all kinds, including after cleanup |
 | S2 | A JSON entry's line by scanning | **Verified** (§7.5) |
-| S4 | lazy's `_.installed`, dev directories, the user events including `LazyRestore` | Phase 0. Fallback: read the plugin directory's existence |
-| S6 | Cost of resolving state per request with the cache | Phase 0. Fallback: precompute per (`F`, `E`) at load |
+| S4 | lazy's `_.installed`, dev directories, the user events including `LazyRestore`; vim.pack's names | **Verified 2026-12-15** (`tests/spikes/s04_plugin_managers_spec.lua`): `plugin.dir`, `_.installed`, URL-derived names, `loading`'s top entry is the plugin object, `Lazy<Mode>` events and an explicit `LazySync`; vim.pack names by the source's last part |
+| S6 | Cost of resolving state per request with the cache | **Verified 2026-12-15** (`s06_resolution_cost_spec.lua`): a prototype resolves 6,800 instances in about 4 ms (0.6 ms per 1,000, budget 5) |
 | S7 | LuaSnip loading `<ft>.lua` and `<ft>/*.lua` together | **Verified** (`loaders/util.lua:91`) |
-| S8 | `reload_file` for a changed file | Phase 0. It reaches autocmd-only watchers (round 2) |
-| S9 | The converter resolving old records by loading only their filetypes | Phase 0. Fallback: load all filetypes once |
+| S8 | `reload_file` for a changed file | **Verified 2026-12-15** (`s08_reload_file_spec.lua`): Lua and VS Code files reload; the old instance is dead by raw `matches == NO_MATCH`; a missing path returns an error message |
+| S9 | The converter resolving old records by loading only their filetypes | **Verified 2026-12-15** (`s09_converter_load_spec.lua`), with today's own modules |
 | S10 | `condition` and `user_resolve` through `debug.getupvalue` | **Verified** (§10.2) |
 | S11 | vim.snippet's Tab mapping through blink's `fallback` | **Verified** (§15.7) |
-| S12 | Wrapping `Collection.load_file`, reached through the upvalue chain `from_lua.lazy_load` → `_load` → `Collection` before any collection exists, to skip deleted paths and contain load errors | Phase 0. Round-6 probes `upv.lua` and `synerr_fix.lua` showed it working. Fallback: only the guard is off; health reports G14 as unguarded |
-| S13 | `ms` over `parse_snippet(nil, body)` for a copied multi-prefix entry | **Core verified** in round 2 (both aliases expand). The link reaching each child is tested in Phase 3 |
+| S12 | Wrapping `Collection.load_file` through the upvalue chain | **Verified 2026-12-15** (`s12_load_file_guard_spec.lua`): reached before any collection exists; deleted and broken files contained; a reappearing file loads; G14 reproduced without the guard |
+| S13 | Copy forms for JSON originals | **Verified 2026-12-15** (`s13_copy_forms_spec.lua`): copies expand exactly as originals; every friendly body round-trips once carriage returns are stripped |
 
 **Open questions, for later:**
 - Serving snipdex as an in-process LSP for blink v2 (PR #2636).
