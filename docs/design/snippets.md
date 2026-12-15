@@ -271,16 +271,17 @@ VS Code language ids are taken as LuaSnip takes them. Health lists, per collecti
   - It keeps per-file symlinks and symlinked `<ft>/` subdirectories (stow without tree folding) inside their root.
   - It works for a file that has just been deleted.
   - A path under no root (a plugin file) is compared by `fs_realpath` of its plugin directory plus the rest.
+  - Replacement repeats until it changes nothing. A root can sit inside another and be reached through the outer one's other spelling: a plugin directory under `/tmp` whose `luasnippets/` is a symlink leading elsewhere. One replacement turns `/tmp/…` into `/private/tmp/…`, which is the inner root's as-given spelling, and a second turns that into the inner root's real path (found by the large-corpus I-STAB, Phase 1).
 - So a symlinked `LuaSnip/`, a symlinked config and macOS's `/tmp` and `/var` (→ `/private/…`) yield the same name in every session.
 
 ### 7.2 Key, by format
-Keys are computed per file, over all its instances (the snippets table and the autosnippets table are two separate adds of one file), lazily and cached by the file's generation.
+Keys are computed per **load** of a file: its instances as added for one filetype, the snippets table and the autosnippets table together (two separate adds of one file). They are computed lazily and cached by the file's generation. A file loaded for several filetypes yields the same keys in each, since its content is the same, and a repeat of the file never counts against itself. The instances of one entry are grouped by the object they expand to: a LuaSnip duplicate belongs to its original, and the aliases of a multi-prefix entry or an `ms()` share one snippet object.
 
 - **VS Code:** `{ name = <the entry's JSON key> }`. LuaSnip sets `name` to the key (`from_vscode.lua:97`). A multi-prefix entry is one entry.
-- **Lua `ms()`:** keyed the same way, `{ name = <common.name> }`, counted once per `ms`. Without `common.name`, LuaSnip names each child by its own trigger (`snippet.lua:203`), so the `ms` is keyed by its **first** context's trigger as its name, under the same uniqueness rule. Its file comes from the loader's add key (`__snippets__<ft>__<path>`, `loaders/util.lua:233`), since it records no source (G2).
+- **Lua `ms()`:** keyed the same way, by **its first alias's name**, counted once per `ms`. That is `common.name`, unless the first context sets its own `name`. Without either, LuaSnip names each child by its own trigger (`snippet.lua:203`), so the `ms` is keyed by its first context's trigger as its name, under the same uniqueness rule. Its trigger, for the `{trigger, nth}` form, is its first alias's trigger. Its file comes from the loader's add key (`__snippets__<ft>__<path>`, `loaders/util.lua:233`), since it records no source (G2).
 - **Lua `s()`:** `{ name = n }` when `n` (which defaults to the trigger) is unique among the file's snippets, counting each `ms` once. Otherwise:
-  - `{ trigger = t, nth = k }`, by recorded line;
-  - **unnamed** when those lines are unknown or equal (several snippets built by one helper or loop call).
+  - `{ trigger = t, nth = k }`, by recorded line. `k` is 1 plus the number of the file's snippets with trigger `t` on earlier lines. It exists only when every other snippet with that trigger has a known line, different from this one's; a snippet alone with its trigger is `nth = 1` whatever its line;
+  - **unnamed** when it does not exist (several snippets built by one helper or loop call, or an `ms`, which records no line, sharing a trigger).
 - **Added at runtime** (`ls.add_snippets()` outside any loader):
   - attributed to the plugin whose file is the nearest frame on the call stack, skipping the plugin manager's own frames;
   - when the plugin manager's loader is the caller, as it is for lazy's `opts = {}` and `config = true` specs (`lazy/core/loader.lua:384-388`), the add is credited to the plugin it is configuring: `require("lazy.core.loader").loading`'s top entry is that plugin's object, and its `.name` goes through the port (verified, S4);
@@ -290,9 +291,10 @@ Keys are computed per file, over all its instances (the snippets table and the a
 
 ### 7.3 Resolving a record
 - A record resolves by **its own key form**: a `{name}` record among names, a `{trigger, nth}` record by position.
-- A `{name}` record for a **Lua** snippet also stores `hint = { trigger, nth }`, used only when the name now matches two or more snippets. VS Code records carry no hint: JSON keys are unique within a file.
+- A `{name}` record for a **Lua** snippet also stores `hint = { trigger, nth }` (when its position exists, §7.2), used only when the name now matches two or more snippets. VS Code records carry no hint: JSON keys are unique within a file.
 - A name that matches nothing is **orphaned**, never rebound through its hint.
 - A name that matches several snippets, where no hint picks exactly one (a runtime record has no hint), is **ambiguous**. It applies to none of them and is reported with the orphaned records, so nothing silently switches back on.
+- A `{trigger, nth}` record whose position no longer exists (lines now unknown or equal) is **ambiguous**; past the last snippet with that trigger it is **orphaned**.
 - A `hint` is written once and never refreshed.
 - Records written before NoetherVim-tex's renames keep resolving by their `{trigger, nth}` form.
 
@@ -320,7 +322,7 @@ Every snippet in the fixture corpus has the same identity in 20 consecutive fres
 
 ### 8.1 Engine settings
 - The host owns LuaSnip's settings. Snipdex **never calls `ls.setup()`**, because that rebuilds the whole configuration from LuaSnip's defaults (`config.lua:38`).
-- `C.attach()` checks `loaders_store_source` in `require("luasnip.session").config`. When it is false, health says so and every snippet is unnamed.
+- `C.attach()` checks `loaders_store_source` in `require("luasnip.session").config`. When it is false, health says so and every snippet loaded from a file is unnamed. Runtime adds keep their `{collection, name}` keys, which never depended on a source.
 
 ### 8.2 The intake hook (verified, S1)
 
@@ -566,7 +568,8 @@ snippets = {
   - the record's plugin is not installed;
   - its collection is `@user/<label>` and that root is not registered yet (it registers from NoetherVim-tex's `setup()`);
   - its plugin is installed but has no conventional collection, so it may add snippets from code later;
-  - its file was loaded from a directory that is no declared root (a plugin or your config calling `from_lua.lazy_load` on a non-convention directory, as NoetherVim-tex does before its manifest lands). Such snippets are unnamed, with the cause "outside a declared root" and a health hint naming the directory.
+  - its file was loaded from a directory that is no declared root (a plugin or your config calling `from_lua.lazy_load` on a non-convention directory, as NoetherVim-tex does before its manifest lands). Such snippets are unnamed, with the cause "outside a declared root" and a health hint naming the directory. They belong to the main collection of the plugin whose directory holds the file, or to `@user` when none does.
+- **Not loaded yet:** a record for a file the catalog lists but no buffer has loaded is neither pending nor orphaned. It is judged when the file loads (`resolve` answers `unloaded`).
 - **Orphaned:** the plugin's collections are known and the collection id, file or key no longer exists. Orphaned records:
   - are kept;
   - are listed in health with their line in the policy file;
