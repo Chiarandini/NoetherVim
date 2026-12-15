@@ -210,10 +210,26 @@ return {
 			-- root memoises under that root. Both calls happen where neotest
 			-- resolves adapters, which is not a fast context; the one that
 			-- cannot afford a subprocess is the later one, and it now hits.
+			--
+			-- Both calls get a minute instead of plenary's five seconds.
+			-- `Job:sync()` raises when `cargo metadata` takes longer, root()
+			-- lets the error out, and neotest then starts with no adapter: the
+			-- same "No tests found", on a busy machine (the weekly capability
+			-- run hit it twice from a workspace member). Only these calls wait
+			-- longer, and only while they run.
+			local Job = require("plenary.job")
+			local function patiently(fn, dir)
+				local sync = Job.sync
+				Job.sync = function(job, timeout, interval) return sync(job, timeout or 60000, interval) end
+				local ok, result = pcall(fn, dir)
+				Job.sync = sync
+				if not ok then error(result, 0) end
+				return result
+			end
 			local root_of = rust.root
 			rust.root = function(dir)
-				local root = root_of(dir)
-				if root and root ~= dir then pcall(root_of, root) end
+				local root = patiently(root_of, dir)
+				if root and root ~= dir then pcall(patiently, root_of, root) end
 				return root
 			end
 
