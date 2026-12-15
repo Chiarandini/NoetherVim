@@ -20,15 +20,26 @@ where they are listed.
   to another filetype kept VimTeX's keys (`ac`, `]]`, its insert-mode
   maps), which kept that filetype's own keys and the code text objects off
   them, and NoetherVim's `:PDF`. Set back to tex, it gets them all again.
+- **The code text objects select the way Vim's own do.** When nothing
+  holds the cursor, `daf` takes a function later on the cursor's line but
+  never one on a later line, where it used to look as far down the file as
+  it took. A count takes the count-th object out (`d2af` deletes the
+  function around the one you are in), and so does the same key again in
+  Visual mode. In a markdown file the code in a fence has its own objects.
+  With nothing to select the operator is cancelled, as with `ci(`: `cif`
+  no longer starts Insert mode, and a macro stops there. `dic` keeps a
+  comment's `# `. Selecting and swapping come from a new plugin,
+  textobjects-extras.nvim (`:help textobjects-extras`).
 - **The code text objects are NoetherVim keys like any other.** The
   nvim-treesitter spec's `opts.textobjects` is gone, and NoetherVim warns
   while one is set. Turn one off on its plugin's spec,
-  `{ "nvim-treesitter/nvim-treesitter-textobjects", keys = { { "ac",
-  false } } }`, or all of them with `keymaps = { textobjects = false }` in
-  `lua/user/config.lua`; how they select (`lookahead`, `selection_modes`)
-  is nvim-treesitter-textobjects' own `opts`. `:NoetherVim where af` names
-  the line that maps one, or says the buffer's language has no such
-  object. In LaTeX, `aC` / `iC` select a section.
+  `{ "Chiarandini/textobjects-extras.nvim", keys = { { "ac", false } } }`
+  (`]i` / `[i` on nvim-treesitter-textobjects'), or all of them with
+  `keymaps = { textobjects = false }` in `lua/user/config.lua`; how they
+  select (`lookahead`, `selection_modes`) is textobjects-extras' own
+  `opts`. `:NoetherVim where af` names the line that maps one, or says the
+  buffer's languages have no such object. In LaTeX, `aC` / `iC` select a
+  section.
 - **`{ "<lhs>", false }` without `mode` removes a NoetherVim key in every
   mode** it is mapped in. It used to mean Normal mode only, as lazy.nvim
   reads it, so it could not reach a key mapped only in other modes, such

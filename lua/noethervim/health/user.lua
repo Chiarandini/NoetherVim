@@ -39,9 +39,9 @@ local function overrides()
   end
   if require("noethervim.util").opts_of("nvim-treesitter")().textobjects ~= nil then
     h.warn("nvim-treesitter's `opts.textobjects` is no longer read: the text objects are NoetherVim keys. "
-      .. "Drop one with `keys = { { \"ac\", false } }` on nvim-treesitter-textobjects, "
+      .. "Drop one with `keys = { { \"ac\", false } }` on textobjects-extras.nvim, "
       .. "or all of them with `keymaps = { textobjects = false }` in lua/user/config.lua; "
-      .. "lookahead and selection_modes are nvim-treesitter-textobjects' own `opts`. "
+      .. "lookahead and selection_modes are textobjects-extras' own `opts`. "
       .. "See :help noethervim-textobjects")
   end
 end

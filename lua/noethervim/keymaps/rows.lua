@@ -23,7 +23,8 @@
 --- Buffer rows map buffer-local keys: `ft` rows on FileType for their
 --- filetype, `profile` rows on FileType for their profile, `lsp` rows on
 --- LspAttach when the server supports the method, and `ts` rows on FileType
---- when the buffer's language defines the treesitter capture they act on.
+--- when the buffer's language, or one injected into it (the code in a
+--- markdown fence), defines the treesitter capture they act on.
 --- When two kinds want one key, the higher in KINDS below takes it.
 --- A buffer row skips a buffer mapping that is not NoetherVim's (yours from
 --- after/ftplugin, which runs first, or a filetype plugin's), and a global
@@ -384,18 +385,65 @@ function M.buffer_source(buf, mode, lhs)
   return (vim.b[buf].noethervim_row_sources or {})[mode .. " " .. vim.keycode(lhs)]
 end
 
---- The captures `lang`'s textobjects query defines, as "@name" keys. The
---- query is Neovim's cached one, and that cache is reset when the
---- runtimepath changes, so a query a plugin extends later is seen then.
----@param lang string
+--- `buf`'s languages: its filetype's, and each one injected into it that
+--- has been parsed (the code in a markdown fence, once it is on screen).
+---@param buf integer
+---@return string[]
+local function languages(buf)
+  local ft = vim.bo[buf].filetype
+  local set = { [vim.treesitter.language.get_lang(ft) or ft] = true }
+  local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
+  if ok and parser then
+    local function walk(ltree)
+      set[ltree:lang()] = true
+      for _, child in pairs(ltree:children()) do walk(child) end
+    end
+    walk(parser)
+  end
+  local out = vim.tbl_keys(set)
+  table.sort(out)
+  return out
+end
+
+--- The captures the textobjects queries of `langs` define, as "@name"
+--- keys. The queries are Neovim's cached ones, and that cache is reset when
+--- the runtimepath changes, so a query a plugin extends later is seen then.
+---@param langs string[]
 ---@return table<string, true>
-local function captures(lang)
-  local ok, query = pcall(vim.treesitter.query.get, lang, "textobjects")
+local function captures(langs)
   local found = {}
-  for _, name in ipairs(ok and query and query.captures or {}) do
-    found["@" .. name] = true
+  for _, lang in ipairs(langs) do
+    local ok, query = pcall(vim.treesitter.query.get, lang, "textobjects")
+    for _, name in ipairs(ok and query and query.captures or {}) do
+      found["@" .. name] = true
+    end
   end
   return found
+end
+
+local watched = setmetatable({}, { __mode = "k" }) ---@type table<vim.treesitter.LanguageTree, true>
+local remapping = {} ---@type table<integer, true>
+
+--- Map `buf`'s buffer rows again when a language is first injected into it:
+--- a markdown buffer learns it holds Python when the fence is parsed, which
+--- is after its FileType. Scheduled, as the parse that finds it may be a
+--- redraw's, and once for the languages one parse finds. A key stays once
+--- mapped, for the filetype's life, when the last fence of its language goes.
+---@param buf integer
+local function watch(buf)
+  local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
+  if not ok or not parser or watched[parser] then return end
+  watched[parser] = true
+  parser:register_cbs({
+    on_child_added = function()
+      if remapping[buf] then return end
+      remapping[buf] = true
+      vim.schedule(function()
+        remapping[buf] = nil
+        if vim.api.nvim_buf_is_valid(buf) then M.remap(buf) end
+      end)
+    end,
+  }, true)
 end
 
 ---@alias noethervim.RowEntry { row: noethervim.Row, mode: string }
@@ -469,7 +517,9 @@ function map_buffer_rows(buf, leaving)
   local profile = require("noethervim.profiles").of(buf)
   map_buffer(buf, profile and by_profile[profile] or {}, "profile")
   map_lsp(buf, nil, leaving)
-  local found = captures(vim.treesitter.language.get_lang(ft) or ft)
+  if #ts_rows == 0 then return end
+  watch(buf)
+  local found = captures(languages(buf))
   map_buffer(buf, vim.tbl_filter(function(e)
     for _, capture in ipairs(list(e.row.ts)) do
       if found[capture] then return true end
@@ -479,21 +529,22 @@ function map_buffer_rows(buf, leaving)
 end
 
 --- For `:NoetherVim where`: the `ts` rows on `lhs` in `mode`, each with
---- where it is declared and whether `buf`'s language defines its capture.
+--- where it is declared and whether one of `buf`'s languages defines its
+--- capture.
 ---@param lhs string
 ---@param mode string
 ---@param buf integer
----@return { row: noethervim.Row, source: string, defined: boolean, lang: string }[]
+---@return { row: noethervim.Row, source: string, defined: boolean, langs: string[] }[]
 function M.ts_rows_on(lhs, mode, buf)
   local out, id = {}, vim.keycode(lhs)
-  local ft = vim.bo[buf].filetype
-  local lang = ft ~= "" and (vim.treesitter.language.get_lang(ft) or ft) or nil
-  local found = lang and captures(lang) or {}
+  local langs = vim.bo[buf].filetype ~= "" and languages(buf) or {}
+  local found = captures(langs)
   for _, e in ipairs(ts_rows) do
     if e.mode == mode and vim.keycode(e.row[1]) == id then
       local defined = false
       for _, capture in ipairs(list(e.row.ts)) do defined = defined or found[capture] == true end
-      table.insert(out, { row = e.row, source = source_of(e.row), defined = defined, lang = lang or "no filetype" })
+      table.insert(out, { row = e.row, source = source_of(e.row), defined = defined,
+        langs = #langs > 0 and langs or { "no filetype" } })
     end
   end
   return out

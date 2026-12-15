@@ -103,14 +103,17 @@ function M.key(lhs)
           m.buffer == 1 and " (this buffer only)" or "")
       end
       table.insert(lines, ("  %s  active   %s"):format(mode, active))
-      -- A text object exists only where the buffer's language has the object.
+      -- A text object exists only where one of the buffer's languages has
+      -- the object.
       for _, t in ipairs(ts) do
         if not t.defined then
           local ts_list = t.row.ts
           if type(ts_list) ~= "table" then ts_list = { ts_list } end
           local capture = table.concat(ts_list, " or ")
-          table.insert(lines, ('     here     NoetherVim maps it where the language defines %s; %s does not (%s"%s")')
-            :format(capture, t.lang, t.source .. " ", t.row.desc or ""))
+          local none = #t.langs == 1 and (t.langs[1] .. " does not")
+            or ("none of " .. table.concat(t.langs, ", ") .. " does")
+          table.insert(lines, ('     here     NoetherVim maps it where the language defines %s; %s (%s"%s")')
+            :format(capture, none, t.source .. " ", t.row.desc or ""))
         end
       end
       if ours and owned.verb then

@@ -1899,11 +1899,12 @@ the unnamed register and `"ayal` puts one in register `a`.
 Code text objects ~
 
 In a buffer whose language treesitter knows, NoetherVim adds text objects
-for the structure of the code. Each key is mapped only where the buffer's
-own language has that kind of object, so in prose, help and other buffers
-the key keeps whatever meaning it has there. That includes the code fences
-of a markdown file: the buffer's language is markdown, so `af` there is
-mini.ai's function call, not treesitter's function.
+for the structure of the code. Each key is mapped only where one of the
+buffer's languages has that kind of object, so in prose, help and other
+buffers the key keeps whatever meaning it has there. The code in a
+markdown fence is one of them: once a fence of Python has been on screen,
+`af` in that file takes the function under the cursor in the fence, and in
+the prose around it says there is none.
 
     `af` / `if`       A function / its body
     `aC` / `iC`       A class / its body (a section in LaTeX, a heading
@@ -1920,6 +1921,15 @@ mini.ai's function call, not treesitter's function.
                       that many places, `.` repeats it, and at either end
                       of the list it stops. From the indentation in front
                       of the line's first argument, it takes that one.
+
+The object is the smallest that holds the cursor, or else the first that
+starts later on the cursor's line, never on a later line: `daf` on the
+blank line before a function does nothing. A count takes the count-th
+object out (`d2af` deletes the function around the one you are in), and
+in Visual mode the same key again selects the next object out. With
+nothing to select the operator is cancelled, as with Vim's own `ci(`:
+`cif` does not start Insert mode, and a macro stops there. Selecting and
+swapping are textobjects-extras' (|textobjects-extras-select|).
 
 In tex buffers VimTeX's own objects keep their keys (`ac` / `ic` a
 command, `ae` / `ie` an environment, `am` / `im` an item, `a$` / `i$`
@@ -1941,15 +1951,41 @@ Neovim's own `an` / `in` grow and shrink a Visual selection by syntax node
 
 To drop one, name it `false` on the plugin's spec: >lua
     -- lua/user/plugins/textobjects.lua
-    return { "nvim-treesitter/nvim-treesitter-textobjects",
+    return { "Chiarandini/textobjects-extras.nvim",
       keys = { { "ac", false } } }
 <
-With no `mode` it goes in every mode it has. `vim.keymap.del` cannot reach
-it: the key is mapped in each buffer as it opens, after your keymaps file
-has run.
+With no `mode` it goes in every mode it has. `]i` / `[i` are
+nvim-treesitter-textobjects' motions, so they go on that plugin's spec.
+`vim.keymap.del` cannot reach a text object: the key is mapped in each
+buffer as it opens, after your keymaps file has run.
 `keymaps = { textobjects = false }` in lua/user/config.lua drops them all,
 and `{ remaps = false }` drops `]i` / `[i`, which replace Vim's own. How
-they select (`lookahead`, `selection_modes`) is the plugin's `opts`.
+they select (`lookahead`, `selection_modes`) is textobjects-extras' `opts`.
+
+                                                *noethervim-textobjects-yours*
+A text object of your own ~
+
+Map a key of yours to any capture the `textobjects` queries define, in
+`lua/user/keymaps.lua`. An assignment, which NoetherVim leaves unmapped: >lua
+    vim.keymap.set({ "x", "o" }, "a=", function()
+      require("textobjects_extras").select("@assignment.outer")
+    end, { desc = "an assignment" })
+    vim.keymap.set({ "x", "o" }, "i=", function()
+      require("textobjects_extras").select("@assignment.inner")
+    end, { desc = "inner assignment" })
+<
+It selects as NoetherVim's keys do: the language under the cursor, fences
+included, a count, the next one out in Visual mode, and an error where
+there is none. Mapped in every buffer, it holds the key in all of them; to
+keep the key free where the buffer's languages have no such object, map
+it buffer-local from a `FileType` autocmd when
+`require("textobjects_extras").captures(ev.buf)["@assignment.outer"]` is
+true (|textobjects-extras-setup|). Which captures a language defines:
+`:=require("textobjects_extras").captures(0)`.
+
+To move one of NoetherVim's to another key, drop it as above and map the
+new key the same way: `{ "af", false }` on the spec, then `aF` to
+`@function.outer`. `:NoetherVim where aF` names your file.
 
                                                 *noethervim-display-blank*
 Blank lines at a screen line ~

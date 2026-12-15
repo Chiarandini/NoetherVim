@@ -5,8 +5,8 @@
 -- Syntax highlighting, parsers, and treesitter text objects.
 --
 -- Override via: { "nvim-treesitter/nvim-treesitter", opts = { ensure_installed = { ... } } }
--- Text object options (lookahead, selection_modes) are
--- nvim-treesitter-textobjects' own `opts`; its keys are rows, below.
+-- Text object options (lookahead, selection_modes) are textobjects-extras'
+-- own `opts`; the keys are rows, below.
 --
 -- ON THE `main` BRANCH
 -- nvim-treesitter's `main` branch removed the `nvim-treesitter.configs`
@@ -27,27 +27,31 @@
 
 local rows = require("noethervim.keymaps.rows")
 
+-- Selecting and swapping are textobjects-extras' (|textobjects-extras|):
+-- an object later on the cursor's line but never a later line, counts, the
+-- language under the cursor (the code in a markdown fence), and a failed
+-- object that cancels the operator. Moving is nvim-treesitter-textobjects'.
 local function select_object(capture)
-	require("nvim-treesitter-textobjects.select").select_textobject(capture, "textobjects")
+	require("textobjects_extras").select(capture)
+end
+local function swap_with(direction, capture)
+	local te = require("textobjects_extras")
+	return direction == "next" and te.swap_next(capture) or te.swap_previous(capture)
 end
 local function move_to(direction, capture)
 	require("nvim-treesitter-textobjects.move")[direction](capture, "textobjects")
 end
--- Not the plugin's own swap: that one takes the next capture anywhere later
--- in the buffer, past the end of the list.
-local function swap_with(direction, capture)
-	return require("noethervim.lib.treesitter.swap")[direction](capture)
-end
 
--- Text objects, motions and swaps. `ts` rows: each is mapped, buffer-local,
--- only where the buffer's language defines its capture, so a key never sits
--- dead on top of mini.ai, snacks or a Vim built-in that would have worked.
--- In tex buffers VimTeX's own objects (`ac` / `ic` a command) keep their
--- keys, as any mapping a filetype plugin makes in the buffer does, and `]i`
--- / `>I` exist there alone: NoetherVim-tex's query defines `@item.outer`.
+-- Text objects, swaps and motions. `ts` rows: each is mapped, buffer-local,
+-- only where the buffer's language, or one injected into it, defines its
+-- capture, so a key never sits dead on top of mini.ai, snacks or a Vim
+-- built-in that would have worked. In tex buffers VimTeX's own objects
+-- (`ac` / `ic` a command) keep their keys, as any mapping a filetype plugin
+-- makes in the buffer does, and `]i` / `>I` exist there alone:
+-- NoetherVim-tex's query defines `@item.outer`.
 local O, NXO = { "x", "o" }, { "n", "x", "o" }
 local SET = "textobjects"
-local TEXTOBJECT_ROWS = {
+local OBJECT_ROWS = {
 	{ "af", function() select_object("@function.outer") end, mode = O, ts = "@function.outer", desc = "a function" },
 	{ "if", function() select_object("@function.inner") end, mode = O, ts = "@function.inner", desc = "inner function" },
 	{ "aC", function() select_object("@class.outer") end, mode = O, ts = "@class.outer", desc = "a class" },
@@ -73,14 +77,18 @@ local TEXTOBJECT_ROWS = {
 	{ "<A", function() return swap_with("previous", "@parameter.inner") end, expr = true, ts = "@parameter.inner", desc = "swap argument with previous" },
 	{ ">I", function() return swap_with("next", "@item.outer") end, expr = true, ts = "@item.outer", desc = "swap item with next" },
 	{ "<I", function() return swap_with("previous", "@item.outer") end, expr = true, ts = "@item.outer", desc = "swap item with previous" },
+}
 
+local MOVE_ROWS = {
 	-- Vim's own `]i` / `[i` show a line with the keyword, so these are
 	-- `remaps` as well. LaTeX environment motions (]g, ]p, ]x, ...) live in
 	-- NoetherVim-tex: lua/noethervim-tex/treesitter_textobjects.lua.
 	{ "]i", function() move_to("goto_next_start", "@item.outer") end, mode = NXO, ts = "@item.outer", set = { SET, "remaps" }, desc = "next item" },
 	{ "[i", function() move_to("goto_previous_start", "@item.outer") end, mode = NXO, ts = "@item.outer", set = { SET, "remaps" }, desc = "previous item" },
 }
-for _, row in ipairs(TEXTOBJECT_ROWS) do row.set = row.set or SET end
+for _, list in ipairs({ OBJECT_ROWS, MOVE_ROWS }) do
+	for _, row in ipairs(list) do row.set = row.set or SET end
+end
 
 return {
 
@@ -116,9 +124,9 @@ return {
 			-- would otherwise be ignored without a word.
 			if opts.textobjects ~= nil then
 				vim.notify("NoetherVim: nvim-treesitter's `opts.textobjects` is no longer read: the text objects are NoetherVim keys. "
-					.. "Drop one with `keys = { { \"ac\", false } }` on nvim-treesitter-textobjects, "
+					.. "Drop one with `keys = { { \"ac\", false } }` on textobjects-extras.nvim, "
 					.. "or all of them with `keymaps = { textobjects = false }` in lua/user/config.lua; "
-					.. "lookahead and selection_modes are nvim-treesitter-textobjects' own `opts`. "
+					.. "lookahead and selection_modes are textobjects-extras' own `opts`. "
 					.. "See :help noethervim-textobjects", vim.log.levels.WARN)
 			end
 
@@ -241,32 +249,31 @@ return {
 		end,
 	},
 
-	-- Text objects. Its options are the plugin's own, passed to its setup();
-	-- its keys are NoetherVim rows (TEXTOBJECT_ROWS above). Turn one off with
-	-- `keys = { { "ac", false, mode = { "x", "o" } } }` on this spec, or all of
-	-- them with `keymaps = { textobjects = false }` in lua/user/config.lua.
+	-- The `textobjects` queries every text object reads, and the motions
+	-- `]i` / `[i` (MOVE_ROWS above).
 	{
 		"nvim-treesitter/nvim-treesitter-textobjects",
 		branch = "main",
+		opts = { move = { set_jumps = true } },
+		specs = { { "NoetherVim", optional = true, opts = rows.contribute("nvim-treesitter-textobjects", MOVE_ROWS) } },
+	},
+
+	-- Selecting and swapping text objects. Its options are its own `opts`;
+	-- its keys are NoetherVim rows (OBJECT_ROWS above). Turn one off with
+	-- `keys = { { "af", false } }` on this spec, or all of them with
+	-- `keymaps = { textobjects = false }` in lua/user/config.lua.
+	{
+		"Chiarandini/textobjects-extras.nvim",
+		lazy = true,
+		main = "textobjects_extras",
 		opts = {
-			select = {
-				lookahead = true,
-				selection_modes = {
-					["@parameter.outer"] = "v",
-					["@function.outer"] = "V",
-					["@class.outer"] = "V",
-					["@markdown_metadata.outer"] = "V",
-				},
-				-- Off: the plugin extends a selection over whitespace up to
-				-- the next non-blank character, across the line break. That
-				-- made `dac` on a trailing comment join the next line onto
-				-- it, `cir` eat the space after `return`, and `daf` (being
-				-- linewise) take the whole line after the function.
-				include_surrounding_whitespace = false,
+			selection_modes = {
+				["@function.outer"] = "V",
+				["@class.outer"] = "V",
+				["@markdown_metadata.outer"] = "V",
 			},
-			move = { set_jumps = true },
 		},
-		specs = { { "NoetherVim", optional = true, opts = rows.contribute("nvim-treesitter-textobjects", TEXTOBJECT_ROWS) } },
+		specs = { { "NoetherVim", optional = true, opts = rows.contribute("textobjects-extras.nvim", OBJECT_ROWS) } },
 	},
 
 	-- Auto-close and rename HTML / JSX tags, from the treesitter tree.
