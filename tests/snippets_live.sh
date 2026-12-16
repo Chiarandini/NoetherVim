@@ -45,6 +45,6 @@ root="$(mktemp -d "${TMPDIR:-/tmp}/snipdex-live.XXXXXX")"
 export LIVE_ROOT="$root" LIVE_DATA="$data" LIVE_NVIM="$nvim_bin"
 nvim --headless --clean -l "$repo/tests/live/run.lua" ${stories[@]+"${stories[@]}"}
 status=$?
-tmux -L snipdex-live kill-server 2>/dev/null || true
+tmux -L "${LIVE_TMUX:-snipdex-live}" kill-server 2>/dev/null || true
 if [ "$keep" -eq 1 ]; then echo "kept: $root"; else rm -rf "$root"; fi
 exit $status

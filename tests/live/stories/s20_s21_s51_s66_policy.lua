@@ -32,6 +32,9 @@ local function switch_off(D, h, label)
 end
 
 local function s20(D)
+  -- NOETHERVIM_NO_USER turns your config off, so a copy of it would run
+  -- as the fresh config does, minus the plugins only your specs install.
+  if D.copy_of then return D.ok("S20: runs on the fresh config (NO_USER turns yours off)", true) end
   D.make_config({ specs_outside_user = true, policy = { H1 } })
   local before_policy, before_tree = D.read(D.policy_path()), tree(D.config())
   local h = D.start({ file = D.root .. "/a.md", env = { NOETHERVIM_NO_USER = "1" } })

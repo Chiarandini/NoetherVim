@@ -18,7 +18,7 @@ D.tex = vim.fs.normalize(env.NOETHERVIM_TEX_DIR or "~/git/NoetherVim-tex")
 -- an older commit, to record what it did) with NOETHERVIM_DIR.
 D.nv = vim.fs.normalize(env.NOETHERVIM_DIR or D.repo)
 D.nvim = env.LIVE_NVIM or "nvim"
-D.tmux = { "tmux", "-L", "snipdex-live" }
+D.tmux = { "tmux", "-L", env.LIVE_TMUX or "snipdex-live" }
 D.root = env.LIVE_ROOT -- per run, made by the shell script
 D.data = env.LIVE_DATA -- shared plugin installs
 D.app = "nvsnip"
@@ -110,6 +110,25 @@ function D.make_config(opts)
     sh({ "rsync", "-a", "--exclude", "/LuaSnip", "--exclude", ".git", "--exclude", "/snippet-policy.json",
       D.copy_of .. "/", cfg .. "/" })
     template = vim.fn.readfile(cfg .. "/init.lua")
+    -- Neovim's experimental ui2, if the config enables it, is left off
+    -- (LIVE_KEEP_UI2=1 keeps it): its :write race (neovim/neovim#41417)
+    -- sometimes writes a buffer under a garbled name, so a story's save
+    -- would pass or fail by chance.
+    if env.LIVE_KEEP_UI2 ~= "1" then
+      for _, f in ipairs(vim.fs.find(function(name) return name:match("%.lua$") end,
+        { path = cfg, type = "file", limit = math.huge })) do
+        local lines = vim.fn.readfile(f)
+        local changed = false
+        for i, l in ipairs(lines) do
+          if l:find("vim._core.ui2", 1, true) and l:find("enable", 1, true) and not l:match("^%s*%-%-") then
+            lines[i] = "-- (live harness: ui2 left off) " .. l
+            changed = true
+          end
+        end
+        if changed then vim.fn.writefile(lines, f) end
+      end
+      template = vim.fn.readfile(cfg .. "/init.lua")
+    end
   else
     template = vim.fn.readfile(D.nv .. "/init.lua.example")
   end
@@ -476,10 +495,34 @@ function D.expand(h, trigger)
   D.lua(h, "vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })")
   D.keys(h, "<Esc>")
   D.keys(h, "i" .. trigger)
+  -- A menu that opened as you typed goes first: with completion style
+  -- "supertab", <Tab> on an open menu accepts its first item when nothing
+  -- expands, and this asks only what Tab expands.
+  if D.lua(h, "local ok, cmp = pcall(require, 'blink.cmp'); return ok and cmp.is_menu_visible() or false") then
+    D.keys(h, "<C-e>")
+  end
   D.keys(h, "<Tab>")
   local line = D.probe(h, "line")
   D.keys(h, "<Esc>")
   return line
+end
+
+--- `:w` as typed, until the buffer is written (not modified any more).
+---
+--- With Neovim's experimental ui2 on (your config enables it), a :write
+--- sometimes picks up a garbled file name and fails with "E212: Can't open
+--- file for writing: illegal byte sequence" (neovim/neovim#41417); typed
+--- again, it writes. That is retried once and counted in D.notes rather
+--- than failed: it is Neovim's, and every save in a session can meet it.
+function D.save(h)
+  D.keys(h, "<Esc>")
+  D.keys(h, ":w<CR>")
+  local written = vim.wait(3000, function() return not D.lua(h, "return vim.bo.modified") end, 100)
+  if not written and tostring(D.lua(h, "return vim.v.errmsg")):find("E212", 1, true) then
+    D.notes.ui2_write = (D.notes.ui2_write or 0) + 1
+    D.keys(h, ":w<CR>")
+  end
+  D.wait(h, function() return not D.lua(h, "return vim.bo.modified") end, "the buffer to be written")
 end
 
 --- Open the snippet picker as you would: <Space>cs from normal mode.
@@ -560,6 +603,7 @@ end
 -- Assertions -----------------------------------------------------------------
 
 D.pass, D.fail, D.failures = 0, 0, {}
+D.notes = {} -- things met and worked around, reported at the end
 D.story = "?"
 function D.ok(what, cond, detail)
   if cond then

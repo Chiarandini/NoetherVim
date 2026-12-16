@@ -38,5 +38,8 @@ for _, f in ipairs(files) do
     io.stdout:write(("%-40s %s\n"):format(name, verdict))
   end
 end
+if D.notes.ui2_write then
+  io.stdout:write(("note: :write met neovim/neovim#41417 (ui2) %d time(s), and wrote when typed again\n"):format(D.notes.ui2_write))
+end
 io.stdout:write(("%d passed, %d failed\n"):format(D.pass, D.fail))
 os.exit(D.fail > 0 and 1 or 0)

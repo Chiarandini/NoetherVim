@@ -45,7 +45,7 @@ local function chain(D)
   D.row(h, "fxup", "fx-updatable", "markdown")
   D.keys(h, "<C-e>")
   D.wait(h, function() return D.lua(h, "return vim.api.nvim_buf_get_name(0)"):find("LuaSnip/markdown/fx%-updatable%.lua$") end, "the copy")
-  D.keys(h, ":w<CR>")
+  D.save(h)
   D.keys(h, ":e " .. D.root .. "/a.md<CR>")
   -- Saved unchanged, it reads identical.
   D.wait(h, function() local r = row(D, h, "fxup", "@user") return r ~= vim.NIL and r.copy == "identical" end, "the copy, linked")
@@ -63,14 +63,19 @@ local function chain(D)
   D.ok("S12: its row says so", (D.probe(h, "picker_current_line") or ""):find("expired", 1, true) ~= nil,
     D.probe(h, "picker_current_line"))
   D.keys(h, "<A-d>")
-  D.wait(h, function() return D.lua(h, "return #vim.api.nvim_tabpage_list_wins(0)") == 2 end, "the diff tab")
-  local sides = D.lua(h, [[
+  -- Two windows side by side; floats (a config's scrollbars, headers)
+  -- do not count.
+  local tiled = [[
     local out = {}
     for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      local b = vim.api.nvim_win_get_buf(w)
-      out[vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), ":t")] = table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n")
+      if vim.api.nvim_win_get_config(w).relative == "" then
+        local b = vim.api.nvim_win_get_buf(w)
+        out[vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), ":t")] = table.concat(vim.api.nvim_buf_get_lines(b, 0, -1, false), "\n")
+      end
     end
-    return out]])
+    return out]]
+  D.wait(h, function() return vim.tbl_count(D.lua(h, tiled)) == 2 end, "the diff tab")
+  local sides = D.lua(h, tiled)
   D.ok("S12: the diff has your line", (sides["your copy"] or ""):find('"one"', 1, true) ~= nil, vim.inspect(sides))
   D.ok("S12: and the original's", (sides["the original now"] or ""):find('"two"', 1, true) ~= nil, vim.inspect(sides))
   D.keys(h, ":tabclose<CR>")
@@ -78,7 +83,7 @@ local function chain(D)
   D.row(h, "fxup", "@user", "markdown")
   D.keys(h, "<A-a>")
   D.wait(h, function() return D.lua(h, "return vim.bo.modified") end, "the acknowledged copy")
-  D.keys(h, ":w<CR>")
+  D.save(h)
   D.wait(h, function() local c = row(D, h, "fxup", "@user").copy return c ~= "expired" and c ~= "none" end, "the copy to be current")
   D.ok("S12: acknowledging clears it", true)
   D.keys(h, ":e " .. D.root .. "/a.md<CR>")
@@ -100,7 +105,7 @@ local function chain(D)
   D.row(h, "fxup", "@user", "markdown")
   D.keys(h, "<A-a>")
   D.wait(h, function() return D.lua(h, "return vim.bo.modified") end, "the unlinked copy")
-  D.keys(h, ":w<CR>")
+  D.save(h)
   D.wait(h, function() local r = row(D, h, "fxup", "@user") return r ~= vim.NIL and r.copy == "none" end, "the copy to be plain")
   D.ok("S13: <A-a> unlinks it", not table.concat(D.probe(h, "lines"), "\n"):find("replaces(", 1, true))
   D.keys(h, ":e " .. D.root .. "/a.md<CR>")
