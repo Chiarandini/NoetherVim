@@ -11,6 +11,10 @@ lazy-lock.json
 tests/*
 !tests/capability.sh
 !tests/capability_*.lua
+# The live snippet harness (docs/design/snippets.md §21.4) is maintainer
+# infrastructure of the same kind: gates and CI run it.
+!tests/snippets_live.sh
+!tests/live/
 !tests/fixtures/
 tests/fixtures/*
 !tests/fixtures/lang/

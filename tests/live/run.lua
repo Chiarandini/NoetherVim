@@ -1,0 +1,33 @@
+--- Runs the live stories (tests/live/stories/*.lua), each with a fresh
+--- config and state; plugins are installed once.
+local repo = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+package.path = repo .. "/tests/live/?.lua;" .. package.path
+local D = require("driver")
+local base = D.root
+
+local wanted = {}
+for _, a in ipairs(_G.arg or {}) do wanted[a] = true end
+local files = vim.fn.glob(repo .. "/tests/live/stories/*.lua", false, true)
+table.sort(files)
+
+-- Install once, into the shared data directory.
+D.root = base .. "/install"
+D.make_config({})
+io.stdout:write("installing plugins (first run only) ...\n")
+D.install()
+
+for _, f in ipairs(files) do
+  local name = vim.fn.fnamemodify(f, ":t:r")
+  if not next(wanted) or wanted[name] or wanted[name:match("^(s%d+)")] then
+    D.story = name
+    D.root = base .. "/" .. name
+    local story = dofile(f)
+    local before = D.fail
+    local ok, err = pcall(story, D)
+    if not ok then D.ok("ran to the end", false, err) end
+    D.kill_server()
+    io.stdout:write(("%-40s %s\n"):format(name, D.fail == before and "ok" or "FAILED"))
+  end
+end
+io.stdout:write(("%d passed, %d failed\n"):format(D.pass, D.fail))
+os.exit(D.fail > 0 and 1 or 0)

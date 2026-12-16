@@ -1,0 +1,162 @@
+--- Runs inside each terminal Neovim of the live harness (tests/live): what
+--- the driver asks over RPC. Records snipdex's notices and every message,
+--- and reads what the reader would see.
+local P = {}
+
+P.notices = {}
+
+--- Installed from the first line of the harness's init.lua, before
+--- anything can load: a notice sent at startup is caught too.
+function P.install()
+  if P.installed then return end
+  P.installed = true
+  vim.api.nvim_create_autocmd("User", { pattern = "SnipdexNotice", callback = function(ev)
+    P.notices[#P.notices + 1] = ev.data
+  end })
+end
+
+--- Every message shown so far, oldest first: snacks' notifier history
+--- (snacks replaces vim.notify after anything installed here could wrap
+--- it), else what `:messages` holds.
+function P.all_messages()
+  local ok, Snacks = pcall(require, "snacks")
+  if ok and package.loaded["snacks.notifier"] then
+    local out = {}
+    local list = Snacks.notifier.get_history({ reverse = false })
+    table.sort(list, function(a, b) return (a.added or 0) < (b.added or 0) end)
+    for _, n in ipairs(list) do out[#out + 1] = { msg = n.msg, level = n.level } end
+    return out
+  end
+  return vim.tbl_map(function(l) return { msg = l } end,
+    vim.split(vim.api.nvim_exec2("messages", { output = true }).output, "\n", { trimempty = true }))
+end
+
+--- The labels in the completion menu blink shows now.
+function P.menu()
+  local ok, cmp = pcall(require, "blink.cmp")
+  if not ok or not cmp.is_menu_visible() then return {} end
+  local out = {}
+  for _, it in ipairs(cmp.get_items() or {}) do
+    if it.source_id == "snippets" then out[#out + 1] = it.label end
+  end
+  return out
+end
+
+function P.line() return vim.api.nvim_get_current_line() end
+function P.lines() return vim.api.nvim_buf_get_lines(0, 0, -1, false) end
+
+function P.kinds(kind)
+  return vim.tbl_filter(function(n) return n.kind == kind end, P.notices)
+end
+
+--- The last messages, newest last.
+function P.last_messages(n)
+  local all, out = P.all_messages(), {}
+  for i = math.max(1, #all - (n or 3) + 1), #all do out[#out + 1] = all[i].msg end
+  return out
+end
+
+--- Messages containing `text` (plain), oldest first.
+function P.messages_with(text)
+  return vim.tbl_filter(function(m) return m.msg:find(text, 1, true) ~= nil end, P.all_messages())
+end
+
+--- The policy file's text, or nil.
+function P.policy()
+  local path = vim.fn.stdpath("config") .. "/snippet-policy.json"
+  local fd = io.open(path, "rb")
+  if not fd then return nil end
+  local t = fd:read("*a")
+  fd:close()
+  return t
+end
+
+--- The policy file's records, decoded; nil when there is no file.
+function P.records()
+  local t = P.policy()
+  if not t then return nil end
+  local ok, doc = pcall(vim.json.decode, t)
+  return ok and type(doc) == "table" and doc.records or { damaged = true }
+end
+
+--- The open picker's rendered list, as the reader sees it, top to bottom.
+function P.picker_lines()
+  local ok, Snacks = pcall(require, "snacks")
+  local picker = ok and Snacks.picker.get()[1]
+  if not picker or not picker.list.win.buf then return nil end
+  local out = {}
+  for _, l in ipairs(vim.api.nvim_buf_get_lines(picker.list.win.buf, 0, -1, false)) do
+    out[#out + 1] = vim.trim(l)
+  end
+  return out
+end
+
+function P.picker_title()
+  local picker = require("snacks").picker.get()[1]
+  return picker and picker.title
+end
+
+--- Put the collections view's cursor on a collection (or, with `orphan`,
+--- on the orphaned choice whose name or file matches).
+function P.coll_goto(id, orphan)
+  local picker = require("snacks").picker.get()[1]
+  for i, it in ipairs(picker:items()) do
+    if (not orphan and it.c and it.c.id == id)
+      or (orphan and it.orphan and (it.orphan.record.name == id or it.orphan.record.file == id)) then
+      picker.list:view(i)
+      return true
+    end
+  end
+  return false
+end
+
+--- The rendered line the picker's cursor is on.
+function P.picker_current_line()
+  local picker = require("snacks").picker.get()[1]
+  if not picker then return nil end
+  local cur = picker.list.cursor - picker.list.top + 1
+  local l = vim.api.nvim_buf_get_lines(picker.list.win.buf, cur - 1, cur, false)[1]
+  return l and vim.trim(l)
+end
+
+--- The open snippet picker's rows: label, filetype, state, reason.
+function P.picker_rows()
+  local ok, Snacks = pcall(require, "snacks")
+  local picker = ok and Snacks.picker.get()[1]
+  if not picker then return nil end
+  local out = {}
+  for _, it in ipairs(picker:items()) do
+    local r = it.row or it.c
+    if r then
+      out[#out + 1] = { label = r.triggers and table.concat(r.triggers, "/") or r.id, ft = r.ft,
+        state = r.state or r.value, reason = r.reason, collection = r.collection or r.id }
+    end
+  end
+  return out
+end
+
+--- Put the picker's cursor on the first row matching `pred`.
+function P.picker_goto(label, collection, ft)
+  local Snacks = require("snacks")
+  local picker = Snacks.picker.get()[1]
+  for i, it in ipairs(picker:items()) do
+    local r = it.row
+    if r and vim.tbl_contains(r.triggers, label) and (not collection or r.collection == collection)
+      and (not ft or r.ft == ft) then
+      picker.list:view(i)
+      return true
+    end
+  end
+  return false
+end
+
+function P.picker_open() return require("snacks").picker.get()[1] ~= nil end
+
+--- A snippet's row as snipdex judges it in the current window.
+function P.row(trigger, collection)
+  for _, r in ipairs(require("snipdex").snippets({ win = 0 })) do
+    if vim.tbl_contains(r.triggers, trigger) and (not collection or r.collection == collection) then return r end
+  end
+end
+
+return P
