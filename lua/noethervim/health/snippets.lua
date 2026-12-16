@@ -135,10 +135,13 @@ local function snippets()
     local line = ("%s (%s): %d on, %d off, %d shadowed%s%s"):format(c.id, c.tier, n.on, n.off, n.shadowed,
       n.unnamed > 0 and (", %d unnamed"):format(n.unnamed) or "",
       c.loaded and "" or " (not loaded)")
+    h.ok(line)
+    -- Not a warning: a VS Code collection names editors' ids that no
+    -- filetype here uses (friendly-snippets names about fifty), and nothing
+    -- can be done about it. Their snippets just load nowhere.
     if c.unknown_languages and #c.unknown_languages > 0 then
-      h.warn(line, { ("VS Code language ids that match no filetype: %s."):format(table.concat(c.unknown_languages, ", ")) })
-    else
-      h.ok(line)
+      h.info(("%s: VS Code language ids that match no filetype, so their snippets load nowhere: %s"):format(
+        c.id, table.concat(c.unknown_languages, ", ")))
     end
   end
 
@@ -202,9 +205,21 @@ local function snippets()
     h.info(("`%s` in %s: %d %s snippets at one priority; which expands on Tab is not determined"):format(
       c.trigger, c.ft, #c.ids, c.tier))
   end
+  -- One line per trigger, filetype and winner, however many snippets of
+  -- that trigger may lose (fxiff for prose and for maths is two).
+  local lose, order = {}, {}
   for _, m in ipairs(a.may_lose or {}) do
-    h.info(("`%s` in %s may lose to a conditional snippet of a higher tier (%s) where its condition holds"):format(
-      m.trigger, m.ft, m.to and m.to.collection or "?"))
+    local key = table.concat({ m.trigger, m.ft, m.to and m.to.collection or "?" }, "\0")
+    if not lose[key] then
+      lose[key] = { m = m, n = 0 }
+      order[#order + 1] = key
+    end
+    lose[key].n = lose[key].n + 1
+  end
+  for _, key in ipairs(order) do
+    local m, n = lose[key].m, lose[key].n
+    h.info(("`%s` in %s%s may lose to a conditional snippet of a higher tier (%s) where its condition holds"):format(
+      m.trigger, m.ft, n > 1 and (" (%d snippets)"):format(n) or "", m.to and m.to.collection or "?"))
   end
   if #(a.low_priorities or {}) > 0 then
     h.info(("%d snippet%s of yours set a priority below 1000; yours win over NoetherVim's and plugins' anyway"):format(

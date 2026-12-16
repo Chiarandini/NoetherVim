@@ -14,6 +14,9 @@ local env = vim.env
 D.repo = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
 D.snipdex = vim.fs.normalize(env.SNIPDEX_DIR or "~/git/snipdex.nvim")
 D.tex = vim.fs.normalize(env.NOETHERVIM_TEX_DIR or "~/git/NoetherVim-tex")
+-- The NoetherVim the Neovims run: this checkout, or another (a worktree of
+-- an older commit, to record what it did) with NOETHERVIM_DIR.
+D.nv = vim.fs.normalize(env.NOETHERVIM_DIR or D.repo)
 D.nvim = env.LIVE_NVIM or "nvim"
 D.tmux = { "tmux", "-L", "snipdex-live" }
 D.root = env.LIVE_ROOT -- per run, made by the shell script
@@ -54,8 +57,8 @@ D.config = function() return D.root .. "/config/" .. D.app end
 function D.make_config(opts)
   opts = opts or {}
   local cfg = D.config()
-  local template = vim.fn.readfile(D.repo .. "/init.lua.example")
-  local init = { template[1], ("vim.g.noethervim_dev = %q"):format(D.repo),
+  local template = vim.fn.readfile(D.nv .. "/init.lua.example")
+  local init = { template[1], ("vim.g.noethervim_dev = %q"):format(D.nv),
     "-- The live harness's probe, before anything loads.",
     'package.path = vim.fn.stdpath("config") .. "/lua/?.lua;" .. package.path',
     'require("live_probe").install()' }

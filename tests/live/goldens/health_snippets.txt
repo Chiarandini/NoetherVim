@@ -1,0 +1,22 @@
+Snippets (LuaSnip, managed by snipdex) ~
+- ✅ OK snipdex is attached (load guard on)
+- ✅ OK your choices: <ROOT>/config/nvsnip/snippet-policy.json
+- ✅ OK @user (user): 6 on, 0 off, 0 shadowed
+- ✅ OK friendly-snippets (plugin): 83 on, 1 off, 1 shadowed
+- friendly-snippets: VS Code language ids that match no filetype, so their snippets load nowhere: NeogitCommitMessage, angular, beancount, bibtex, blade, cdoc, cppdoc, csharp, csharpdoc, django-rest, djangohtml, dune-project, edge, eelixir, ejs, flutter, fsh, global, jade, java-testing, javadoc, jekyll, jsdoc, kdoc, license, loremipsum, luadoc, mint, ocaml.ocamllex, ocamlinterface, phpdoc, plaintext, plantuml, powershell, pug, pydoc, rails, rdoc, reason, remix, rspec, rustdoc, shell, shelldoc, shellscript, tsdoc, unity, unreal
+- ✅ OK fx-lua (plugin): 19 on, 1 off, 0 shadowed, 2 unnamed
+- ✅ OK fx-manifest (plugin): 1 on, 0 off, 0 shadowed
+- ✅ OK fx-manifest/extra (plugin): 0 on, 0 off, 0 shadowed (not loaded)
+- ✅ OK fx-vscode (plugin): 14 on, 1 off, 1 shadowed
+- ⚠️ WARNING 1 choice no longer finds its snippet
+  - ADVICE:
+    - line 5: friendly-snippets snippets/markdown.json No such snippet (no such snippet)
+- `fxdup` in markdown: 2 plugin snippets at one priority; which expands on Tab is not determined
+- `fxsame` in markdown: 2 plugin snippets at one priority; which expands on Tab is not determined
+- `fxiff` in markdown (2 snippets) may lose to a conditional snippet of a higher tier (@user) where its condition holds
+- 1 snippet of yours set a priority below 1000; yours win over NoetherVim's and plugins' anyway
+- 2 snippets cannot be named
+  They can be switched with their file or collection, not on their own (a trigger that repeats with no usable lines).
+- ✅ OK jsregexp: available, so ECMAScript triggers and snippet transformations work
+- ✅ OK your snippets: <ROOT>/config/nvsnip/LuaSnip (2 files)
+- <Space>es (:LuaSnipEdit) opens them, and a file a plugin ships opens read-only.

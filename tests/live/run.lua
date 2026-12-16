@@ -12,7 +12,10 @@ table.sort(files)
 
 -- Install once, into the shared data directory.
 D.root = base .. "/install"
-D.make_config({})
+-- Everything any story uses: the latex bundle too, with your NoetherVim-tex
+-- checkout in place of the published one.
+D.make_config({ bundles = { "languages.latex" }, extra_specs = {
+  ('{ "Chiarandini/NoetherVim-tex", dir = %q }'):format(D.tex) } })
 io.stdout:write("installing plugins (first run only) ...\n")
 D.install()
 
