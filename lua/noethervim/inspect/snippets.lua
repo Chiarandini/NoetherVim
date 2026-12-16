@@ -495,13 +495,16 @@ function M.collections(opts)
       coll_for_ft = function(picker)
         local c = current(picker)
         if not c then return end
+        -- The collection's filetypes, the origin's first; never `all`,
+        -- which is not a filetype a choice can be made for (§15.4).
         local fts = {}
         for _, ft in ipairs(F) do
-          if vim.iter(c.fts or {}):any(function(f) return f.ft == ft end) then fts[#fts + 1] = ft end
+          if ft ~= "all" and vim.iter(c.fts or {}):any(function(f) return f.ft == ft end) then fts[#fts + 1] = ft end
         end
         for _, f in ipairs(c.fts or {}) do
-          if not vim.tbl_contains(fts, f.ft) then fts[#fts + 1] = f.ft end
+          if f.ft ~= "all" and not vim.tbl_contains(fts, f.ft) then fts[#fts + 1] = f.ft end
         end
+        if #fts == 0 then return vim.notify("NoetherVim: that collection serves no filetype but `all`", vim.log.levels.WARN) end
         choose_ft(fts, ("%s: for which filetype?"):format(c.id), function(ft)
           vim.ui.select({ "off", "on", "on+auto" }, { prompt = ("%s in %s:"):format(c.id, ft) }, function(v)
             if not v then return end

@@ -1201,31 +1201,37 @@ Gate rule: every cell that is not N/A is green at L2, and every story is green a
 
 ### 21.4 The live harness (L3)
 
+As built in Phase 5 (`tests/snippets_live.sh`, `tests/live/`):
 - **Isolation:**
-  - its own `NVIM_APPNAME` (`nvsnip-live`) and XDG directories under `$TMPDIR`, built the way `tests/capability.sh` builds its root (shared install, `NVSNIP_FRESH=1` to rebuild);
-  - never your `nvim` or `noethervim` state.
-- **Launch:**
-  - `tmux -L nvsnip new-session -d -x 140 -y 45 "NVIM_APPNAME=nvsnip-live nvim …"`, with `--cmd 'let g:noethervim_auto_install = v:false'`;
-  - a harness-only `:SnipProbe <what> <file>` writes JSON: buffer lines, cursor, blink's current menu items, the **rendered picker rows** (state, reason, label), the collections view rows, snipdex state, the policy file, notices.
-- **Waiting:** the runner polls for probe files with a timeout and never sleeps blindly. A timeout dumps `tmux capture-pane -p` into the failure report.
-- **Assertions:** on probe JSON, files on disk, and expected-output files (health text normalised for paths and timings). Screen captures are kept as artifacts for your review.
-- **Restarts:** quit through the helper that stops persistence and mini.sessions, then relaunch in the same root. Two-instance stories use two tmux windows.
+  - its own `NVIM_APPNAME` (`nvsnip`), and config, state and cache directories fresh per story under `$TMPDIR`; plugins install once into a shared data directory (`~/.cache/snipdex-live`, `--fresh` to rebuild);
+  - friendly-snippets is cloned from snipdex's pinned checkout, so its files are an installed plugin's; the fixture plugins load from snipdex's tree with `dir`; `fx-updatable` is cloned from a bare repository built in the story's root from the trees v1–v4, one commit each, so `:Lazy update` fetches real commits (L4);
+  - never your `nvim` or `noethervim` state; git runs without your git config.
+- **Launch:** `tmux -L snipdex-live new-session -d -x 160 -y 48 "env -u NVIM … nvim --listen <sock> …"`, with `--cmd 'let g:noethervim_auto_install = v:false'`. The runner talks to each Neovim over its socket.
+- **Input:** keys go in through `nvim_input`, one key at a time a few milliseconds apart, as typed. A burst would land in the typeahead before any of it ran, so what a key sets up for the next ones (blink maps its keys on the first InsertEnter) would not be there yet. A mapping's right-hand side (`<Cmd>…<CR>`) goes in as one burst.
+- **Observation:** a probe module, loaded from the first line of the generated `init.lua` so it catches notices sent at startup, answers over RPC: buffer lines, blink's current menu items, the **rendered picker rows** and the collections view's, snipdex state, the policy file, the notices, and the notifier's history (snacks replaces `vim.notify` after anything could wrap it).
+- **Waiting:** the runner polls with a timeout and never sleeps blindly; "settled" means the Neovim ran its event loop for a moment after the last key. A timeout puts `tmux capture-pane -p` into the failure report.
+- **Assertions:** on probe answers, files on disk, and expected-output files under `tests/live/goldens/`: health's snippets section (paths normalised; S17), and NoetherVim-tex's goldens as NoetherVim typed them before snipdex (S45, recorded with `LIVE_RECORD=1` from the commit before snipdex).
+- **Restarts:** quit through the helper that stops persistence and mini.sessions, then relaunch in the same root. Two-instance stories use two tmux sessions; focus is a `FocusGained` event.
+- **A copy of your config:** `--config <dir>` copies that config (read, never written), keeps its `init.lua`, bundles, plugins, options and keys, and swaps only its snippet root for the fixtures', so stories still know what must expand. Its plugins install into their own data directory.
 - **Hygiene, from the testing notes:**
   - check `~/.local/state/noethervim/sessions/` after each run;
   - never position the cursor with `N|`;
   - account for the `ui2` pager and lazy's update notification.
-- **Versions:**
+- **Versions:** `--nvim <binary>`:
   - 0.12.6 locally at every gate;
-  - 0.13.0 and nightly, from official release archives unpacked into the harness root, at gates 5 and 9 and in CI once published.
+  - 0.13.0 and nightly at gates 5 and 9, and in CI once published.
+- **Timings (L5, S30):** `LIVE_PERF=1`, against a baseline tree named by `LIVE_BASELINE`: the commit before snipdex, with only what Phase 5 fixed outside snippets carried over (the statusline no longer loads LuaSnip on its first redraw), so the difference measured is snipdex's.
 
 ### 21.5 Stories
 
 The Lvl column gives where each runs: L3 in the live terminal, L2 headless with the real engine and blink.
 
+Stories that need NoetherVim-tex's manifest run from Phase 6: S08, S10, S11, S23, S37, S48, S49, S59, S62 and S75. Before it, NoetherVim-tex's snippets are unnamed ("outside a declared root", §9.6) and no filetype is curated, so nothing is off in tex by default (found building Phase 5's harness). S45, the goldens, runs from Phase 5.
+
 | # | Lvl | Story | Observed outcome |
 |---|---|---|---|
 | S01 | L3 | Add friendly-snippets to your plugins | In markdown, `h1<Tab>` gives `# `; `h1` in the menu |
-| S02 | L3 | Your `b` against friendly's | `b<Tab>` gives `****`; the menu lists one `b`, yours; friendly's row reads `shadowed` |
+| S02 | L3 | Your `b` against friendly's | `b<Tab>` gives `****`; the menu lists one `b`, yours; friendly's `bold`/`b` row reads `on` and names `b` as shadowed by yours (§10.2: one alias of a multi-prefix entry) |
 | S03 | L3 | `<C-x>` on friendly `h1` | Not in the menu, no Tab expansion; one new record; still off after a restart; a second instance drops it after FocusGained |
 | S04 | L3 | Off on the entry `bold`/`b` (your `b` removed) | Neither alias expands or is listed; survives a restart |
 | S05 | L2 | Then `<C-y>` on it | Policy file byte-identical to before S04 |
