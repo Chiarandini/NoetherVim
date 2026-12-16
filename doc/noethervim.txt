@@ -2374,6 +2374,7 @@ Clickable components: ~
     Modified indicator  Diff unsaved changes against saved version
     Deleted-file flag   Offer to write the buffer back (see below)
     New-file flag       Report that nothing is at that path yet (see below)
+    Outdated flag       Offer to reload the buffer, or diff it (see below)
     Scratch flag        Offer to save the buffer under a name
     Directory indicator Explain the cwd mismatch, offer `:lcd` (see below)
     LSP indicator       Open `:LspInfo`
@@ -2410,6 +2411,7 @@ Buffer and file: ~
 
     Deleted     the file was there and is gone
     New         the file is not there yet
+    Outdated    the file changed, and the buffer still shows the old version
     Modified    the file is there and differs from the buffer
     Read-only   the buffer will not write back
     Scratch     there is no file, and no name to write to
@@ -2441,6 +2443,31 @@ New-file flag: ~
     directories it needs.
 
     The flag clears on the first write.
+
+                                        *noethervim-statusline-outdated*
+Outdated flag: ~
+
+    A yellow marker in the same slot when the file changed on disk and the
+    buffer, with no edits of its own, still shows the version it read.
+    'autoread' reloads such a buffer by itself, so this happens when
+    'autoread' is off, or when the change arrived while the buffer had
+    edits and you have undone them since. Neovim reports a change only once,
+    so it would not reload the buffer or mention the change again.
+
+    Click it to reload the buffer from disk, or to diff it against the file
+    with |:DiffOrig|.
+
+    Edit the buffer instead and both copies have changes the other lacks.
+    The modified indicator then takes the slot as a red warning sign, and
+    `:w` asks before it overwrites the file.
+
+    The flag clears on the next write or re-read.
+
+    Neovim notices a change only when it checks the file. NoetherVim has it
+    check when focus returns, on entering a buffer, on entering or leaving
+    Insert mode, and when you have pressed no key for 'updatetime'. A change
+    another program makes is picked up at the next of these, and a clean
+    buffer is then reloaded rather than flagged.
 
                                        *noethervim-statusline-directory*
 Directory indicator: ~

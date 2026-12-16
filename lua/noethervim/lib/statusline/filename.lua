@@ -117,6 +117,18 @@ local function out_of_sync_popup()
   }, { ["d"] = function() vim.cmd("DiffOrig") end })
 end
 
+--- The buffer has no edits, so reloading it loses nothing of yours.
+local function outdated_popup()
+  flag_popup({
+    " The file on disk changed after this buffer read it. ",
+    " The buffer has no edits, and still shows the old version. ",
+    " [R]eload   [D]iff   [C]ancel ",
+  }, {
+    ["r"] = function() vim.cmd("edit") end,
+    ["d"] = function() vim.cmd("DiffOrig") end,
+  })
+end
+
 local function ProjRelativeFilename()
   local filePath = vim.fn.expand("%:p:h")
   local gitPath = ctx.cached_git_root(filePath)
@@ -300,6 +312,24 @@ M.NewFileFlag = {
     name = "heirline_new_file",
   },
   provider = " ",
+}
+
+--- The file changed on disk, and the buffer, with no edits of its own,
+--- still holds the version it read. Two ways in: 'autoread' is off, so
+--- Neovim did not reload it; or the change arrived while the buffer had
+--- edits, and they have been undone since. Neovim reports a change once, so
+--- either way it will neither reload the buffer nor mention it again. Edit
+--- the buffer and the two have both changed: ChangeFlag turns red instead.
+M.OutdatedFlag = {
+  condition = function()
+    return vim.b.noethervim_out_of_sync == true and not vim.bo.modified
+  end,
+  hl = function() return { force = true, fg = ctx.colors.yellow, bg = ctx.flag_bg() } end,
+  on_click = {
+    callback = outdated_popup,
+    name = "heirline_file_outdated",
+  },
+  provider = " ",
 }
 
 M.ReadOnlyFlag = {

@@ -91,8 +91,16 @@ vim.api.nvim_create_autocmd({ "BufHidden", "BufWipeout" }, {
 })
 
 -- ──────────────────────────────────────────────────────────────
---  Auto-reload buffers when focus returns
+--  Auto-reload buffers when focus returns or the cursor rests
 -- ──────────────────────────────────────────────────────────────
+-- Neovim notices a file changed on disk only when something runs
+-- `:checktime`. Until then a clean buffer goes on showing the old contents,
+-- and an edit made in that window turns what would have been a silent
+-- 'autoread' reload into a conflict. Normal-mode edits (`x`, `dd`, `p`) fire
+-- none of the focus or insert events, so CursorHold is in the set too: a
+-- buffer left alone for 'updatetime' picks up a change another program made
+-- (a formatter, git, an agent in another pane) before you start editing it.
+--
 -- The trigger set fires rapidly during workflows that thrash focus or
 -- buffer enters -- e.g. a VimTeX continuous compile that bounces between
 -- the tex source, log/aux scratch buffers, and the PDF viewer. Each
@@ -105,7 +113,7 @@ vim.api.nvim_create_autocmd({ "BufHidden", "BufWipeout" }, {
 do
   local pending = false
   vim.api.nvim_create_autocmd(
-    { "FocusGained", "BufEnter", "InsertEnter", "InsertLeave", "FileChangedShell" },
+    { "FocusGained", "BufEnter", "InsertEnter", "InsertLeave", "CursorHold", "FileChangedShell" },
     {
       group   = vim.api.nvim_create_augroup("noethervim_autoread", { clear = true }),
       pattern = "*",
@@ -123,10 +131,12 @@ end
 
 -- ──────────────────────────────────────────────────────────────
 --  Out-of-sync detection
---  When a file changes on disk AND the buffer has unsaved edits,
---  autoread can't silently reload (would clash with user changes).
---  Flag the buffer so UI (statusline) can surface the conflict.
---  Cleared on next successful write or read.
+--  When a file changes on disk and the buffer is not reloaded from it,
+--  the two have diverged. Neovim records the file's new timestamp as it
+--  reports the change, so it reports each change once and then says
+--  nothing more. Latch it onto the buffer for the statusline, which
+--  shows it whether or not the buffer has edits of its own.
+--  Cleared on the next write or read.
 -- ──────────────────────────────────────────────────────────────
 
 -- Deleting the file behind a buffer leaves the buffer intact, still holding
@@ -135,14 +145,22 @@ end
 -- "deleted"`, so the detection is already paid for; latch it onto the buffer
 -- for the statusline to read. Cleared by the next write, which recreates
 -- the file, or by a re-read.
+--
+-- Defining this autocmd also switches off Neovim's own warning for every
+-- reason, so a reason it does not handle goes unreported entirely. "mode"
+-- and "time" leave the contents alone and need nothing.
 
 vim.api.nvim_create_autocmd("FileChangedShell", {
   group = vim.api.nvim_create_augroup("noethervim_out_of_sync_set", { clear = true }),
   callback = function(ev)
-    if vim.v.fcs_reason == "deleted" then
+    local reason = vim.v.fcs_reason
+    if reason == "deleted" then
       vim.b[ev.buf].noethervim_file_missing = true
       vim.cmd.redrawstatus()
-    elseif vim.bo[ev.buf].modified then
+    -- "conflict": the buffer has edits, so 'autoread' could not reload it.
+    -- "changed": the buffer has none, but 'autoread' is off. Undoing the
+    -- edits of a "conflict" lands in the same state by another road.
+    elseif reason == "conflict" or reason == "changed" then
       vim.b[ev.buf].noethervim_out_of_sync = true
       vim.cmd.redrawstatus()
     end

@@ -89,6 +89,7 @@ return {
         misc.MacroRec,
         filename.MissingFileFlag,
         filename.NewFileFlag,
+        filename.OutdatedFlag,
         filename.ReadOnlyFlag,
         filename.ScratchFlag,
         filename.ChangeFlag,

@@ -80,6 +80,7 @@ noethervim-statusline-edge-style	noethervim.txt	/*noethervim-statusline-edge-sty
 noethervim-statusline-error-boundary	noethervim.txt	/*noethervim-statusline-error-boundary*
 noethervim-statusline-mode-chip	noethervim.txt	/*noethervim-statusline-mode-chip*
 noethervim-statusline-new-file	noethervim.txt	/*noethervim-statusline-new-file*
+noethervim-statusline-outdated	noethervim.txt	/*noethervim-statusline-outdated*
 noethervim-statusline-segments	noethervim.txt	/*noethervim-statusline-segments*
 noethervim-statusline-themes	noethervim.txt	/*noethervim-statusline-themes*
 noethervim-tabline	noethervim.txt	/*noethervim-tabline*
