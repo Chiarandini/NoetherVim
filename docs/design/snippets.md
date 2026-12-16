@@ -265,7 +265,7 @@ VS Code language ids are taken as LuaSnip takes them. Health lists, per collecti
   - LuaSnip records real paths for roots that exist (`path.lua:79`, `loaders/util.lua:52`).
   - It keeps the path as given for a `lazy_paths` root created later (`path.lua:109-114`).
   - Frame sources keep the as-loaded path, so a symlinked config's frames differ from its real path (round-3 probes).
-  - A root that does not exist yet is resolved once it does.
+  - A root that does not exist yet is resolved once it does: when a recorded path first fails to locate, roots without a real path are resolved again, and add keys recorded under the old spelling are re-keyed, so both spellings are one key and the older instances are superseded (S64).
 - A **file's** path is made comparable by **root-prefix replacement**: if it starts with a root's as-given or real path, that prefix is replaced by the root's real path, and the rest of the path is never resolved.
   - That is what LuaSnip records for a scanned file: the real root plus the unresolved rest (`path.lua:128-161`, `fs_watchers.lua:333-341`).
   - It keeps per-file symlinks and symlinked `<ft>/` subdirectories (stow without tree folding) inside their root.
@@ -441,7 +441,9 @@ The applying filetype is the first of the instance's registered filetypes in `E`
 ```json
 {
   "version": 1,
-  "migrated": ["sha256:…"],
+  "migrated": [
+"sha256:…"
+  ],
   "records": [
 {"collection":"NoetherVim-tex/acronyms","state":"on"},
 {"collection":"friendly-snippets","file":"snippets/markdown.json","name":"Insert bold text","state":"off"},
@@ -449,11 +451,13 @@ The applying filetype is the first of the instance's registered filetypes in `E`
   ]
 }
 ```
+- `migrated` and `records` are always written; an empty one is written `[]` on its header line (`"migrated": [],`). Non-empty, each element is on its own line, as above. Unknown top-level members follow `records`, sorted by byte order, each on its own line as `  "key": <value>`.
 - Fields are always written in this order: `tier, collection, file, name, trigger, nth, hint, ft, kind, state`.
 - Records are sorted by that tuple, without `hint` and `state`, one per line, and the file ends with a newline.
   - An absent field sorts before any value.
   - All string comparison is by **byte order**, never `strcoll`, so every build orders alike.
   - Ties (duplicate selectors, invalid records) break by `state`, then by the record's raw line.
+  - An invalid record sorts by the same tuple, a field of the wrong type counting as absent. Since `tier` comes first, every collection record sorts before every tier record (pinned by F-ENC).
   - `_` fields are written sorted, after the known ones.
   - `hint` is written as `{"trigger":…,"nth":…}`, in that order.
   - Hex escapes are lowercase.
@@ -465,7 +469,7 @@ The applying filetype is the first of the instance's registered filetypes in `E`
 - Duplicate selectors (after a hand merge) are valid, and resolve off over on (§9.2).
 - `ft = "all"` in a record is invalid; "every filetype" is written as no `ft`.
 - **Selector equality** covers the target fields, `ft` and `kind`.
-- **Invalid records**, and unknown top-level members, are kept as their **raw text** (so a value the writer cannot produce, such as a float, boolean, null or object, survives a rewrite unchanged), ignored, and listed in health. A file with no `version` is damaged (§9.3). Examples: `kind` on an entry, a `trigger` without `name` or `nth`, `ft = "all"`, an unknown field, or an unknown value of a known field (a new `state`, say).
+- **Invalid records**, and unknown top-level members, are kept as their **raw text** (so a value the writer cannot produce, such as a float, boolean, null or object, survives a rewrite unchanged), ignored, and listed in health. Raw text is kept minified: whitespace outside strings is dropped, everything else is byte for byte, so a file snipdex wrote round-trips exactly. `_` fields' values are kept the same way. A file with no `version` is damaged (§9.3). Examples: `kind` on an entry, a `trigger` without `nth` (or `nth` without `trigger`), `name` and `trigger` together, a `trigger` without `file`, a `hint` that is not exactly `{trigger, nth}` or sits on a record without `name` and `file`, a `file` that is absolute or holds `..` or `\`, `ft = "all"`, a field given twice, an unknown field, or an unknown value of a known field (a new `state`, say).
 - **Compatibility** (format version 1, §9.7):
   - `version` is the **lowest snipdex format version that can read the file**. A writer writes the lowest version able to express what the file contains.
   - **A reader that finds a higher `version`** treats the file as damaged: it applies the last good copy and refuses actions, saying the file was written by a newer snipdex. It never writes to the file, so an older machine cannot strip or downgrade what a newer one wrote.
@@ -543,7 +547,7 @@ A key press is **always** answered. The once-per-session rule is only for notice
 
 **A damaged file** (a parse error or merge-conflict markers):
 - it is **not moved**, since it is tracked in git;
-- you are warned once, with line and column, and conflict markers are named as such;
+- you are warned once per damage, with line and column, and conflict markers are named as such (the same damage read again is not announced again; a different one is);
 - the last good copy (`stdpath("state")/snipdex/last-good-policy.json`) is applied;
 - actions are refused until the file parses.
 
@@ -627,7 +631,7 @@ In a context, instance `L` is **shadowed** by instance `W` when all of these hol
 - `W.wordTrig` is not stricter than `L.wordTrig`;
 - if `L` is an autosnippet, `W` is one too.
 
-A shadowed instance leaves the menu, and its row reads `shadowed` with "by <W>". When `W` would shadow `L` except that `W` is conditional, `L` stays and its reason is `may lose` ("may lose to <W> where its condition holds"). Health lists both.
+A shadowed instance leaves the menu, and its row reads `shadowed` with "by <W>". A multi-prefix entry's row reads `shadowed` only when every alias is; an alias shadowed alone is named in the row's notes, and the others stay offered. When `W` would shadow `L` except that `W` is conditional, `L` stays and its reason is `may lose` ("may lose to <W> where its condition holds"). Health lists both.
 
 **Verified (S10):**
 - Every generated closure carries both upvalues by name (`nil` when absent), including after `vim.loader`'s bytecode cache.
@@ -637,6 +641,7 @@ A shadowed instance leaves the menu, and its row reads `shadowed` with "by <W>".
 ### 10.3 One instance per identity per context
 One identity may have several live instances that apply: a file registered for a filetype and `all` (G6), a collection registered twice (for example by a leftover `from_vscode.lazy_load()` in your config), or a stale instance a LuaSnip watcher re-added under an old key.
 - Exactly one is **kept**: the first by `E`'s order of its filetype, and among those of one filetype, the **most recently added**, so the current body always wins over a stale one.
+- The aliases of one multi-prefix entry or `ms()` share an identity but are not repeats of each other: repeats are judged per identity and alias position.
 - The others are *suppressed repeats*. They are out of the menu **and refused on Tab** (the `matches` wrapper, §11.1), so a stale copy can never expand, whatever LuaSnip's insertion order.
 - This is decided after state, among instances that are `on`.
 - Health flags external registrations and stale repeats.
@@ -754,7 +759,7 @@ A copy that is `on` **replaces its original wherever the copy applies** in the c
       - a `luasnip` table with sorted keys.
   - **Canonical JSON** is snipdex's own writer, used everywhere snipdex writes or hashes JSON (§9.3):
     - no insignificant whitespace;
-    - strings escaped as `\"`, `\\`, `\n`, `\t` and `\u00XX` for other control characters, with non-ASCII UTF-8 written as is;
+    - strings escaped as `\"`, `\\`, `\n`, `\t`, and `\u00xx` (lowercase hex) for every other control character, U+0000–U+001F and U+007F; everything else, non-ASCII UTF-8 and `/` included, is written as is;
     - integers without a fraction;
     - no other number forms.
 - **When checked:** in the reload pass (§8.4), and whenever an original's file loads. That covers a dev checkout updated with `git pull` outside lazy.
