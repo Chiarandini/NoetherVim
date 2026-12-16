@@ -326,11 +326,23 @@ end
 function M.filter(items)
   local ok, sd = pcall(require, "snipdex")
   if not ok or not sd.active() then return items end
-  return vim.tbl_filter(function(item)
+  -- All items judged in one context: the menu asks for every item at once,
+  -- and working out the context is most of the cost of one judgement.
+  local ids, at = {}, {}
+  for i, item in ipairs(items) do
     local id = item.data and item.data.snip_id
-    if not id then return true end
-    return not sd.is_pattern(id) and sd.visible_id(id)
-  end, items)
+    if id then
+      ids[#ids + 1] = id
+      at[i] = #ids
+    end
+  end
+  local visible = sd.visible_ids and sd.visible_ids(ids) or vim.tbl_map(sd.visible_id, ids)
+  local out = {}
+  for i, item in ipairs(items) do
+    local k = at[i]
+    if not k or (visible[k] and not sd.is_pattern(ids[k])) then out[#out + 1] = item end
+  end
+  return out
 end
 
 -- ── Setup ─────────────────────────────────────────────────────────────
