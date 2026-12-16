@@ -49,11 +49,15 @@ D.git = git
 
 local function write(path, lines)
   vim.fn.mkdir(vim.fs.dirname(path), "p")
-  vim.fn.writefile(type(lines) == "string" and vim.split(lines, "\n", { plain = true }) or lines, path)
+  if type(lines) == "table" then lines = table.concat(lines, "\n") end
+  -- Split here: writefile() would write a newline inside an item as NUL.
+  vim.fn.writefile(vim.split(lines, "\n", { plain = true }), path)
 end
 D.write = write
 
---- The environment every Neovim of the run shares.
+--- The environment every Neovim of the run shares. Pass it with
+--- `clear_env = true`: vim.system adds `env` to the driver's own
+--- environment otherwise, and a key set to nil here would be inherited.
 function D.environ(extra)
   local e = vim.fn.environ()
   e.NVIM_APPNAME = D.app
@@ -61,7 +65,9 @@ function D.environ(extra)
   e.XDG_STATE_HOME = D.root .. "/state"
   e.XDG_CACHE_HOME = D.root .. "/cache"
   e.XDG_DATA_HOME = D.data
-  e.NVIM = nil
+  -- The driver's own Neovim set these for its children: a Neovim of
+  -- another version (--nvim) would load this one's runtime.
+  e.NVIM, e.VIMRUNTIME, e.VIM = nil, nil, nil
   for k, v in pairs(extra or {}) do e[k] = v end
   return e
 end
@@ -259,21 +265,27 @@ end
 --- then lazy's window is closed.
 function D.lazy_update(h, v)
   local want = D.updatable_rev(v)
+  local before = D.probe(h, "lazy_update_count")
   D.keys(h, "<Esc>")
   D.keys(h, ":Lazy update fx-updatable<CR>")
   D.wait(h, function()
     local out, code = sh({ "git", "-C", D.updatable_dir(), "rev-parse", "HEAD" })
     return code == 0 and vim.trim(out) == want
   end, "fx-updatable at v" .. v, 60000)
-  D.settle(h, 1000)
+  -- lazy fires LazyUpdate when every task is done (and only then has
+  -- snipdex's reload pass been asked for).
+  D.wait(h, function() return D.probe(h, "lazy_update_count") > before end, "LazyUpdate", 60000)
+  D.settle(h, 300)
   if D.lua(h, "return vim.bo.filetype") == "lazy" then D.keys(h, "q") end
-  D.settle(h, 500)
+  -- Its window may not have had focus; it goes either way.
+  D.probe(h, "lazy_window", true)
+  D.settle(h, 300)
 end
 
 --- Install the plugins once (headless), for the shared data directory.
 function D.install()
   local out, code, err = sh({ D.nvim, "--headless", "--cmd", "let g:noethervim_auto_install = v:false",
-    "+Lazy! install", "+qa" }, { env = D.environ(), timeout = 900000 })
+    "+Lazy! install", "+qa" }, { env = D.environ(), clear_env = true, timeout = 900000 })
   if code ~= 0 then error("plugin install failed:\n" .. out .. err) end
 end
 
@@ -289,7 +301,7 @@ end
 local n = 0
 --- Start a terminal Neovim in tmux, listening on a socket. Returns a
 --- handle: `{ name, sock, chan }`.
----@param opts? { file?: string, env?: table, args?: string[] }
+---@param opts? { file?: string, env?: table, args?: string[], cold?: boolean }
 function D.start(opts)
   opts = opts or {}
   n = n + 1
@@ -307,14 +319,15 @@ function D.start(opts)
   end
   -- `-u NVIM`: started from the driver, tmux would hand its $NVIM on, and
   -- a Neovim that sees one thinks it is nested (flatten.nvim calls back).
-  local line = "env -u NVIM " .. table.concat(envs, " ") .. " " .. table.concat(vim.tbl_map(vim.fn.shellescape, cmd), " ")
+  local line = "env -u NVIM -u VIMRUNTIME -u VIM " .. table.concat(envs, " ") .. " " .. table.concat(vim.tbl_map(vim.fn.shellescape, cmd), " ")
   -- No pipes: the first new-session also starts the tmux server, which
   -- would hold them open, and waiting for the command would never end.
   local tenv = vim.fn.environ()
-  tenv.NVIM = nil
+  tenv.NVIM, tenv.VIMRUNTIME, tenv.VIM = nil, nil, nil
   vim.system(vim.list_extend(vim.deepcopy(D.tmux), { "new-session", "-d", "-s", name, "-x", "160", "-y", "48", line }),
     { stdout = false, stderr = false, env = tenv, clear_env = true }):wait()
   local h = { name = name, sock = sock }
+  D.last = h
   -- Wait for the screen to draw before connecting: an RPC request sent
   -- while the terminal UI is still attaching can stall the server.
   vim.wait(60000, function()
@@ -333,6 +346,16 @@ function D.start(opts)
     return okr and v == true
   end, 100)
   D.lua(h, "require('live_probe').install()")
+  -- Warm up: one InsertEnter, as a session's first keys would be, and
+  -- wait for blink's keys. Blink maps them once it has loaded, and a story
+  -- typing `Ab<Tab>` at once would otherwise beat them on a cold start (a
+  -- new Neovim version rebuilding its module cache): the Tab would be a
+  -- plain Tab, which no person typing at a person's speed meets.
+  if not opts.cold then
+    D.keys(h, "i")
+    if D.lua(h, "return vim.fn.mode()") == "i" then D.blink_ready(h) end
+    D.keys(h, "<Esc>")
+  end
   return h
 end
 
@@ -419,6 +442,17 @@ function D.notice(h, kind, ms)
   end, "a " .. kind .. " notice", ms)
 end
 
+--- Wait until blink's keys are mapped in the current buffer. The first
+--- InsertEnter loads blink, which maps them once loaded; on a cold start (a
+--- new Neovim version rebuilding its module cache) that lands after the
+--- next key. A person does not open the menu within those milliseconds of
+--- entering insert mode.
+function D.blink_ready(h)
+  D.wait(h, function()
+    return D.lua(h, "return vim.fn.maparg('<C-Space>', 'i', false, true).buffer == 1")
+  end, "blink's keys in this buffer")
+end
+
 --- The snippet labels in the menu after typing `prefix` and <C-Space> in
 --- a fresh line (left in insert mode, the prefix typed). Waits for the
 --- menu to list something; `{}` when it lists nothing in time.
@@ -426,6 +460,7 @@ function D.menu(h, prefix)
   D.lua(h, "vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })")
   D.keys(h, "<Esc>")
   D.keys(h, "i" .. prefix)
+  D.blink_ready(h)
   D.keys(h, "<C-Space>")
   local labels = {}
   vim.wait(3000, function()

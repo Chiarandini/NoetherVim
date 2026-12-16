@@ -13,6 +13,21 @@ function P.install()
   vim.api.nvim_create_autocmd("User", { pattern = "SnipdexNotice", callback = function(ev)
     P.notices[#P.notices + 1] = ev.data
   end })
+  P.lazy_updates = 0
+  vim.api.nvim_create_autocmd("User", { pattern = "LazyUpdate", callback = function()
+    P.lazy_updates = P.lazy_updates + 1
+  end })
+end
+
+--- Whether a lazy.nvim window is open; with `close`, close it.
+function P.lazy_window(close)
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "lazy" then
+      if close then pcall(vim.api.nvim_win_close, w, true) end
+      return true
+    end
+  end
+  return false
 end
 
 --- Every message shown so far, oldest first: snacks' notifier history
@@ -151,6 +166,7 @@ function P.picker_goto(label, collection, ft)
 end
 
 function P.picker_open() return require("snacks").picker.get()[1] ~= nil end
+function P.lazy_update_count() return P.lazy_updates or 0 end
 
 --- A snippet's row as snipdex judges it in the current window.
 function P.row(trigger, collection)

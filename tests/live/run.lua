@@ -27,8 +27,12 @@ for _, f in ipairs(files) do
     local story = dofile(f)
     local before = D.fail
     D.skipped = nil
-    local ok, err = pcall(story, D)
-    if not ok then D.ok("ran to the end", false, err) end
+    D.last = nil
+    local ok, err = xpcall(story, debug.traceback, D)
+    if not ok then
+      local screen = D.last and select(2, pcall(D.screen, D.last)) or ""
+      D.ok("ran to the end", false, tostring(err) .. "\n-- screen of the last Neovim started:\n" .. tostring(screen))
+    end
     D.kill_server()
     local verdict = D.fail ~= before and "FAILED" or D.skipped and ("skipped: " .. D.skipped) or "ok"
     io.stdout:write(("%-40s %s\n"):format(name, verdict))

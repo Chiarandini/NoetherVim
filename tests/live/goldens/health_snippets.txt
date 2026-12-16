@@ -3,7 +3,7 @@ Snippets (LuaSnip, managed by snipdex) ~
 - ✅ OK your choices: <ROOT>/config/nvsnip/snippet-policy.json
 - ✅ OK @user (user): 6 on, 0 off, 0 shadowed
 - ✅ OK friendly-snippets (plugin): 83 on, 1 off, 1 shadowed
-- friendly-snippets: VS Code language ids that match no filetype, so their snippets load nowhere: NeogitCommitMessage, angular, beancount, bibtex, blade, cdoc, cppdoc, csharp, csharpdoc, django-rest, djangohtml, dune-project, edge, eelixir, ejs, flutter, fsh, global, jade, java-testing, javadoc, jekyll, jsdoc, kdoc, license, loremipsum, luadoc, mint, ocaml.ocamllex, ocamlinterface, phpdoc, plaintext, plantuml, powershell, pug, pydoc, rails, rdoc, reason, remix, rspec, rustdoc, shell, shelldoc, shellscript, tsdoc, unity, unreal
+- friendly-snippets: VS Code language ids that match no filetype, so their snippets load nowhere: <ids>
 - ✅ OK fx-lua (plugin): 19 on, 1 off, 0 shadowed, 2 unnamed
 - ✅ OK fx-manifest (plugin): 1 on, 0 off, 0 shadowed
 - ✅ OK fx-manifest/extra (plugin): 0 on, 0 off, 0 shadowed (not loaded)

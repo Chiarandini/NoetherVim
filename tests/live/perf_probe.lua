@@ -4,9 +4,14 @@
 local out = {}
 local function ms(t0) return (vim.uv.hrtime() - t0) / 1e6 end
 
-local t0 = vim.uv.hrtime()
+-- Both what InsertEnter does before the next key (wall clock), and the
+-- CPU it costs until things settle: a loader call schedules part of its
+-- loading, so the first number alone would leave that out.
+local c0, t0 = os.clock(), vim.uv.hrtime()
 vim.api.nvim_feedkeys(vim.keycode("i<Esc>"), "tx", false)
 out.first_insert_ms = ms(t0)
+vim.wait(300)
+out.first_insert_cpu_ms = (os.clock() - c0) * 1000
 
 -- blink's snippet source, as the menu asks it (warm cache), and, where
 -- NoetherVim has it, the transform that drops what snipdex does not show.

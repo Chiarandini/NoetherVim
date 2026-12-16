@@ -32,7 +32,9 @@ return function(D)
     for _, p in ipairs({ vim.uv.fs_realpath(D.root) or D.root, D.root }) do
       l = l:gsub(vim.pesc(p), "<ROOT>")
     end
-    return l
+    -- Which language ids match no filetype depends on Neovim's filetype
+    -- list (0.13 knows beancount): the line is checked, not the list.
+    return (l:gsub("(match no filetype, so their snippets load nowhere: ).*$", "%1<ids>"))
   end
   section = vim.tbl_map(norm, section)
 
