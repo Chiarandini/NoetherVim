@@ -1,7 +1,9 @@
--- NoetherVim plugin: LuaSnip Snippet Engine
+-- NoetherVim plugin: LuaSnip Snippet Engine, managed by snipdex
 -- Snippet files live in <config>/LuaSnip/<ft>.lua or LuaSnip/<ft>/*.lua; edit with
--- SearchLeader+es or :LuaSnipEdit. Snippet files: noethervim.snippets.files.
--- Tab/S-Tab jumping is handled by blink.cmp; <C-q> cycles choice nodes.
+-- SearchLeader+es or :LuaSnipEdit. snipdex (docs/design/snippets.md) knows
+-- every snippet, yours, NoetherVim's and plugins', and which are on; NoetherVim
+-- is its host (noethervim.snippets.host). Tab/S-Tab jumping is handled by
+-- blink.cmp; <C-q> cycles choice nodes.
 local SearchLeader = require("noethervim.util").search_leader
 
 --- Tear every snippet out of the current buffer.
@@ -113,8 +115,12 @@ return {
 	}, {
 		-- From startup, not when LuaSnip loads on InsertEnter: a snippet file
 		-- opened with :e before then still opens by who owns it, with its keys.
-		startup = { ["snippets.files"] = function() require("noethervim.snippets.files").setup() end },
+		-- snipdex's setup only records options and registers autocommands.
+		startup = { ["snippets.host"] = function() require("noethervim.snippets.host").setup() end },
 	}) },
+		-- snipdex: which snippets exist and which are on (docs/design/snippets.md).
+		-- Loaded on its first require, from the startup hook above.
+		{ "Chiarandini/snipdex.nvim", lazy = true },
 		-- LuaSnip is blink.cmp's snippet engine. Without LuaSnip, blink falls
 		-- back to its own engine and none of this applies.
 		{ "saghen/blink.cmp", optional = true,
@@ -154,17 +160,12 @@ return {
 						-- What counts as a pattern takes two tests, and the reasoning
 						-- lives with the predicate, which the snippet picker shares for
 						-- labelling: a pattern names nothing a reader recognises.
+						-- And drop what snipdex does not show (off, shadowed, a
+						-- suppressed repeat), so a switched-off snippet can never be
+						-- accepted from the menu, whatever blink's show_condition
+						-- setting (docs/design/snippets.md §11.1, G17).
 						transform_items = function(_, items)
-							local ok, ls = pcall(require, "luasnip")
-							if not ok then return items end
-							local snippets = require("noethervim.snippets.engine")
-							return vim.tbl_filter(function(item)
-								local id = item.data and item.data.snip_id
-								if not id then return true end
-								local snip = ls.get_id_snippet(id)
-								if not snip then return true end
-								return not snippets.is_pattern_trigger(snip)
-							end, items)
+							return require("noethervim.snippets.host").filter(items)
 						end,
 					},
 				} },
@@ -233,36 +234,18 @@ config = function(_, opts)
 	}
 	ls.setup(vim.tbl_deep_extend("force", defaults, opts))
 
-	-- lazy_paths, not paths: a root that does not exist is dropped at startup
-	-- with nothing but a line in the log, and a fresh install has no
-	-- <config>/LuaSnip yet, so the first snippet file written there would stay
-	-- unregistered until the next restart. lazy_paths watches for the
-	-- directory's creation instead. Empty `paths` is what keeps the runtimepath
-	-- scan for `luasnippets/` directories switched off; plugins that ship
-	-- snippets register their own collections and are already accounted for.
-	-- libuv watchers alongside the default BufWritePost ones, so a snippet
-	-- edited in one Neovim reaches every other instance running at the time.
-	-- Ahead of the loader, not after it: LuaSnip is loaded on InsertEnter, so
-	-- the buffer already has a filetype and lazy_load can register its
-	-- snippets during this call. Installed afterwards, the listener would miss
-	-- that first batch and snippets you had switched off would come back until
-	-- the next load.
-	require("noethervim.snippets.store").install()
-
-	-- Your snippets, unless the user layer is off.
-	local user_dir = require("noethervim.config").user_dir()
-	require("luasnip.loaders.from_lua").lazy_load({
-		paths = {},
-		lazy_paths = user_dir and { user_dir .. "/LuaSnip" } or {},
-		fs_event_providers = { autocmd = true, libuv = true },
-	})
+	-- snipdex attaches before anything loads: it sees every snippet as LuaSnip
+	-- files it, and registers every collection, yours included (your root with
+	-- lazy_paths and libuv watchers, so a root created later still loads and a
+	-- snippet edited in one Neovim reaches every other running instance). Then
+	-- today's choices, if any, move into snippet-policy.json, once.
+	require("noethervim.snippets.host").attach()
 
 	-- :LuaSnipEdit lists the snippet files for this buffer's filetypes, yours
-	-- first, and offers a new one where you have none. How each opens is the
-	-- rule every snippet file opens by: yours editable, a plugin's installed
-	-- copy read-only (noethervim.snippets.files).
+	-- first, and offers a new one where you have none. A plugin's file opens
+	-- read-only (snipdex decides who owns a file).
 	local default = require('noethervim.default')
-	default.command('LuaSnipEdit', function() require('noethervim.snippets.files').edit() end,
+	default.command('LuaSnipEdit', function() require('noethervim.snippets.edit').edit() end,
 		{ desc = "edit snippet files (yours first; a plugin's read-only)" })
 	default.command('LuaSnipStop', stop_all_and_report,
 		{ desc = 'Stop every snippet in the buffer and clear leftover marks' })

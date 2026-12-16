@@ -246,24 +246,17 @@ return {
     -- pick = { route = { files = "fff", grep = "fff" } },
 
 
-    -- ── Snippets you never want ───────────────────────────────────────────────
-    -- Snippets listed here stay switched off, on every machine this config
-    -- reaches. Open the snippet picker (SearchLeader+cs), put the cursor on
-    -- one and press <C-o>; it copies the entry below to your clipboard, so
-    -- the owner and file are filled in correctly.
+    -- ── Snippets ──────────────────────────────────────────────────────────────
+    -- Switch snippets in the snippet picker (SearchLeader+cs): <C-x> off,
+    -- <C-y> on, <A-c> for whole collections. Your choices live in
+    -- snippet-policy.json beside lazy-lock.json and travel with your config.
     --
-    -- To switch one off on this machine only, press <C-x> in that picker
-    -- instead. That choice is remembered outside your config, and where the
-    -- two disagree the machine-local one wins for the session.
-    --
-    -- Leave `trigger` out to name every snippet in a file, which is how to
-    -- switch a group off: NoetherVim-tex keeps its environments, maths and
-    -- fonts in separate files.
-    -- snippets_disabled = {
-    --     { ft = "tex", trigger = "iff", owner = "NoetherVim-tex",
-    --       file = "snippets/acronyms/tex/acronyms.lua" },
-    --     { ft = "tex", owner = "NoetherVim-tex",
-    --       file = "LuaSnip/tex/environments.lua" },
+    -- Here only NoetherVim's defaults for plugins' snippets: off in the
+    -- filetypes NoetherVim curates (tex), autosnippets held back. `tiers`
+    -- counts a collection as NoetherVim's own, so neither default applies.
+    -- snippets = {
+    --     tiers = { ["luasnip-latex-snippets.nvim"] = "curated" },
+    --     third_party = { autosnippets = false, on_curated_filetypes = false },
     -- },
 
 }

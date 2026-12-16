@@ -3,7 +3,7 @@
 ---
 --- Two notices use it: a bundle recommending itself for a filetype
 --- (noethervim.catalog.recommend) and the first plugin snippet file opened
---- read-only (noethervim.snippets.files). A float rather than a toast,
+--- read-only (noethervim.snippets.host). A float rather than a toast,
 --- because both ask for a decision and name the keys that make it, and a
 --- toast that times out takes the keys with it.
 ---

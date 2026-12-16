@@ -50,6 +50,13 @@ local SCHEMA = {
   toggle_feedback   = "string",
   tool_warnings     = { "boolean", "table" },
   snippets_disabled = "table",
+  snippets = {
+    tiers       = "table",
+    third_party = {
+      autosnippets         = "boolean",
+      on_curated_filetypes = "boolean",
+    },
+  },
   keymaps           = "table",
   lsp               = "table",
   pick = {

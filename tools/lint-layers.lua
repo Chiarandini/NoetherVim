@@ -66,8 +66,8 @@ local R1_PLUGINS = {
   -- Foundation snacks: the notifier <Esc> hides, the dashboard :CloseAll opens.
   ["keymaps.lua"] = { snacks = true },
   ["commands.lua"] = { snacks = true },
-  -- The snippet store and engine helpers drive LuaSnip, the snippet engine.
-  ["snippets/"] = { luasnip = true },
+  -- NoetherVim as snipdex's host drives snipdex and LuaSnip, the snippet engine.
+  ["snippets/"] = { luasnip = true, snipdex = true },
   -- The shipped colorscheme's palette, which the statusline is tuned against.
   ["theme/palette.lua"] = { gruvbox = true },
   -- The contributor helper that installs a bundle's tools through Mason.
