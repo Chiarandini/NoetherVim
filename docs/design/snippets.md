@@ -220,7 +220,7 @@ A plugin that adds snippets from code (`ls.add_snippets` from its `setup()`, lik
 - **`name`** (optional) replaces the install name as `<plugin>`, so ids survive a fork, a `name =` override, or a dev checkout in a differently named folder.
 - **An entry without `id`** is the plugin's main collection, `<plugin>`. So a plugin that adopts a manifest keeps its users' records. There may be one such entry per format; together they are the main collection, as a plugin's conventions make it (a `package.json` at the root beside `luasnippets/`), and they must agree on `default`.
 - **`id` and `name`** match `[A-Za-z0-9._-]+`.
-- **`path`** is relative to the plugin root and is the collection's root, laid out as LuaSnip expects. It must not be absolute or contain `..`.
+- **`path`** is relative to the plugin root and is the collection's root, laid out as LuaSnip expects. It must not be absolute or contain `..`. A `package.json`'s own snippet paths are joined literally, as LuaSnip joins them (no `~` or `$` expansion); one that leaves its package is skipped with a note.
   - For `lua`: a directory of `<ft>.lua` and `<ft>/*.lua`.
   - For `vscode`: a directory holding a `package.json` or `package.jsonc`.
 - **Compatibility.**
@@ -228,8 +228,8 @@ A plugin that adds snippets from code (`ls.add_snippets` from its `setup()`, lik
   - Unknown fields are ignored.
   - An entry with an unknown `format` or a bad `path` or `id` is skipped alone, with a health note.
   - Only a malformed file, a missing or unknown `version` skips the whole plugin. That plugin's records then read **pending**, not orphaned.
-  - Duplicate ids, a second entry without `id` for one format, and overlapping `path`s within one format are each a bad entry: the later entry is skipped. A `path` starting with `~` is bad; `$` is taken literally.
-  - An entry skipped for a `format` this snipdex does not know leaves the records naming its `id` **pending**, not orphaned: a later snipdex will load it.
+  - Duplicate ids, a second entry without `id` for one format, overlapping `path`s within one format, and the same `path` for two formats (one directory is one root) are each a bad entry: the later entry is skipped. A `path` starting with `~` is bad; `$` is taken literally.
+  - An entry skipped for a `format` this snipdex does not know leaves its records **pending**, not orphaned: a later snipdex will load it. For an entry with an `id`, that is every record naming it; for one without, the main collection's records whose file is not found.
   - `path = "."` names the plugin root, so a plugin with `package.json` at its root can adopt a manifest.
   - `default` is `"on"` (when absent) or `"off"`; any other value makes the entry bad.
   - Manifest authors should set `name` to their current install name, so their users' records keep matching.
@@ -771,7 +771,7 @@ A copy that is `on` **replaces its original wherever the copy applies** in the c
     - no insignificant whitespace;
     - strings escaped as `\"`, `\\`, `\n`, `\t`, and `\u00xx` (lowercase hex) for every other control character, U+0000–U+001F and U+007F; everything else, non-ASCII UTF-8 and `/` included, is written as is;
     - integers without a fraction;
-    - no other number forms.
+    - no other number forms. On reading, a number that is not an exact integer (a fraction, an exponent, or 2^53 or more) is kept as written, so where a field needs an integer (`nth`) the record is invalid and survives unchanged.
 - **When checked:** in the reload pass (§8.4), and whenever an original's file loads. That covers a dev checkout updated with `git pull` outside lazy.
 - **Expired:** the original's hash differs from the stored one.
   - One notice per session: "N snippet copies are out of date. SearchLeader+cs, then `<A-o>`."
