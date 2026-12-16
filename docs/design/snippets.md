@@ -1013,7 +1013,9 @@ Neovim 0.11+ maps `<Tab>` to `vim.snippet.jump` when a session is active, and bl
   - editing `snippets_disabled` later converts only the new entries;
   - a choice you changed since (including one removed by `<C-y>`) is never reverted;
   - a second machine does not convert again.
-- **For the toggle file**, converted records are removed from it; the file is renamed `snippet-toggles.json.migrated` only once none remain.
+- **For the toggle file**, converted records are removed from it; the file is renamed `snippet-toggles.json.migrated` only once none remain. Before the first removal its original is copied once beside it as `snippet-toggles.json.premigration`, so nothing listed in the report (an unresolved record, say) is lost. A toggle file that holds no records is left alone.
+- NoetherVim-tex's options are processed records too: each option given (`conventions`, `acronyms`, true or false) is hashed as the canonical JSON of `{ input = "noethervim-tex", option, value }`. An option not given is nothing to convert.
+- Plugins installed since start are discovered and registered before records are resolved, so a record that was pending on an earlier start converts on the first start that has its plugin.
 - **A record that is pending on this machine**, by exactly the conditions in §9.6 (including a file under no declared root), is **neither converted nor hashed**, so another machine, or this one later, converts it. It is retried on later starts.
 - **`migrated` is never removed automatically.** Whether an old input still exists depends on what one machine can see, so a machine without NoetherVim-tex must not decide for the others. `migrated` is dropped in the release that stops reading the old inputs.
 
