@@ -127,7 +127,13 @@ function M.notice(data)
     if r.pending and #r.pending > 0 then
       lines[#lines + 1] = ("%d wait for a plugin not installed here."):format(#r.pending)
     end
-    lines[#lines + 1] = "snippets_disabled in config.lua can now be deleted."
+    -- Which old inputs can go: the ones something was converted from.
+    local from = {}
+    for _, c in ipairs(r.converted or {}) do from[c.source or "?"] = true end
+    if from.config then lines[#lines + 1] = "snippets_disabled in config.lua can now be deleted." end
+    if from.tex then
+      lines[#lines + 1] = "NoetherVim-tex's `snippets` option (conventions, acronyms) can now be deleted."
+    end
     vim.notify(table.concat(lines, "\n"), info)
   elseif kind == "deprecated" then
     vim.notify(("%s is no longer read: your choices live in snippet-policy.json now. It can be deleted.")
@@ -310,9 +316,17 @@ function M.migrate()
     tex = tex_options(),
     config_dir = config.user_dir(),
   })
-  -- Inputs already converted elsewhere (a second machine): say they can go.
-  if not report.written and (report.already or 0) > 0 and type(disabled) == "table" and #disabled > 0 then
-    M.notice({ kind = "deprecated", what = "snippets_disabled in config.lua" })
+  -- Inputs already converted elsewhere (a second machine): say they can
+  -- go. Only when the converter wrote nothing: its summary is otherwise
+  -- the one migration notice (§14).
+  if not report.written then
+    local by = report.already_by or {}
+    if (by.config or 0) > 0 and type(disabled) == "table" and #disabled > 0 then
+      M.notice({ kind = "deprecated", what = "snippets_disabled in config.lua" })
+    end
+    if (by.tex or 0) > 0 then
+      M.notice({ kind = "deprecated", what = "NoetherVim-tex's `snippets` option (conventions, acronyms)" })
+    end
   end
 end
 

@@ -666,13 +666,17 @@ return {
         desc = "[l]atex PDF [f]ollow toggle" },
     }) } },
     opts = {
-      -- Snippet sets beyond the ones that work in any LaTeX document. Both
-      -- default off: `conventions` is the theorem family in the two-argument
+      -- Snippet sets beyond the ones that work in any LaTeX document start
+      -- off: `conventions` is the theorem family in the two-argument
       -- `\begin{defn}{Name}{label}` form, which needs declarations your
       -- preamble may not have, and `acronyms` is prose shorthand (wlog,
       -- tfae, ...) that is one writer's vocabulary rather than a default.
+      -- Switch them on in the snippet picker's collections view
+      -- (SearchLeader+cs, then <A-c>). NoetherVim's snippet manager loads
+      -- NoetherVim-tex's snippets, so the old `snippets = { conventions,
+      -- acronyms }` option here is no longer read; a value you set is moved
+      -- into snippet-policy.json once.
       -- See https://nathanaelsrawley.com/noethervim/guides/latex-setup/
-      -- snippets            = { conventions = false, acronyms = false },
       --
       -- Preamble fragments and templates (`@`, :NoetherTexFragment,
       -- :NoetherTexNew). A relative folder is the project's, found by walking
