@@ -47,6 +47,11 @@ local function reason_of(r)
     parts[#parts + 1] = "by " .. (r.shadowed_by.trigger or "?") .. " (" .. (r.shadowed_by.collection or "?") .. ")"
   end
   if r.may_lose_to then parts[#parts + 1] = "may lose" end
+  -- A multi-prefix entry stays on while one alias is offered; the aliases
+  -- shadowed on their own are named here (§10.2).
+  for _, a in ipairs(r.shadowed_aliases or {}) do
+    parts[#parts + 1] = a.trigger .. " shadowed by " .. (a.by.collection or "?")
+  end
   return table.concat(parts, ", ")
 end
 
@@ -172,10 +177,19 @@ local function choose_ft(fts, prompt, fn)
   vim.ui.select(fts, { prompt = prompt }, function(ft) if ft then fn(ft) end end)
 end
 
-local function refresh(picker, origin, opts)
-  local rows = rows_for(origin, opts)
-  picker.opts.items = to_items(rows, opts.only_changed)
+--- Rebuild a picker's items in place. The cursor stays on the row it was
+--- on (the rows keep their order; only what they say changes), and the
+--- selection, which the action just used, is cleared, as snacks' own
+--- refresh does.
+local function reload(picker, items)
+  picker.opts.items = items
+  picker.list:set_selected()
+  picker.list:set_target()
   picker:find({ refresh = true })
+end
+
+local function refresh(picker, origin, opts)
+  reload(picker, to_items(rows_for(origin, opts), opts.only_changed))
 end
 
 --- The snippet list.
@@ -405,10 +419,7 @@ function M.collections(opts)
   local origin = opts.origin or vim.api.nvim_get_current_win()
   local F = sd().filetypes({ win = origin })
 
-  local function rerun(picker)
-    picker.opts.items = collection_items(origin)
-    picker:find({ refresh = true })
-  end
+  local function rerun(picker) reload(picker, collection_items(origin)) end
   -- A collection that does not apply here asks which filetype first.
   local function set(picker, c, steps)
     local function run(ft)

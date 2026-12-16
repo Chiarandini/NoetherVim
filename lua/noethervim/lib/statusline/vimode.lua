@@ -137,8 +137,11 @@ M.ViMode = {
 
   utils.surround(ctx.semiCircles, function()
     local mode = vim.fn.mode(1):sub(1, 1) -- get only the first mode character
-    local has_luasnip, luasnip = pcall(require, "luasnip")
-    if has_luasnip and luasnip.jumpable() then
+    -- Only once LuaSnip has loaded: there is no snippet to jump in before
+    -- that, and a require here would load it on the first redraw instead
+    -- of the first InsertEnter.
+    local luasnip = package.loaded["luasnip"]
+    if luasnip and luasnip.jumpable() then
       return ctx.colors.light_green
     end
     if vim.b.oil_extras_select then mode = "V" end
@@ -146,8 +149,8 @@ M.ViMode = {
   end, {
     hl = function(self)
       local mode = self.mode:sub(1, 1) -- get only the first mode character
-      local has_luasnip, luasnip = pcall(require, "luasnip")
-      if has_luasnip and luasnip.jumpable() then
+      local luasnip = package.loaded["luasnip"] -- as above: never loads it
+      if luasnip and luasnip.jumpable() then
         return { bg = ctx.colors.light_green, fg = ctx.colors.dark_green, bold = true }
       end
       if vim.b.oil_extras_select then mode = "V" end

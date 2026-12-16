@@ -27,8 +27,10 @@ M.Space = { provider = " " }
 -- frame that actually holds more than one tabstop, falling back to the
 -- root, which gives 4 for `:defn`, 9 for a 3x3 matrix, and 1 for `kk`.
 local function snippet_state()
-  local ok, ls = pcall(require, "luasnip")
-  if not ok then return nil end
+  -- Not a require: the statusline would load LuaSnip on its first redraw.
+  -- Before LuaSnip loads there is no snippet to count in.
+  local ls = package.loaded["luasnip"]
+  if not ls then return nil end
   local node = ls.session.current_nodes[vim.api.nvim_get_current_buf()]
   if not node then return nil end
 

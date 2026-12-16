@@ -88,6 +88,19 @@ function M.notice(data)
   elseif kind == "expired" then
     vim.notify(("%d snippet cop%s out of date: the original changed since you copied it.\n%s, then <A-o>.")
       :format(data.count or #(data.items or {}), (data.count or 0) == 1 and "y is" or "ies are", picker), warn)
+  elseif kind == "orphaned" and data.records then
+    local items = data.items or {}
+    local lines = { (#items == 1 and "A snippet choice of yours names something no longer there:"
+      or ("%d snippet choices of yours name something no longer there:"):format(#items)) }
+    for _, o in ipairs(items) do
+      local r = o.record or {}
+      lines[#lines + 1] = ("  %s (%s; snippet-policy.json line %s)"):format(
+        table.concat(vim.tbl_filter(function(x) return x ~= nil end, { r.collection or r.tier, r.file, r.name or r.trigger }), " "),
+        o.why or "gone", tostring(o.line or "?"))
+    end
+    lines[#lines + 1] = (#items == 1 and "It is kept, in case it comes back. To delete it: %s, then <A-c>, then <A-d> on it."
+      or "They are kept, in case they come back. To delete one: %s, then <A-c>, then <A-d> on it."):format(picker)
+    vim.notify(table.concat(lines, "\n"), info)
   elseif kind == "orphaned" then
     vim.notify(("A snippet you copied is gone from its plugin; your copy still works.\n%s, then <A-a> on it to unlink.")
       :format(picker), warn)
