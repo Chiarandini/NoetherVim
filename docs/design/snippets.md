@@ -380,7 +380,7 @@ The Lua `Collection` class for §8.4's guard is checked separately. Failing that
 ### 8.4 Plugin changes, file removal and cleanup
 - **Lazy events.** On `User LazyInstall`, `LazyUpdate`, `LazySync`, `LazyClean` or `LazyRestore`, one pass runs per event-loop tick (`:Lazy sync` alone fires four). It:
   - invalidates the catalog cache;
-  - reloads changed files with `require("luasnip.loaders").reload_file(path)` (`loaders/init.lua:148`);
+  - reloads changed files with `require("luasnip.loaders").reload_file(path)` (`loaders/init.lua:148`); a file has changed when its (mtime, size) differs from what it was when it last loaded;
   - re-checks copies (§12.3).
 - **A file that no longer exists** (`reload_file` refuses it):
   - its loaded instances are invalidated;
@@ -698,7 +698,8 @@ One model for every original.
 ### 12.1 Creating a copy
 - **Destination** (D10): the buffer of `<config>/LuaSnip/<ft>/<plugin-slug>.lua`, unsaved, so `u` takes it back.
   - `<ft>` is the filetype of the row you acted on.
-  - The slug is the plugin name lowercased.
+  - The slug is the plugin part of the collection id (the manifest `name`, else the install name), lowercased: `noethervim-tex.lua`, `friendly-snippets.lua`.
+  - A new file starts as `return {` / `}`; the header and helpers go above the `return`.
   - LuaSnip loads `<ft>.lua` and `<ft>/*.lua` side by side (`loaders/util.lua:91`, verified).
 - **From a Lua original,** today's extraction moves to snipdex:
   - the call, and the top-level locals it uses;
@@ -716,6 +717,8 @@ One model for every original.
     - Verified over all 6,343 friendly bodies: 0 failures (round-6 probe `longstr_fix.lua`).
 - **Name clashes.** A copy whose `name` already exists in the target file gets a suffix (`Itemize (2)`), because friendly's two LaTeX files share five keys. The link still names the original.
 - **The link:** `replaces({ collection, file, <key fields>, hint, hash = "snipdex1:sha256:…" }, snip_or_ms)`.
+  - Its fields are exactly `collection`, `file`, the entry's key (`name`, or `trigger` and `nth`), `hint`, `hash`, and `_`-prefixed ones; it must name one snippet (an entry, §5). Snipdex writes them in that order, as a one-line Lua table: `{ collection = "…", file = "…", name = "…", hint = { trigger = "…", nth = 1 }, hash = "…" }`.
+  - A JSON copy's context is written `{ trig, name, dscr }`, then `priority`, `wordTrig` and `snippetType` when the entry's `luasnip` fields set them; for several prefixes, each alias is `{ trig = p }` and the rest goes in `common`.
   - **Compatibility:** as for records, a link carrying an unknown field whose name does not start with `_` replaces nothing, and is reported. So a link field added later to narrow what a copy replaces can never be ignored by an older snipdex and widened (test F-LINK).
   - New copies add a header when it is missing:
     ```lua
@@ -772,14 +775,16 @@ A copy that is `on` **replaces its original wherever the copy applies** in the c
   - If the plugin renamed the snippet, the renamed original is live beside your copy, and the notice says so.
   - **Unlink** (`<A-a>` on an orphaned copy) removes the `replaces(...)` wrapper in the buffer, unsaved, leaving a plain snippet of yours.
 - **Identical:** your copy's hash equals the original's. Restore is offered.
-- **Untracked:** a link without a hash (today's copies, the old shape) is never `expired`. It reads `untracked` (reason column, and listed by `<A-o>`), health counts these copies, and `<A-a>` records the original's current hash, after which it is tracked like any other.
+- **Pending:** the original's plugin is not installed, or its file has not loaded yet; judged when it loads. **Invalid:** a link that replaces nothing (§12.1, F-LINK), reported in health.
+- **Identical** is judged by comparing the copy's expression with what a fresh copy of the current original would hold, under the token normalisation above.
+- **Untracked:** a link without a hash (today's copies, the old shape) is never `expired`. It reads `untracked` (reason column, and listed by `<A-o>`), health counts these copies, and `<A-a>` records the original's current hash, after which it is tracked like any other. On an old-shape link, `<A-a>` rewrites it as a format-1 link to the one named snippet it resolves to; it is refused when it resolves to several.
 - **Restore:** the picker deletes the copy's block in the buffer, unsaved; saving restores the original.
 
 ## 13. File protection
 
 - **Your files:** editable.
 - **An installed plugin's files:** `readonly` and `nomodifiable`, unless the buffer already holds changes, in which case only `readonly` (today's behaviour).
-- **A dev checkout's** (outside the manager's install root): `readonly`, so `:w!` still writes.
+- **A dev checkout's** (a `dev` plugin, or any outside the manager's install root): `readonly`, so `:w!` still writes.
 
 The rule:
 - applies to files that belong to a collection: snippet files of both formats, `package.json`, `snippet-collections.json`;
