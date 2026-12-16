@@ -7,6 +7,9 @@ local H1 = '{"collection":"friendly-snippets","file":"snippets/markdown.json","n
 local GONE = '{"collection":"friendly-snippets","file":"snippets/markdown.json","name":"No such snippet","state":"off"}'
 
 return function(D)
+  -- The expected output is of the fixture set alone: on a copy of your
+  -- config, your plugins add collections of their own.
+  if D.copy_of then return D.skip("its expected output is the fresh config's") end
   D.make_config({ policy = { GONE, H1 } })
   local h = D.start({ file = D.root .. "/a.md" })
   D.keys(h, "i<Esc>")

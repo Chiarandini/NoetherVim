@@ -29,6 +29,24 @@ local function sh(cmd, opts)
 end
 D.sh = sh
 
+-- git, for the fixture repositories: none of your git config (no hooks,
+-- no signing), and an author that is nobody's.
+local GIT_ENV = {
+  GIT_CONFIG_GLOBAL = "/dev/null", GIT_CONFIG_NOSYSTEM = "1",
+  GIT_AUTHOR_NAME = "snipdex live", GIT_AUTHOR_EMAIL = "live@example.invalid",
+  GIT_COMMITTER_NAME = "snipdex live", GIT_COMMITTER_EMAIL = "live@example.invalid",
+}
+local function git(dir, ...)
+  local env = vim.fn.environ()
+  for k, v in pairs(GIT_ENV) do env[k] = v end
+  local out, code, err = sh(vim.list_extend({ "git", "-C", dir }, { ... }), { env = env })
+  if code ~= 0 then error(("git %s: %s"):format(table.concat({ ... }, " "), err)) end
+  return vim.trim(out)
+end
+
+D.git = git
+
+
 local function write(path, lines)
   vim.fn.mkdir(vim.fs.dirname(path), "p")
   vim.fn.writefile(type(lines) == "string" and vim.split(lines, "\n", { plain = true }) or lines, path)
@@ -50,14 +68,45 @@ end
 
 D.config = function() return D.root .. "/config/" .. D.app end
 
---- Write the config: init.lua from init.lua.example loading this checkout
---- with the bundles named, the plugin specs the stories use, your snippet
---- root (a copy of snipdex's fixture root), and a probe module.
+-- LIVE_CONFIG: run every story on a copy of a real config (yours) rather
+-- than a fresh one from init.lua.example. Its init.lua, bundles, plugins,
+-- options and keys are kept; the snippet root is the fixtures' all the
+-- same, so the stories can say what must expand.
+D.copy_of = env.LIVE_CONFIG and vim.fs.normalize(env.LIVE_CONFIG) or nil
+
+--- The user config.lua a story asks for: in a fresh config, as given; on
+--- a copy, yours with the story's fields over it.
+---@param lua string a chunk returning a table
+function D.set_user_config(lua)
+  local path = D.config() .. "/lua/user/config.lua"
+  if not D.copy_of then return write(path, lua) end
+  local yours = D.config() .. "/lua/user/config_yours.lua"
+  if not vim.uv.fs_stat(yours) then vim.uv.fs_rename(path, yours) end
+  write(path, {
+    "-- Written by tests/live/driver.lua: your config.lua, with the story's fields over it.",
+    ("local yours = dofile(%q)"):format(yours),
+    "local story = (function()", lua, "end)()",
+    'return vim.tbl_deep_extend("force", yours, story)',
+  })
+end
+
+--- Write the config: init.lua from init.lua.example (or yours, with
+--- LIVE_CONFIG) loading this checkout with the bundles named, the plugin
+--- specs the stories use, your snippet root (a copy of snipdex's fixture
+--- root), and a probe module.
 ---@param opts? { bundles?: string[], user_config?: string, snippets_dir?: string|false, extra_specs?: string[], without?: string[], user_files?: table<string, string[]|false>, specs_outside_user?: boolean, policy?: string[] }
 function D.make_config(opts)
   opts = opts or {}
   local cfg = D.config()
-  local template = vim.fn.readfile(D.nv .. "/init.lua.example")
+  local template
+  if D.copy_of then
+    vim.fn.mkdir(cfg, "p")
+    sh({ "rsync", "-a", "--exclude", "/LuaSnip", "--exclude", ".git", "--exclude", "/snippet-policy.json",
+      D.copy_of .. "/", cfg .. "/" })
+    template = vim.fn.readfile(cfg .. "/init.lua")
+  else
+    template = vim.fn.readfile(D.nv .. "/init.lua.example")
+  end
   local init = { template[1], ("vim.g.noethervim_dev = %q"):format(D.nv),
     "-- The live harness's probe, before anything loads.",
     'package.path = vim.fn.stdpath("config") .. "/lua/?.lua;" .. package.path',
@@ -81,7 +130,7 @@ function D.make_config(opts)
   write(cfg .. "/init.lua", text)
   local fx = D.snipdex .. "/tests/fixtures"
   D.write_plugins(opts)
-  write(cfg .. "/lua/user/config.lua", opts.user_config or "return {}")
+  if opts.user_config or not D.copy_of then D.set_user_config(opts.user_config or "return {}") end
   -- Your snippets: a writable copy of the fixture root, with `user_files`
   -- written over it (false deletes one). `snippets_dir = false`: none.
   vim.fn.mkdir(cfg, "p")
@@ -96,6 +145,24 @@ function D.make_config(opts)
   write(cfg .. "/lua/live_probe.lua", vim.fn.readfile(D.repo .. "/tests/live/probe.lua"))
 end
 
+--- friendly-snippets as a repository lazy can clone and update like
+--- GitHub's: in the shared data directory, one commit on `main` holding
+--- snipdex's pinned checkout. (That checkout is a shallow, detached fetch
+--- with no branch, and lazy cannot write its lockfile for a clone without
+--- one.)
+function D.friendly_mirror()
+  local src = D.data .. "/friendly-snippets-src"
+  if not vim.uv.fs_stat(src .. "/.git/refs/heads/main") then
+    vim.fn.delete(src, "rf")
+    vim.fn.mkdir(src, "p")
+    sh({ "rsync", "-a", "--exclude", ".git", D.snipdex .. "/tests/.deps/friendly-snippets/", src .. "/" })
+    D.git(src, "init", "-q", "-b", "main")
+    D.git(src, "add", "-A")
+    D.git(src, "commit", "-q", "-m", "friendly-snippets as snipdex's tests pin it")
+  end
+  return src
+end
+
 --- The fixture plugins' specs (lua/user/plugins/live.lua): every fixture
 --- but those in `without`, then `extra_specs`. Called again by a story to
 --- "install" or "remove" a plugin between restarts.
@@ -108,7 +175,7 @@ function D.write_plugins(opts)
     { "snipdex", ('{ "Chiarandini/snipdex.nvim", dir = %q, lazy = true }'):format(D.snipdex) },
     -- Installed as you would (cloned into lazy's root, so its files are
     -- an installed plugin's), from the pinned checkout snipdex's tests use.
-    { "friendly-snippets", ('{ "rafamadriz/friendly-snippets", url = %q }'):format(D.snipdex .. "/tests/.deps/friendly-snippets") },
+    { "friendly-snippets", ('{ "rafamadriz/friendly-snippets", url = %q }'):format(D.friendly_mirror()) },
     { "fx-vscode", ('{ "fx-vscode", dir = %q, name = "fx-vscode" }'):format(fx .. "/fx-vscode") },
     { "fx-lua", ('{ "fx-lua", dir = %q, name = "fx-lua" }'):format(fx .. "/fx-lua") },
     { "fx-manifest", ('{ "fx-manifest", dir = %q, name = "fx-manifest" }'):format(fx .. "/fx-manifest") },
@@ -148,11 +215,75 @@ function D.read(path)
   return t
 end
 
+--- fx-updatable as an installed git plugin (§21.2, L4): snipdex's trees
+--- v1-v4 as one commit each in a work repository in this story's root,
+--- and a bare repository whose main is at `v`. Returns the bare
+--- repository's path; call again to move main (`:Lazy update` then
+--- fetches it).
+---@param v integer
+---@return string
+function D.updatable(v)
+  local work, bare = D.root .. "/fx-updatable-work", D.root .. "/fx-updatable.git"
+  if not vim.uv.fs_stat(work) then
+    vim.fn.mkdir(work, "p")
+    git(work, "init", "-q", "-b", "main")
+    for i = 1, 4 do
+      vim.fn.delete(work .. "/luasnippets", "rf")
+      sh({ "cp", "-R", ("%s/tests/fixtures/fx-updatable/v%d/luasnippets"):format(D.snipdex, i), work .. "/luasnippets" })
+      git(work, "add", "-A")
+      git(work, "commit", "-q", "-m", "v" .. i)
+      git(work, "tag", "v" .. i)
+    end
+    vim.fn.mkdir(bare, "p")
+    git(bare, "init", "-q", "--bare")
+  end
+  git(work, "push", "-q", "-f", bare, ("v%d^{commit}:refs/heads/main"):format(v))
+  return bare
+end
+
+--- The commit a tag of fx-updatable's work repository names.
+function D.updatable_rev(v)
+  return git(D.root .. "/fx-updatable-work", "rev-parse", ("v%d^{commit}"):format(v))
+end
+
+--- fx-updatable's install, which lives in the shared data directory:
+--- removed before and after each story that installs it.
+function D.updatable_dir() return D.data .. "/" .. D.app .. "/lazy/fx-updatable" end
+
+--- Its spec, for `extra_specs`.
+function D.updatable_spec(bare)
+  return ('{ "fx-updatable", url = %q, name = "fx-updatable", branch = "main" }'):format(bare)
+end
+
+--- `:Lazy update fx-updatable` as typed, until its checkout is at `v`;
+--- then lazy's window is closed.
+function D.lazy_update(h, v)
+  local want = D.updatable_rev(v)
+  D.keys(h, "<Esc>")
+  D.keys(h, ":Lazy update fx-updatable<CR>")
+  D.wait(h, function()
+    local out, code = sh({ "git", "-C", D.updatable_dir(), "rev-parse", "HEAD" })
+    return code == 0 and vim.trim(out) == want
+  end, "fx-updatable at v" .. v, 60000)
+  D.settle(h, 1000)
+  if D.lua(h, "return vim.bo.filetype") == "lazy" then D.keys(h, "q") end
+  D.settle(h, 500)
+end
+
 --- Install the plugins once (headless), for the shared data directory.
 function D.install()
   local out, code, err = sh({ D.nvim, "--headless", "--cmd", "let g:noethervim_auto_install = v:false",
     "+Lazy! install", "+qa" }, { env = D.environ(), timeout = 900000 })
   if code ~= 0 then error("plugin install failed:\n" .. out .. err) end
+end
+
+--- Whether a Neovim waits at a prompt (an error's "Press ENTER"), where a
+--- request other than input would wait with it forever. nvim_get_mode is
+--- answered even then.
+---@return boolean
+local function blocked(h)
+  local ok, mode = pcall(vim.rpcrequest, h.chan, "nvim_get_mode")
+  return ok and type(mode) == "table" and mode.blocking == true or false
 end
 
 local n = 0
@@ -197,15 +328,26 @@ function D.start(opts)
   end, 100)
   if not ok then error("Neovim did not start: " .. D.screen(h)) end
   vim.wait(30000, function()
+    if blocked(h) then error("Neovim stopped at a prompt while starting:\n" .. D.screen(h), 0) end
     local okr, v = pcall(vim.rpcrequest, h.chan, "nvim_exec_lua", "return vim.v.vim_did_enter == 1", {})
-    return okr and v
+    return okr and v == true
   end, 100)
   D.lua(h, "require('live_probe').install()")
   return h
 end
 
+--- Fail, with the screen, when a Neovim waits at a prompt.
+function D.check(h)
+  if blocked(h) then
+    local screen = D.screen(h)
+    vim.rpcrequest(h.chan, "nvim_input", "<CR>")
+    error("Neovim is waiting at a prompt:\n" .. screen, 0)
+  end
+end
+
 --- Run Lua in a Neovim; returns its value.
 function D.lua(h, code, args)
+  D.check(h)
   return vim.rpcrequest(h.chan, "nvim_exec_lua", code, args or {})
 end
 
@@ -243,6 +385,7 @@ end
 --- Let a Neovim finish what it is doing: its event loop goes idle.
 function D.settle(h, ms)
   vim.wait(ms or 150)
+  D.check(h)
   pcall(vim.rpcrequest, h.chan, "nvim_exec_lua", "return vim.wait(50) or true", {})
 end
 
@@ -360,6 +503,11 @@ end
 
 --- Quit a Neovim without writing a session, and close its tmux session.
 function D.stop(h)
+  for _ = 1, 3 do
+    if not blocked(h) then break end
+    pcall(vim.rpcrequest, h.chan, "nvim_input", "<CR>")
+    vim.wait(200)
+  end
   pcall(vim.rpcrequest, h.chan, "nvim_exec_lua", [[
     pcall(function() require("persistence").stop() end)
     vim.g.minisessions_disable = true
@@ -388,6 +536,11 @@ function D.ok(what, cond, detail)
     io.stdout:write(msg .. "\n")
   end
 end
+--- End the story here, saying why it did not run.
+function D.skip(why)
+  D.skipped = why
+end
+
 function D.eq(what, got, want)
   D.ok(what, vim.deep_equal(got, want), ("got %s, want %s"):format(vim.inspect(got), vim.inspect(want)))
 end

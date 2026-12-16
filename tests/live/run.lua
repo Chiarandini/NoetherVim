@@ -26,10 +26,12 @@ for _, f in ipairs(files) do
     D.root = base .. "/" .. name
     local story = dofile(f)
     local before = D.fail
+    D.skipped = nil
     local ok, err = pcall(story, D)
     if not ok then D.ok("ran to the end", false, err) end
     D.kill_server()
-    io.stdout:write(("%-40s %s\n"):format(name, D.fail == before and "ok" or "FAILED"))
+    local verdict = D.fail ~= before and "FAILED" or D.skipped and ("skipped: " .. D.skipped) or "ok"
+    io.stdout:write(("%-40s %s\n"):format(name, verdict))
   end
 end
 io.stdout:write(("%d passed, %d failed\n"):format(D.pass, D.fail))

@@ -57,10 +57,10 @@ local function s21(D)
   local conflicted = text:gsub(vim.pesc(H1), "<<<<<<< HEAD\n" .. H1 .. "\n=======\n" .. H2 .. "\n>>>>>>> laptop")
   D.write(D.policy_path(), conflicted)
   conflicted = D.read(D.policy_path())
-  D.write(D.config() .. "/lua/user/config.lua", {
+  D.set_user_config(table.concat({
     "return { snippets_disabled = {",
     '  { ft = "markdown", owner = "friendly-snippets", file = "snippets/markdown.json", trigger = "h3" },',
-    "} }" })
+    "} }" }, "\n"))
   local marker_line
   for i, l in ipairs(vim.split(conflicted, "\n")) do if l:match("^<<<<<<<") then marker_line = i break end end
 
