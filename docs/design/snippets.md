@@ -218,7 +218,7 @@ A plugin that adds snippets from code (`ls.add_snippets` from its `setup()`, lik
 }
 ```
 - **`name`** (optional) replaces the install name as `<plugin>`, so ids survive a fork, a `name =` override, or a dev checkout in a differently named folder.
-- **An entry without `id`** is the plugin's main collection, `<plugin>`. So a plugin that adopts a manifest keeps its users' records.
+- **An entry without `id`** is the plugin's main collection, `<plugin>`. So a plugin that adopts a manifest keeps its users' records. There may be one such entry per format; together they are the main collection, as a plugin's conventions make it (a `package.json` at the root beside `luasnippets/`), and they must agree on `default`.
 - **`id` and `name`** match `[A-Za-z0-9._-]+`.
 - **`path`** is relative to the plugin root and is the collection's root, laid out as LuaSnip expects. It must not be absolute or contain `..`.
   - For `lua`: a directory of `<ft>.lua` and `<ft>/*.lua`.
@@ -228,7 +228,8 @@ A plugin that adds snippets from code (`ls.add_snippets` from its `setup()`, lik
   - Unknown fields are ignored.
   - An entry with an unknown `format` or a bad `path` or `id` is skipped alone, with a health note.
   - Only a malformed file, a missing or unknown `version` skips the whole plugin. That plugin's records then read **pending**, not orphaned.
-  - Duplicate ids, a second entry without `id`, and overlapping `path`s are each a bad entry: the later entry is skipped.
+  - Duplicate ids, a second entry without `id` for one format, and overlapping `path`s within one format are each a bad entry: the later entry is skipped. A `path` starting with `~` is bad; `$` is taken literally.
+  - An entry skipped for a `format` this snipdex does not know leaves the records naming its `id` **pending**, not orphaned: a later snipdex will load it.
   - `path = "."` names the plugin root, so a plugin with `package.json` at its root can adopt a manifest.
   - `default` is `"on"` (when absent) or `"off"`; any other value makes the entry bad.
   - Manifest authors should set `name` to their current install name, so their users' records keep matching.
@@ -239,7 +240,8 @@ A plugin that adds snippets from code (`ls.add_snippets` from its `setup()`, lik
 - `<config>/LuaSnip`: your Lua snippets, copies included.
 - Extra roots through `C.add_user_root{ path, label? }`, each becoming `@user/<label>`. NoetherVim-tex's `extra_snippet_paths` go here (§16).
   - Without a `label`, snipdex derives one from the normalised path's last component (`vim.fs.basename(vim.fs.normalize(path))`). `vim.fs.basename("~/my/snippets/")` is `""`, which is NoetherVim-tex's own documented form.
-  - An empty or duplicate label is rejected with a health note, never silently merged.
+  - Any non-empty label is accepted, spaces and non-ASCII included, except one containing `/`, which would make `@user/<label>` ambiguous. An empty or duplicate label is rejected with a health note, never silently merged.
+  - One directory is one root: a directory already registered under another id (the config root listed again as an extra root, or reached through a symlink) is refused with a health note, so no snippet's name depends on which id wins.
 
 There are no user roots under `NOETHERVIM_NO_USER` (`false`, §14).
 
@@ -372,6 +374,7 @@ The Lua `Collection` class for §8.4's guard is checked separately. Failing that
 - **Your roots** keep today's options (`core/coding/snippets.lua:236-258`):
   - `paths = {}` and `lazy_paths = { root }`, so a root that does not exist yet is watched, and the first copy in a fresh config loads without a restart;
   - `fs_event_providers = { autocmd = true, libuv = true }`, so a saved snippet file reaches every running instance.
+  - A per-file symlink inside your root (stow without tree folding, S65): LuaSnip's write watcher resolves the saved file to its target outside the root and never matches it, and its libuv watcher on macOS catches such a save only intermittently. So on `BufWritePost` snipdex notifies LuaSnip's watchers of the path inside the root (`fs_watchers.write_notify`), and the file reloads every time.
 - **Plugin collections** use `paths = { root }` and `fs_event_providers = { autocmd = true }`.
 - `paths` is never nil, because a nil `paths` scans the whole runtimepath (`loaders/util.lua:48-49`).
 - **A collection that is off as a whole** (every one of its catalog (file, filetype) pairs resolves off at collection level or broader, defaults included) is not loaded, unless a more specific record turns something in it on. It is listed in the collections view, and loading follows when it is switched on.
@@ -572,6 +575,8 @@ snippets = {
   - the record's plugin is not installed;
   - its collection is `@user/<label>` and that root is not registered yet (it registers from NoetherVim-tex's `setup()`);
   - its plugin is installed but has no conventional collection, so it may add snippets from code later;
+  - its plugin's manifest was skipped (malformed, or of a later version). It stays skipped even when the plugin then loads its own snippets, which are unnamed;
+  - its collection is a manifest entry in a format this snipdex does not know;
   - its file was loaded from a directory that is no declared root (a plugin or your config calling `from_lua.lazy_load` on a non-convention directory, as NoetherVim-tex does before its manifest lands). Such snippets are unnamed, with the cause "outside a declared root" and a health hint naming the directory. They belong to the main collection of the plugin whose directory holds the file, or to `@user` when none does.
 - **Not loaded yet:** a record for a file the catalog lists but no buffer has loaded is neither pending nor orphaned. It is judged when the file loads (`resolve` answers `unloaded`).
 - **Orphaned:** the plugin's collections are known and the collection id, file or key no longer exists. Orphaned records:
@@ -657,7 +662,7 @@ One identity may have several live instances that apply: a file registered for a
   - any load or invalidation;
   - any policy-file read that changes something;
   - any `add_user_root`;
-  - a `filetype_extend` change, which changes `E`.
+  - a `filetype_extend` change, which changes `E`. A window's context is keyed by its buffer, cursor, change tick and the redirects of its filetypes, so an extension takes effect without an edit.
 - Cost: **spike S6**.
 
 ## 11. Applying state (the adapter)
@@ -728,7 +733,7 @@ One model for every original.
     The `pcall` matters: a copy file outlives snipdex, P4 forbids rewriting it, and with snipdex absent the snippets still load, as plain snippets of yours.
   - JSON copies also bind, when the file does not define them, `local parse = require("luasnip").parser.parse_snippet` and `local ms = require("luasnip").multi_snippet`. These are LuaSnip's public names (`luasnip/init.lua:1385-1387`), so the copies do not depend on your `snip_env` or on LuaSnip's internal module paths.
   - It is recorded in a side table keyed by the object; the hook gives it to every child instance.
-  - **Old-shape links** `{ owner, file, trigger?, nth?, line?, ft? }` resolve by the old rules (§17 step 2):
+  - **Old-shape links** `{ owner, file, trigger?, nth?, line?, ft? }` resolve by the old rules (§17 step 2). They have exactly those fields (and `_`-prefixed ones); any other field, a format-1 one included, makes the link replace nothing, so the two shapes can never be mixed into a wider link:
     - no `trigger` replaces every snippet in the file;
     - a trigger that matches several snippets replaces them all;
     - `ft` and `line` are honoured.
@@ -741,7 +746,7 @@ One model for every original.
 A copy that is `on` **replaces its original wherever the copy applies** in the context. A JSON original that serves markdown and rmd, copied from a markdown row, stays live in rmd buffers until you copy it there too.
 
 ### 12.3 Staleness
-- **Hashes** carry their scheme: `"snipdex1:sha256:<hex>"`.
+- **Hashes** carry their scheme: `"snipdex1:sha256:<hex>"`, the hex exactly 64 lowercase digits; anything else is an unknown tag.
   - A later snipdex keeps every older scheme's normaliser and compares under the stored tag.
   - An unknown tag reads `untracked`, never `expired`.
   - Scheme `snipdex1` is:
@@ -757,9 +762,11 @@ A copy that is `on` **replaces its original wherever the copy applies** in the c
     - **A JSON original:** the entry in canonical JSON:
       - keys sorted;
       - `prefix` always an array;
-      - `body` always an array of lines;
-      - `description` a string or absent;
-      - a `luasnip` table with sorted keys.
+      - `body` always an array of lines: a string body is split on `\n`; an array body is joined with `\n` and split again, so `["a\nb"]` and `["a", "b"]` hash alike;
+      - `description` a string or absent; an array `description` is joined with `\n`;
+      - a `luasnip` table with sorted keys;
+      - an empty object stays `{}` and `null` stays `null`;
+      - integers as written; a non-integer, or an integer of 2^53 or more, in its shortest exact form (`%.17g`).
   - **Canonical JSON** is snipdex's own writer, used everywhere snipdex writes or hashes JSON (§9.3):
     - no insignificant whitespace;
     - strings escaped as `\"`, `\\`, `\n`, `\t`, and `\u00xx` (lowercase hex) for every other control character, U+0000–U+001F and U+007F; everything else, non-ASCII UTF-8 and `/` included, is written as is;
@@ -809,7 +816,8 @@ C.setup({                            -- at startup; cheap
 C.attach()                           -- from LuaSnip's config, before any load; may stand down
 C.active()                           -- true once setup() ran
 C.claims(dir)                        -- true only when setup() ran and a manifest or convention at realpath(dir)
-                                     --   yields at least one collection; runs that plugin's discovery
+                                     --   yields at least one collection (not counting snippets the plugin
+                                     --   loads itself or adds from code); runs that plugin's discovery
                                      --   synchronously if needed (§16)
 C.add_user_root({ path, label? })  -- label derived and checked when absent (§6.4)
 C.collections({ win = w })
