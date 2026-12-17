@@ -15,7 +15,31 @@ local function in_tex(D, h, file)
   D.lua(h, "vim.api.nvim_win_set_cursor(0, { 3, 0 })")
 end
 
+--- On a copy of your config, whose NoetherVim-tex spec sets
+--- `snippets = { conventions = true, acronyms = true }`: the converter
+--- moves both into snippet-policy.json at the first start, and says the
+--- option can go (S19 at L3, on your real input).
+local function yours(D)
+  D.make_config({ tex = true })
+  local tex = D.tex_file(D.root .. "/a.tex", { "Hence " })
+  local h = D.start({ file = tex })
+  D.lua(h, "vim.api.nvim_win_set_cursor(0, { 3, 0 })")
+  local n = D.notice(h, "converted", 15000)
+  local said = D.probe(h, "messages_with", "moved to snippet-policy.json")
+  D.ok("yours: the converter reports once, naming the option", #n == 1 and #said == 1
+    and said[1].msg:find("NoetherVim-tex's `snippets` option", 1, true), vim.inspect(said))
+  local recs = vim.tbl_map(function(r) return r.collection .. " " .. r.state end, D.probe(h, "records") or {})
+  table.sort(recs)
+  D.eq("yours: both sets on, as records", recs, { "NoetherVim-tex/acronyms on", "NoetherVim-tex/conventions on" })
+  D.eq("yours: wlog expands", wlog(D, h), "Hence  without loss of generality ")
+  h = D.restart(h, { file = tex })
+  D.settle(h, 1500)
+  D.eq("yours: a second start converts nothing and says nothing", #D.probe(h, "kinds", "converted"), 0)
+  D.stop(h)
+end
+
 local function s08(D)
+  if D.copy_of then return yours(D) end
   D.make_config({ tex = true })
   local tex = D.tex_file(D.root .. "/a.tex", { "Hence " })
   local h = D.start({ file = tex })
@@ -41,6 +65,8 @@ local function s08(D)
 end
 
 local function s59(D)
+  -- Your NoetherVim-tex option switches acronyms on everywhere already.
+  if D.copy_of then return D.ok("S59: runs on the fresh config (your option has acronyms on)", true) end
   D.make_config({ tex = true })
   local h = D.start({ file = D.root .. "/a.md" })
   D.collections(h)

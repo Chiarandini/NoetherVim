@@ -22,10 +22,16 @@ local function rows(D, h)
     return out]==])
 end
 
+--- fx-runtime's records (on a copy of your config, the converter adds
+--- NoetherVim-tex's).
 local function records(D, h)
-  return vim.tbl_map(function(r)
-    return table.concat({ r.collection or "-", r.name or "-", r.kind or "-", r.ft or "-", r.state }, " ")
-  end, D.probe(h, "records") or {})
+  local out = {}
+  for _, r in ipairs(D.probe(h, "records") or {}) do
+    if r.collection == "fx-runtime" then
+      out[#out + 1] = table.concat({ r.collection, r.name or "-", r.kind or "-", r.ft or "-", r.state }, " ")
+    end
+  end
+  return out
 end
 
 local function s23_s62(D)
