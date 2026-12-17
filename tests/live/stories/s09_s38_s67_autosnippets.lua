@@ -75,7 +75,9 @@ local function s67(D)
   D.eq("S67: it names fx-vscode alone, autosnippets held",
     vim.tbl_map(function(it) return { it.id, it.autosnippets_held } end, n[1].items), { { "fx-vscode", true } })
   local msg = table.concat(D.probe(h, "last_messages", 5), "\n")
-  D.ok("S67: the message names it and <A-c>", msg:find("fx-vscode: autosnippets held back", 1, true)
+  -- On a config with the latex bundle, tex is curated and fx-vscode is
+  -- off there too: "fx-vscode: off in tex; autosnippets held back".
+  D.ok("S67: the message names it and <A-c>", msg:match("fx%-vscode: [^\n]*autosnippets held back") ~= nil
     and msg:find("<A-c>", 1, true), msg)
   h = D.restart(h, { file = D.root .. "/a.md" })
   D.keys(h, "i")

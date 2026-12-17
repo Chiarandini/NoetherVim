@@ -4,6 +4,16 @@
 local P = {}
 
 P.notices = {}
+P.converted = {} -- records the converter wrote, by key
+
+--- A record's key: its fields in the policy file's order.
+function P.key(r)
+  local out = {}
+  for _, f in ipairs({ "tier", "collection", "file", "name", "trigger", "nth", "ft", "kind", "state" }) do
+    out[#out + 1] = tostring(r[f] == nil and "" or r[f])
+  end
+  return table.concat(out, "|")
+end
 
 --- The picker the reader is in: the newest open one (a vim.ui.select
 --- opens over the view that asked).
@@ -21,6 +31,12 @@ function P.install()
   P.installed = true
   vim.api.nvim_create_autocmd("User", { pattern = "SnipdexNotice", callback = function(ev)
     P.notices[#P.notices + 1] = ev.data
+    -- What the converter wrote, so records() can leave it out.
+    if ev.data and ev.data.kind == "converted" then
+      for _, c in ipairs((ev.data.report or {}).converted or {}) do
+        for _, r in ipairs(c.new or {}) do P.converted[P.key(r)] = true end
+      end
+    end
   end })
   P.lazy_updates = 0
   vim.api.nvim_create_autocmd("User", { pattern = "LazyUpdate", callback = function()
@@ -96,11 +112,20 @@ function P.policy()
 end
 
 --- The policy file's records, decoded; nil when there is no file.
-function P.records()
+function P.all_records()
   local t = P.policy()
   if not t then return nil end
   local ok, doc = pcall(vim.json.decode, t)
   return ok and type(doc) == "table" and doc.records or { damaged = true }
+end
+
+--- The records a story's actions wrote: all but the converter's (on a copy
+--- of a real config, the first start converts its old options), known
+--- from its notice in this session.
+function P.records()
+  local all = P.all_records()
+  if not all or all.damaged then return all end
+  return vim.tbl_filter(function(r) return not P.converted[P.key(r)] end, all)
 end
 
 --- The open picker's rendered list, as the reader sees it, top to bottom.

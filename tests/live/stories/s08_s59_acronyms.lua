@@ -28,7 +28,7 @@ local function yours(D)
   local said = D.probe(h, "messages_with", "moved to snippet-policy.json")
   D.ok("yours: the converter reports once, naming the option", #n == 1 and #said == 1
     and said[1].msg:find("NoetherVim-tex's `snippets` option", 1, true), vim.inspect(said))
-  local recs = vim.tbl_map(function(r) return r.collection .. " " .. r.state end, D.probe(h, "records") or {})
+  local recs = vim.tbl_map(function(r) return r.collection .. " " .. r.state end, D.probe(h, "all_records") or {})
   table.sort(recs)
   D.eq("yours: both sets on, as records", recs, { "NoetherVim-tex/acronyms on", "NoetherVim-tex/conventions on" })
   D.eq("yours: wlog expands", wlog(D, h), "Hence  without loss of generality ")
