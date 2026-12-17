@@ -74,8 +74,19 @@ local function s59(D)
   D.keys(h, "<A-f>")
   -- One filetype it serves (tex): no filetype prompt; then the value.
   -- Every acronym is an autosnippet, so "on" (autosnippets held back)
-  -- would switch on nothing; on+auto is "on" for this collection, and
-  -- writes only the collection record (its autosnippets are not held).
+  -- would switch on nothing: only off and on+auto are offered, and
+  -- on+auto writes only the collection record (its autosnippets are not
+  -- held back).
+  local choices = D.wait(h, function()
+    local lines = D.probe(h, "picker_lines") or {}
+    local out = {}
+    for _, l in ipairs(lines) do
+      local v = l:match("^%d+%.%s+(%S+)$")
+      if v then out[#out + 1] = v end
+    end
+    return #out > 0 and (D.probe(h, "picker_title") or ""):find("in tex", 1, true) and out
+  end, "the value prompt")
+  D.eq("S59: offered off and on+auto only (all autosnippets)", choices, { "off", "on+auto" })
   D.choose(h, "on+auto")
   D.close(h)
   local recs = D.probe(h, "records") or {}

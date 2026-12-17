@@ -471,6 +471,19 @@ function M.collections(opts)
     local it = picker:current()
     return it and it.c, it and it.orphan
   end
+  -- Whether every snippet of `c` is an autosnippet. `on` (autosnippets
+  -- held back) would switch on nothing there, so such a collection is
+  -- offered off and on+auto only. Known once it has loaded: load it, as
+  -- <CR> does to preview, and look again.
+  local function only_auto(c)
+    if not c.loaded then
+      for _, f in ipairs(c.fts or {}) do sd().load(c.id, f.ft) end
+      for _, x in ipairs(sd().collections({ win = origin })) do
+        if x.id == c.id then return x.only_auto == true end
+      end
+    end
+    return c.only_auto == true
+  end
 
   Snacks.picker({
     title = ("NoetherVim Snippet Collections (%s)"):format(#F > 0 and table.concat(F, ", ") or "no filetype"),
@@ -510,11 +523,18 @@ function M.collections(opts)
       end,
       coll_on = function(picker)
         local c = current(picker)
-        if c then set(picker, c, { { want = "on" } }) end
+        if not c then return end
+        if only_auto(c) then return set(picker, c, { { want = "on" }, { want = "on", auto = true } }) end
+        set(picker, c, { { want = "on" } })
       end,
       coll_auto = function(picker)
         local c = current(picker)
         if not c then return end
+        if only_auto(c) then
+          -- Between off and on+auto: there is no `on` worth stopping at.
+          if c.value == "on+auto" then return set(picker, c, { { want = "off" } }) end
+          return set(picker, c, { { want = "on" }, { want = "on", auto = true } })
+        end
         if c.value == "on+auto" then
           set(picker, c, { { want = "off", auto = true } })
         elseif c.value == "on" then
@@ -536,8 +556,9 @@ function M.collections(opts)
           if f.ft ~= "all" and not vim.tbl_contains(fts, f.ft) then fts[#fts + 1] = f.ft end
         end
         if #fts == 0 then return vim.notify("NoetherVim: that collection serves no filetype but `all`", vim.log.levels.WARN) end
+        local values = only_auto(c) and { "off", "on+auto" } or { "off", "on", "on+auto" }
         choose_ft(fts, ("%s: for which filetype?"):format(c.id), function(ft)
-          vim.ui.select({ "off", "on", "on+auto" }, { prompt = ("%s in %s:"):format(c.id, ft) }, function(v)
+          vim.ui.select(values, { prompt = ("%s in %s:"):format(c.id, ft) }, function(v)
             if not v then return end
             local steps = v == "off" and { { want = "off" } }
               or v == "on" and { { want = "on" }, { want = "off", auto = true } }
@@ -569,7 +590,7 @@ function M.collections(opts)
           ["<CR>"] = { "confirm", mode = { "i", "n" }, desc = "its snippets (loading it to preview)" },
           ["<C-x>"] = { "coll_off", mode = { "i", "n" }, desc = "collection off" },
           ["<C-y>"] = { "coll_on", mode = { "i", "n" }, desc = "collection on (autosnippets untouched)" },
-          ["<C-a>"] = { "coll_auto", mode = { "i", "n" }, desc = "step on <-> on+auto (off goes to on+auto)" },
+          ["<C-a>"] = { "coll_auto", mode = { "i", "n" }, desc = "step on <-> on+auto (off goes to on+auto; all-autosnippet collections: off <-> on+auto)" },
           ["<A-f>"] = { "coll_for_ft", mode = { "i", "n" }, desc = "off / on / on+auto for one filetype" },
           ["<A-d>"] = { "forget", mode = { "i", "n" }, desc = "delete an orphaned choice" },
         },
@@ -579,7 +600,7 @@ function M.collections(opts)
           ["<CR>"] = { "confirm", desc = "its snippets (loading it to preview)" },
           ["<C-x>"] = { "coll_off", desc = "collection off" },
           ["<C-y>"] = { "coll_on", desc = "collection on (autosnippets untouched)" },
-          ["<C-a>"] = { "coll_auto", desc = "step on <-> on+auto (off goes to on+auto)" },
+          ["<C-a>"] = { "coll_auto", desc = "step on <-> on+auto (off goes to on+auto; all-autosnippet collections: off <-> on+auto)" },
           ["<A-f>"] = { "coll_for_ft", desc = "off / on / on+auto for one filetype" },
           ["<A-d>"] = { "forget", desc = "delete an orphaned choice" },
         },

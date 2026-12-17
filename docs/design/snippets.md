@@ -933,6 +933,8 @@ Nothing returned is a LuaSnip object.
     | `<C-a>` on `on+auto` | `C.set(G, off)` |
     | `<A-f>` value `x` for filetype `t` | `off`: `C.set(S·t, off)`. `on`: `C.set(S·t, on)` and `C.set(G·t, off)`. `on+auto`: `C.set(S·t, on)` and `C.set(G·t, on)`. Here `S·t` and `G·t` carry `ft = t`, judged as `F = {t}` |
 
+    **A collection whose snippets are all autosnippets** (acronyms) is offered `off` and `on+auto` only: `on` would hold back every snippet it has. `<C-y>` switches it to `on+auto`, `<C-a>` steps between `off` and `on+auto`, and `<A-f>` offers the two values. Snipdex reports this as `only_auto`, known once the collection has loaded; the view loads it first, as `<CR>` does (agreed 2026-12-16, after S59).
+
     **Reach of `<C-a>`.** The gate's default has no `ft`, so `<C-a>` reaches everywhere the collection is on. This is intended, and the result says so: "on in tex; autosnippets on everywhere it is on". It restores luasnip-latex-snippets in one press on upgrade day, in tex and in markdown.
   - **Keys** (the same as the snippet list):
     - `<C-x>` / `<C-y>`: off / on, judged in the origin context (§9.3). On a collection that does not apply here, they first ask which filetype;
