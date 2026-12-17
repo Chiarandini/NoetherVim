@@ -24,7 +24,11 @@ for _, f in ipairs(files) do
   if not next(wanted) or wanted[name] or wanted[name:match("^(s%d+)")] then
     D.story = name
     D.root = base .. "/" .. name
-    local story = dofile(f)
+    local okf, story = pcall(dofile, f)
+    if not okf then
+      local msg = story
+      story = function() error(msg, 0) end
+    end
     local before = D.fail
     D.skipped = nil
     D.last = nil

@@ -399,14 +399,44 @@ local function differences(c)
   return table.concat(out, " · ")
 end
 
+--- What the collections view's preview says about a collection.
+---@param c table a snipdex collection row
+---@return string
+local function describe(c)
+  local lines = { "# " .. c.id }
+  if c.label and c.label ~= "" then lines[#lines + 1] = c.label end
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = ("- tier: %s%s"):format(c.tier or "?", c.plugin and ("; from " .. c.plugin) or "")
+  lines[#lines + 1] = ("- by default: %s"):format(c.default or "on")
+  lines[#lines + 1] = ("- here: %s%s"):format(c.applies and (c.value or "?") or "does not apply",
+    c.reason and (" (" .. c.reason .. ")") or "")
+  if c.has_auto then
+    lines[#lines + 1] = ("- autosnippets: %s"):format(c.gate == "on" and "fire as you type" or "held back")
+  end
+  lines[#lines + 1] = ("- loaded: %s"):format(c.loaded and "yes" or "not yet (<CR> loads it to preview)")
+  if c.fts and #c.fts > 0 then
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "## By filetype"
+    for _, f in ipairs(c.fts) do
+      lines[#lines + 1] = ("- %s: %s%s"):format(f.ft, f.value or f.state or "?", f.reason and (" (" .. f.reason .. ")") or "")
+    end
+  end
+  return table.concat(lines, "\n")
+end
+
 local function collection_items(origin)
   local items = {}
   for _, c in ipairs(sd().collections({ win = origin })) do
-    items[#items + 1] = { c = c, text = table.concat({ c.id, c.tier, c.label or "", c.value or "" }, " ") }
+    items[#items + 1] = { c = c, text = table.concat({ c.id, c.tier, c.label or "", c.value or "" }, " "),
+      preview = { text = describe(c), ft = "markdown", loc = false } }
   end
   for _, o in ipairs(sd().records().orphaned or {}) do
     local r = o.record
-    items[#items + 1] = { orphan = o, text = "orphaned " .. (r.collection or r.tier or "") .. " " .. (r.file or "") .. " " .. (r.name or "") }
+    items[#items + 1] = { orphan = o, text = "orphaned " .. (r.collection or r.tier or "") .. " " .. (r.file or "") .. " " .. (r.name or ""),
+      preview = { text = table.concat({ "# An orphaned choice", "",
+        ("snippet-policy.json, line %s: %s"):format(tostring(o.line), o.why or "gone"), "",
+        "```json", vim.json.encode(r), "```", "", "It is kept in case it comes back; <A-d> deletes it." }, "\n"),
+        ft = "markdown", loc = false } }
   end
   return items
 end
@@ -445,6 +475,7 @@ function M.collections(opts)
   Snacks.picker({
     title = ("NoetherVim Snippet Collections (%s)"):format(#F > 0 and table.concat(F, ", ") or "no filetype"),
     items = collection_items(origin),
+    preview = "preview",
     format = function(item)
       if item.orphan then
         local r = item.orphan.record

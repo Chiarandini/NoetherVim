@@ -100,9 +100,14 @@ end
 --- LIVE_CONFIG) loading this checkout with the bundles named, the plugin
 --- specs the stories use, your snippet root (a copy of snipdex's fixture
 --- root), and a probe module.
----@param opts? { bundles?: string[], user_config?: string, snippets_dir?: string|false, extra_specs?: string[], without?: string[], user_files?: table<string, string[]|false>, specs_outside_user?: boolean, policy?: string[] }
+---@param opts? { bundles?: string[], user_config?: string, snippets_dir?: string|false, extra_specs?: string[], without?: string[], user_files?: table<string, string[]|false>, specs_outside_user?: boolean, policy?: string[], tex?: boolean }
 function D.make_config(opts)
   opts = opts or {}
+  if opts.tex then
+    opts.bundles = vim.list_extend({ "languages.latex" }, opts.bundles or {})
+    opts.extra_specs = vim.list_extend({ ('{ "Chiarandini/NoetherVim-tex", dir = %q }'):format(D.tex) },
+      opts.extra_specs or {})
+  end
   local cfg = D.config()
   local template
   if D.copy_of then
@@ -166,6 +171,7 @@ function D.make_config(opts)
     if lines then write(cfg .. "/LuaSnip/" .. rel, lines) else os.remove(cfg .. "/LuaSnip/" .. rel) end
   end
   if opts.policy then D.write_policy(opts.policy) end
+  -- `tex`: the latex bundle, with your NoetherVim-tex checkout.
   -- The probe, loaded by every Neovim of the run.
   write(cfg .. "/lua/live_probe.lua", vim.fn.readfile(D.repo .. "/tests/live/probe.lua"))
 end
@@ -475,8 +481,13 @@ end
 --- The snippet labels in the menu after typing `prefix` and <C-Space> in
 --- a fresh line (left in insert mode, the prefix typed). Waits for the
 --- menu to list something; `{}` when it lists nothing in time.
-function D.menu(h, prefix)
-  D.lua(h, "vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })")
+function D.menu(h, prefix, keep)
+  -- `keep`: empty only the current line (a tex document stays one).
+  if keep then
+    D.lua(h, "vim.api.nvim_set_current_line('')")
+  else
+    D.lua(h, "vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })")
+  end
   D.keys(h, "<Esc>")
   D.keys(h, "i" .. prefix)
   D.blink_ready(h)
@@ -562,6 +573,37 @@ function D.coll_line(h, id)
   for _, l in ipairs(D.probe(h, "picker_lines") or {}) do
     if l:find(" " .. id .. " ", 1, true) then return l end
   end
+end
+
+--- In the vim.ui.select that is open (or opens), choose `text`: put the
+--- cursor on it and press <CR>.
+function D.choose(h, text)
+  D.wait(h, function() return D.probe(h, "select_goto", text) end, "the choice " .. text)
+  D.settle(h)
+  D.keys(h, "<CR>")
+  D.settle(h, 300)
+end
+
+--- A tex buffer as a document (VimTeX tells prose from maths inside
+--- one): `lines` between \begin{document} and \end{document}, the cursor
+--- on the first of them.
+function D.tex_file(path, lines)
+  D.write(path, vim.list_extend({ "\\documentclass{article}", "\\begin{document}" },
+    vim.list_extend(vim.deepcopy(lines or { "" }), { "\\end{document}" })))
+  return path
+end
+
+--- The line after typing `keys` at the end of a line holding `prefix`
+--- (set, not typed), back in normal mode. For autosnippets, which expand
+--- as the keys arrive.
+function D.typed_after(h, prefix, keys)
+  D.lua(h, "vim.api.nvim_set_current_line(...)", { prefix })
+  D.keys(h, "<Esc>")
+  D.keys(h, "A" .. keys)
+  D.settle(h, 300)
+  local line = D.probe(h, "line")
+  D.keys(h, "<Esc>")
+  return line
 end
 
 --- Close whatever picker is open.

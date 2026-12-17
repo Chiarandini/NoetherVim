@@ -995,8 +995,9 @@ Neovim 0.11+ maps `<Tab>` to `vim.snippet.jump` when a session is active, and bl
   - register each `extra_snippet_paths` entry with `sd.add_user_root({ path = p })`, letting snipdex derive and check the label (§6.4);
 
   Under a plugin manager snipdex's port does not list (a runtimepath-only dev checkout, say), `claims` is false and NoetherVim-tex loads its own snippets as today, so they are never lost between the two.
-  - if `snippets = { … }` options are present and the converter did not just report, emit `deprecated` (D9; §14 notices).
+  - if `snippets = { … }` options are present and the converter did not just report, emit `deprecated` (D9; §14 notices). *As built (Phase 6):* the host emits it, since the host runs the converter and alone knows whether it just reported; snipdex's report counts already-converted inputs by source (`already_by.tex`) for this.
 - **Standalone:** without snipdex, behaviour is unchanged.
+- **As built (Phase 6):** the 7 renames are `square matrix`, `absolute value` (`||`), `angle brackets` (`<<`, whose description was the set's), `create superscript` (`^^`), `if and only if (maths)`, and the Tfae/TFAE variants of `the following are equivalent`. `setup()` calls `M.load_snippets()`, which returns `"snipdex"` or `"self"` (kept as `snippets_loaded_by`).
 
 ## 17. The converter
 
@@ -1227,6 +1228,8 @@ As built in Phase 5 (`tests/snippets_live.sh`, `tests/live/`):
 The Lvl column gives where each runs: L3 in the live terminal, L2 headless with the real engine and blink.
 
 Stories that need NoetherVim-tex's manifest run from Phase 6: S08, S10, S11, S23, S37, S48, S49, S59, S62 and S75. Before it, NoetherVim-tex's snippets are unnamed ("outside a declared root", §9.6) and no filetype is curated, so nothing is off in tex by default (found building Phase 5's harness). S45, the goldens, runs from Phase 5.
+
+As built: S37's pack is written by the story (fx-runtime has no trigger in common with NoetherVim-tex), and S75's "fire in markdown" cannot be shown with fx-runtime, whose autosnippets are tex's; its records show the reach instead. S59's "on for tex" is `on+auto`: every acronym is an autosnippet, and `on` holds them back.
 
 | # | Lvl | Story | Observed outcome |
 |---|---|---|---|

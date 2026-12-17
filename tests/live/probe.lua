@@ -5,6 +5,15 @@ local P = {}
 
 P.notices = {}
 
+--- The picker the reader is in: the newest open one (a vim.ui.select
+--- opens over the view that asked).
+local function current()
+  local ok, Snacks = pcall(require, "snacks")
+  if not ok then return nil end
+  local list = Snacks.picker.get()
+  return list[#list]
+end
+
 --- Installed from the first line of the harness's init.lua, before
 --- anything can load: a notice sent at startup is caught too.
 function P.install()
@@ -96,8 +105,7 @@ end
 
 --- The open picker's rendered list, as the reader sees it, top to bottom.
 function P.picker_lines()
-  local ok, Snacks = pcall(require, "snacks")
-  local picker = ok and Snacks.picker.get()[1]
+  local picker = current()
   if not picker or not picker.list.win.buf then return nil end
   local out = {}
   for _, l in ipairs(vim.api.nvim_buf_get_lines(picker.list.win.buf, 0, -1, false)) do
@@ -107,14 +115,15 @@ function P.picker_lines()
 end
 
 function P.picker_title()
-  local picker = require("snacks").picker.get()[1]
+  local picker = current()
   return picker and picker.title
 end
 
 --- Put the collections view's cursor on a collection (or, with `orphan`,
 --- on the orphaned choice whose name or file matches).
 function P.coll_goto(id, orphan)
-  local picker = require("snacks").picker.get()[1]
+  local picker = current()
+  if not picker then return false end
   for i, it in ipairs(picker:items()) do
     if (not orphan and it.c and it.c.id == id)
       or (orphan and it.orphan and (it.orphan.record.name == id or it.orphan.record.file == id)) then
@@ -127,7 +136,7 @@ end
 
 --- The rendered line the picker's cursor is on.
 function P.picker_current_line()
-  local picker = require("snacks").picker.get()[1]
+  local picker = current()
   if not picker then return nil end
   local cur = picker.list.cursor - picker.list.top + 1
   local l = vim.api.nvim_buf_get_lines(picker.list.win.buf, cur - 1, cur, false)[1]
@@ -136,8 +145,7 @@ end
 
 --- The open snippet picker's rows: label, filetype, state, reason.
 function P.picker_rows()
-  local ok, Snacks = pcall(require, "snacks")
-  local picker = ok and Snacks.picker.get()[1]
+  local picker = current()
   if not picker then return nil end
   local out = {}
   for _, it in ipairs(picker:items()) do
@@ -152,8 +160,8 @@ end
 
 --- Put the picker's cursor on the first row matching `pred`.
 function P.picker_goto(label, collection, ft)
-  local Snacks = require("snacks")
-  local picker = Snacks.picker.get()[1]
+  local picker = current()
+  if not picker then return false end
   for i, it in ipairs(picker:items()) do
     local r = it.row
     if r and vim.tbl_contains(r.triggers, label) and (not collection or r.collection == collection)
@@ -166,6 +174,21 @@ function P.picker_goto(label, collection, ft)
 end
 
 function P.picker_open() return require("snacks").picker.get()[1] ~= nil end
+
+--- In a vim.ui.select picker (snacks), put the cursor on the item whose
+--- text is `text`; true when found.
+function P.select_goto(text)
+  local picker = current()
+  if not picker then return false end
+  for i, it in ipairs(picker:items()) do
+    local t = it.text or (it.item and tostring(it.item)) or ""
+    if vim.trim(t) == text or (it.item and it.item == text) then
+      picker.list:view(i)
+      return true
+    end
+  end
+  return false
+end
 function P.lazy_update_count() return P.lazy_updates or 0 end
 
 --- A snippet's row as snipdex judges it in the current window.
