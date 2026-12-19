@@ -898,7 +898,8 @@ Nothing returned is a LuaSnip object.
   - One row per (identity, filetype), showing the kept instance (§10.3); suppressed repeats and superseded instances get no row.
   - Rows whose filetype is in the origin's `F`, or is `all`, are evaluated in the origin window's context.
   - Other rows, including filetypes reached only through `filetype_extend`, are evaluated as their own filetype (`F = {ft}`).
-  - The title names the origin's filetypes.
+  - Rows evaluated in the origin's context come first. The others follow, their state and filetype dimmed, since their state is what they do in their own buffers.
+  - The title names the origin's filetypes and counts the rows here and elsewhere: `Snippets (tex) · 72 here, 20 elsewhere`.
   - Actions on a row use the row's context.
 - **Columns:** state, reason, filetype, label (a pattern trigger shows its name), `auto`, then description or file. A reason decided by a record for one filetype shows that filetype (`you·tex`, `default·tex`).
 - **File mode,** which `<LocalLeader>cs` opens in a snippet file, as today: it loads the owning plugin and filetypes, lists only that file in file order, and lands on the snippet under the cursor. A file serving several filetypes (G5) lists one row per (snippet, filetype), each evaluated as its filetype.

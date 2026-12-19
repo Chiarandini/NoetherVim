@@ -1384,8 +1384,12 @@ The snippet picker: ~
 
     SearchLeader+cs  `:NoetherVim snippets`
 
-Lists every snippet loaded for every filetype you have typed in, one row
-per snippet and filetype, in two columns that say what it does and why:
+Lists every snippet loaded so far, one row per snippet and filetype. The
+rows that apply in this buffer (its filetypes, and `all`) come first. Rows
+of the other filetypes you have opened this session follow, with their
+state and filetype dimmed: their state is what they do in their own
+buffers. The title counts both: `Snippets (tex) · 72 here, 20 elsewhere`.
+Two columns say what a row does and why:
 
     state     what Tab and the menu do with it:
               `on`        offered and expands

@@ -14,6 +14,11 @@
 --- <C-x> on a row reading `default·tex` switches it for tex only; on a row
 --- with no filetype in its reason, everywhere. Every switch says how far it
 --- reached, and names any narrower choice of yours it left alone.
+---
+--- HERE, THEN ELSEWHERE
+--- Rows that apply in the origin buffer (its filetypes and `all`) come
+--- first; rows of other filetypes loaded this session follow, their state
+--- and filetype dimmed: their state is what they do in their own buffers.
 ---@diagnostic disable: undefined-doc-name
 
 local Snacks = require("snacks")
@@ -75,6 +80,7 @@ local function rows_for(origin, opts)
       end
     end
     rows = host().file_rows(collection, file)
+    for _, r in ipairs(rows) do r.here = Fset[r.ft] or r.ft == "all" end
     table.sort(rows, function(a, b)
       local la, lb = a.source and a.source.line or 0, b.source and b.source.line or 0
       if la ~= lb then return la < lb end
@@ -93,11 +99,12 @@ local function rows_for(origin, opts)
     local ctx = (Fset[ft] or ft == "all") and { win = origin } or { ft = ft }
     local filter = { ft = ft, collection = opts.collection }
     for _, r in ipairs(sd().snippets(ctx, filter)) do
-      r.ft, r.ctx = ft, ctx
+      r.ft, r.ctx, r.here = ft, ctx, Fset[ft] or ft == "all"
       rows[#rows + 1] = r
     end
   end
   table.sort(rows, function(a, b)
+    if a.here ~= b.here then return a.here end
     if a.ft ~= b.ft then return a.ft < b.ft end
     if (a.pattern or false) ~= (b.pattern or false) then return not a.pattern end
     return label_of(a):lower() < label_of(b):lower()
@@ -214,9 +221,14 @@ function M.snippets(opts)
   end
   local items = to_items(rows, opts.only_changed)
 
-  local title = ("NoetherVim Snippets (%s)"):format(#F > 0 and table.concat(F, ", ") or "no filetype")
-  if opts.file then title = "NoetherVim Snippets: " .. vim.fn.fnamemodify(opts.file, ":t") end
-  if opts.collection then title = "NoetherVim Snippets: " .. opts.collection end
+  local here, elsewhere = 0, 0
+  for _, it in ipairs(items) do
+    if it.row.here then here = here + 1 else elsewhere = elsewhere + 1 end
+  end
+  local title = ("Snippets (%s) · %d here"):format(#F > 0 and table.concat(F, ", ") or "no filetype", here)
+  if elsewhere > 0 then title = ("%s, %d elsewhere"):format(title, elsewhere) end
+  if opts.file then title = "Snippets: " .. vim.fn.fnamemodify(opts.file, ":t") end
+  if opts.collection then title = "Snippets: " .. opts.collection end
   if opts.only_changed then title = title .. " (changed)" end
 
   local function selected(picker)
@@ -269,11 +281,13 @@ function M.snippets(opts)
     format = function(item)
       local r = item.row
       local ret = {} ---@type snacks.picker.Highlight[]
-      ret[#ret + 1] = { ("%-9s"):format(r.state or "?"), STATE_HL[r.state] or "Normal" }
+      -- A row of another filetype is dimmed: its state is not what Tab
+      -- does here.
+      ret[#ret + 1] = { ("%-9s"):format(r.state or "?"), r.here and (STATE_HL[r.state] or "Normal") or "Comment" }
       local reason = reason_of(r)
       if #reason > 18 then reason = reason:sub(1, 17) .. "…" end
       ret[#ret + 1] = { ("%-19s"):format(reason), "Comment" }
-      ret[#ret + 1] = { ("%-10s"):format(r.ft), "SnacksPickerLabel" }
+      ret[#ret + 1] = { ("%-10s"):format(r.ft), r.here and "SnacksPickerLabel" or "Comment" }
       local label = label_of(r)
       if vim.fn.strdisplaywidth(label) > 22 then label = vim.fn.strcharpart(label, 0, 21) .. "…" end
       ret[#ret + 1] = { label .. string.rep(" ", math.max(1, 23 - vim.fn.strdisplaywidth(label))), r.pattern and "Special" or nil }

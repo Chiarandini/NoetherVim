@@ -193,7 +193,8 @@ function P.picker_current_line()
   return l and vim.trim(l)
 end
 
---- The open snippet picker's rows: label, filetype, state, reason.
+--- The open snippet picker's rows: label, filetype, state, reason, and
+--- whether the row applies in the origin buffer.
 function P.picker_rows()
   local picker = current()
   if not picker then return nil end
@@ -202,7 +203,7 @@ function P.picker_rows()
     local r = it.row or it.c
     if r then
       out[#out + 1] = { label = r.triggers and table.concat(r.triggers, "/") or r.id, ft = r.ft,
-        state = r.state or r.value, reason = r.reason, collection = r.collection or r.id }
+        state = r.state or r.value, reason = r.reason, collection = r.collection or r.id, here = r.here }
     end
   end
   return out
