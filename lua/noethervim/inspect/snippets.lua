@@ -388,47 +388,262 @@ end
 
 local VALUE_HL = { on = "DiagnosticOk", ["on+auto"] = "DiagnosticOk", off = "DiagnosticWarn", mixed = "DiagnosticHint" }
 
---- A collection's per-filetype differences from its value here, in words.
-local function differences(c)
-  local out = {}
-  for _, f in ipairs(c.fts or {}) do
-    if not c.applies or f.value ~= c.value then
-      out[#out + 1] = ("%s in %s"):format(f.value or f.state or "?", f.ft)
-    end
-  end
-  return table.concat(out, " · ")
+--- A row's glyph: on, on with its autosnippets held back, off, or not
+--- applying here.
+local function glyph(c)
+  if not c.applies then return "◌", "NonText" end
+  if c.value == "off" then return "○", "DiagnosticWarn" end
+  if c.value == "on" and c.has_auto then return "◐", "DiagnosticHint" end
+  return "●", "DiagnosticOk"
 end
 
---- What the collections view's preview says about a collection.
----@param c table a snipdex collection row
----@return string
-local function describe(c)
-  local lines = { "# " .. c.id }
-  if c.label and c.label ~= "" then lines[#lines + 1] = c.label end
-  lines[#lines + 1] = ""
-  lines[#lines + 1] = ("- tier: %s%s"):format(c.tier or "?", c.plugin and ("; from " .. c.plugin) or "")
-  lines[#lines + 1] = ("- by default: %s"):format(c.default or "on")
-  lines[#lines + 1] = ("- here: %s%s"):format(c.applies and (c.value or "?") or "does not apply",
-    c.reason and (" (" .. c.reason .. ")") or "")
-  if c.has_auto then
-    lines[#lines + 1] = ("- autosnippets: %s"):format(c.gate == "on" and "fire as you type" or "held back")
+--- Who a collection belongs to, in a word.
+local function owner(c)
+  if c.tier == "user" then return "yours" end
+  if c.tier == "curated" then
+    local plugin = c.plugin or c.id:match("^[^/]+")
+    for _, pat in ipairs(host().CURATED) do
+      if plugin == pat:match("^[^/*]+") then return "NoetherVim" end
+    end
+    return "promoted"
   end
-  lines[#lines + 1] = ("- loaded: %s"):format(c.loaded and "yes" or "not yet (<CR> loads it to preview)")
-  if c.fts and #c.fts > 0 then
-    lines[#lines + 1] = ""
-    lines[#lines + 1] = "## By filetype"
-    for _, f in ipairs(c.fts) do
-      lines[#lines + 1] = ("- %s: %s%s"):format(f.ft, f.value or f.state or "?", f.reason and (" (" .. f.reason .. ")") or "")
+  return "plugin"
+end
+
+--- Collections in a reading order: yours, then NoetherVim's and promoted
+--- ones, then plugins'; a manifest's entries right after their plugin's
+--- main collection, drawn as its branches.
+local function ordered(list)
+  local rank = { user = 1, curated = 2, plugin = 3 }
+  table.sort(list, function(a, b)
+    local ra, rb = rank[a.tier] or 4, rank[b.tier] or 4
+    if ra ~= rb then return ra < rb end
+    local pa, pb = a.id:match("^[^/]+"), b.id:match("^[^/]+")
+    if pa ~= pb then return pa:lower() < pb:lower() end
+    -- The main collection before its entries.
+    local ma, mb = a.id == pa, b.id == pb
+    if ma ~= mb then return ma end
+    return a.id < b.id
+  end)
+  local present = {}
+  for _, c in ipairs(list) do present[c.id] = true end
+  for i, c in ipairs(list) do
+    local main, sub = c.id:match("^([^@][^/]*)/(.+)$")
+    if main and present[main] then
+      local nxt = list[i + 1]
+      local last = not (nxt and nxt.id:match("^([^/]+)/") == main)
+      c.display = (last and "└ " or "├ ") .. sub
+    else
+      c.display = c.id
     end
   end
-  return table.concat(lines, "\n")
+  return list
 end
+
+-- ── The card: the collection under the cursor, in the preview ────────
+
+local CARD_NS = vim.api.nvim_create_namespace("noethervim.snippets.card")
+
+--- A card under construction: lines of segments `{ text, hl? }`.
+local function card_builder()
+  local lines, marks = {}, {}
+  local b = {}
+  function b.line(segments)
+    local text, col = {}, 0
+    for _, seg in ipairs(segments or {}) do
+      local t = seg[1] or ""
+      if seg[2] and #t > 0 then
+        marks[#marks + 1] = { row = #lines, col = col, end_col = col + #t, hl = seg[2] }
+      end
+      text[#text + 1] = t
+      col = col + #t
+    end
+    lines[#lines + 1] = table.concat(text)
+  end
+  --- A labelled row: the label in its own column.
+  function b.field(label, segments)
+    local row = { { ("%-16s"):format(label), "Comment" } }
+    vim.list_extend(row, segments)
+    b.line(row)
+  end
+  function b.result() return lines, marks end
+  return b
+end
+
+local function plural(n, one, many) return n == 1 and one or (many or (one .. "s")) end
+
+--- The selector a record names, in words.
+local function selector_text(r)
+  local parts = { r.file or (r.collection and "the collection") or r.tier }
+  if r.name then parts[1] = r.name end
+  if r.trigger then parts[1] = r.trigger .. (r.nth and r.nth > 1 and (" #" .. r.nth) or "") end
+  if r.kind == "auto" then parts[#parts + 1] = "autosnippets" end
+  parts[#parts + 1] = r.ft and ("for " .. r.ft) or "everywhere"
+  return table.concat(parts, ", ")
+end
+
+--- Why a collection has its value here, in words.
+local function why(c, s)
+  local r = c.reason
+  if not r then
+    if c.tier == "user" then return "yours: they win on Tab" end
+    return "nothing says otherwise"
+  end
+  -- `who·ft`: the dot is two bytes, so split on it as a string.
+  local who, ft = r:match("^(.-)\194\183(.+)$")
+  if not who then who = r end
+  if who == "default" then
+    if c.tier == "plugin" and ft then
+      return ("NoetherVim's default for plugins in %s"):format(ft)
+    end
+    return s.default == "off" and "it ships off" or "NoetherVim's default"
+  end
+  local level = ({ you = "your choice", file = "your choice on its file", coll = "your choice" })[who] or who
+  return level .. (ft and (", for " .. ft) or "")
+end
+
+--- The card's lines and highlights for one collection.
+---@param s table snipdex.summary()
+---@param F string[] the origin's filetypes
+---@return string[] lines, table[] marks
+local function card(s, F)
+  local b = card_builder()
+  local c = s
+  local title = s.label
+  if not title and s.tier == "user" then
+    title = s.id == "@user" and "Your snippets" or ("Your snippets: " .. s.id:gsub("^@user/", ""))
+  end
+  b.line({ { title or s.id, "Title" } })
+  -- Its filetypes by name when there are few, else how many.
+  local served = vim.tbl_map(function(f) return f.ft end, s.fts or {})
+  local what = { s.id ~= (title or s.id) and s.id or nil, owner(s),
+    ({ lua = "Lua", vscode = "VS Code", snipmate = "SnipMate" })[s.formats[1] or ""] or (s.runtime and "added by code") or nil,
+    s.file_count > 0 and (s.file_count .. " " .. plural(s.file_count, "file")) or nil,
+    (#served > 0 and #served <= 3) and table.concat(served, ", ")
+      or (s.ft_count > 0 and (s.ft_count .. " " .. plural(s.ft_count, "filetype")) or nil) }
+  b.line({ { table.concat(vim.tbl_filter(function(x) return x ~= nil end, what), " · "), "Comment" } })
+  b.line({ { string.rep("─", 56), "NonText" } })
+
+  local here_fts = #F > 0 and table.concat(F, ", ") or "here"
+  if s.applies then
+    local value = s.value or "?"
+    b.field(("Here (%s)"):format(here_fts), { { ("%-9s"):format(value), VALUE_HL[value] or "Normal" }, { why(c, s) } })
+    if c.tier == "plugin" and value == "off" and (c.reason or ""):match("^default\194\183") then
+      b.field("", { { "<a-f> switches it on for one filetype", "Comment" } })
+    end
+  else
+    b.field(("Here (%s)"):format(here_fts), { { "does not apply: it serves no filetype of this buffer", "Comment" } })
+  end
+  -- Elsewhere: the other filetypes it serves, grouped by value.
+  local groups, order = {}, {}
+  for _, f in ipairs(c.fts or {}) do
+    if not vim.tbl_contains(F, f.ft) then
+      local v = f.value or f.state or "?"
+      if not groups[v] then groups[v] = {} order[#order + 1] = v end
+      table.insert(groups[v], f.ft)
+    end
+  end
+  for i, v in ipairs(order) do
+    local list = groups[v]
+    -- Many filetypes (friendly-snippets serves 129) say how many; the
+    -- ones you have used are under "Loaded so far".
+    local shown = #list <= 5 and table.concat(list, ", ")
+      or ("%d other %s"):format(#list, plural(#list, "filetype"))
+    b.field(i == 1 and "Elsewhere" or "", { { ("%-9s"):format(v), VALUE_HL[v] or "Normal" }, { shown } })
+  end
+  if s.has_auto then
+    local n = s.here.auto
+    local text = s.only_auto and ("all %d fire as you type"):format(n)
+      or s.gate == "on" and "fire as you type"
+      or "held back: <c-a> lets them fire"
+    b.field("Autosnippets", { { text } })
+  end
+  b.line({})
+
+  local h = s.here
+  if h.count == 0 and not s.loaded then
+    b.field("In this buffer", { { "not loaded yet: <cr> loads it and lists its snippets", "Comment" } })
+  elseif h.count == 0 then
+    b.field("In this buffer", { { "none", "Comment" } })
+  else
+    local extra = {}
+    if h.auto > 0 and h.auto < h.count then extra[#extra + 1] = ("%d %s"):format(h.auto, plural(h.auto, "autosnippet")) end
+    if h.auto > 0 and h.auto == h.count then extra[#extra + 1] = "all autosnippets" end
+    if h.not_on > 0 then extra[#extra + 1] = ("%d not on"):format(h.not_on) end
+    b.field("In this buffer", { { ("%d %s"):format(h.count, plural(h.count, "snippet")) },
+      { #extra > 0 and ("  (" .. table.concat(extra, ", ") .. ")") or "", "Comment" } })
+    -- Files by their base name where those are unique (`latex.json`, not
+    -- `snippets/latex.json`), else by their path in the collection.
+    local base, unique = {}, true
+    for _, f in ipairs(h.files) do
+      local n = vim.fs.basename(f.file)
+      if base[n] then unique = false end
+      base[n] = true
+    end
+    local function shown(f)
+      if f.file == "" then return "(added by code)" end
+      return unique and vim.fs.basename(f.file) or f.file
+    end
+    local width = 0
+    for _, f in ipairs(h.files) do width = math.max(width, vim.fn.strdisplaywidth(shown(f))) end
+    width = math.min(width, 26)
+    for _, f in ipairs(h.files) do
+      local name = shown(f)
+      if vim.fn.strdisplaywidth(name) > width then name = "…" .. vim.fn.strcharpart(name, vim.fn.strchars(name) - width + 1) end
+      b.line({ { "  " }, { name .. string.rep(" ", width - vim.fn.strdisplaywidth(name)) },
+        { ("%5d  "):format(f.count), "Number" }, { table.concat(f.examples, "  "), "Special" } })
+    end
+  end
+  local others = vim.tbl_filter(function(x) return not vim.tbl_contains(F, x.ft) end, s.loaded_fts or {})
+  if #others > 0 then
+    b.field("Loaded so far", { { table.concat(vim.tbl_map(function(x) return ("%s %d"):format(x.ft, x.count) end, others), " · ") } })
+  end
+  b.line({})
+
+  if #s.records == 0 then
+    b.field("Your choices", { { "none", "Comment" } })
+  else
+    for i, r in ipairs(s.records) do
+      b.field(i == 1 and "Your choices" or "", { { ("%-4s"):format(r.state), VALUE_HL[r.state] or "Normal" },
+        { selector_text(r) }, { ("   line %s"):format(tostring(r.line)), "Comment" } })
+    end
+  end
+  local copies = c.tier == "user" and s.holds or s.copies
+  if #copies == 0 then
+    b.field(c.tier == "user" and "Copies" or "Your copies", { { "none", "Comment" } })
+  else
+    for i, cp in ipairs(copies) do
+      local from = c.tier == "user" and (" of " .. cp.collection) or ""
+      b.field(i == 1 and (c.tier == "user" and "Copies" or "Your copies") or "",
+        { { (cp.name or "?") .. from }, { ("  %s"):format(cp.status or "?"), cp.status == "expired" and "DiagnosticWarn" or "Comment" } })
+    end
+  end
+  local notes = {}
+  if h.shadowed > 0 then notes[#notes + 1] = ("%d lose on Tab to a snippet of a higher tier (shadowed)"):format(h.shadowed) end
+  if h.may_lose > 0 then notes[#notes + 1] = ("%d may lose to a conditional snippet of yours"):format(h.may_lose) end
+  for cause, n in pairs(h.unnamed) do notes[#notes + 1] = ("%d unnamed: %s"):format(n, cause) end
+  for _, e in ipairs(s.load_errors) do notes[#notes + 1] = vim.fn.fnamemodify(e.path, ":~") .. " cannot load" end
+  if #s.unknown_languages > 0 then
+    notes[#notes + 1] = ("%d VS Code language %s match no filetype"):format(#s.unknown_languages,
+      plural(#s.unknown_languages, "id", "ids"))
+  end
+  for i, n in ipairs(notes) do
+    b.field(i == 1 and "Notes" or "", { { n, n:find("cannot load", 1, true) and "DiagnosticError" or nil } })
+  end
+  b.line({})
+  local from = vim.tbl_map(function(p) return vim.fn.fnamemodify(p, ":~") end, s.roots)
+  local how = ({ manifest = "its manifest", convention = "found by convention", user = "your root",
+    runtime = "added from its code" })[s.provenance or ""]
+  b.field("From", { { #from > 0 and table.concat(from, ", ") or (s.plugin or "?") }, { how and ("  (" .. how .. ")") or "", "Comment" } })
+  return b.result()
+end
+
+M._card = function(s, F) return card(s, F) end
 
 local function collection_items(origin)
   local items = {}
-  for _, c in ipairs(sd().collections({ win = origin })) do
-    items[#items + 1] = { c = c, text = table.concat({ c.id, c.tier, c.label or "", c.value or "" }, " "),
-      preview = { text = describe(c), ft = "markdown", loc = false } }
+  for _, c in ipairs(ordered(sd().collections({ win = origin }, { counts = true }))) do
+    items[#items + 1] = { c = c, text = table.concat({ c.id, c.display or "", c.tier, owner(c), c.label or "", c.value or "" }, " ") }
   end
   for _, o in ipairs(sd().records().orphaned or {}) do
     local r = o.record
@@ -485,10 +700,36 @@ function M.collections(opts)
     return c.only_auto == true
   end
 
+  local items = collection_items(origin)
+  local on_here = 0
+  for _, it in ipairs(items) do
+    if it.c and it.c.applies and it.c.value ~= "off" then on_here = on_here + 1 end
+  end
+  local n_coll = #vim.tbl_filter(function(it) return it.c ~= nil end, items)
+
   Snacks.picker({
-    title = ("NoetherVim Snippet Collections (%s)"):format(#F > 0 and table.concat(F, ", ") or "no filetype"),
-    items = collection_items(origin),
-    preview = "preview",
+    title = ("Collections (%s) · %d of %d on here"):format(#F > 0 and table.concat(F, ", ") or "no filetype",
+      on_here, n_coll),
+    items = items,
+    -- The card: the collection under the cursor, as snipdex sums it up in
+    -- the origin window (a summary loads nothing but the origin's
+    -- filetypes, which are loaded already).
+    preview = function(ctx)
+      local item = ctx.item
+      if item.orphan then return require("snacks.picker.preview").preview(ctx) end
+      ctx.preview:reset()
+      ctx.preview:wo({ number = false, relativenumber = false, signcolumn = "no", wrap = false })
+      local ok, s = pcall(sd().summary, item.c.id, { win = origin })
+      if not ok or not s then
+        ctx.preview:set_lines({ "No summary for " .. item.c.id .. (ok and "" or (": " .. tostring(s))) })
+        return
+      end
+      local lines, marks = card(s, F)
+      ctx.preview:set_lines(lines)
+      for _, m in ipairs(marks) do
+        pcall(vim.api.nvim_buf_set_extmark, ctx.buf, CARD_NS, m.row, m.col, { end_col = m.end_col, hl_group = m.hl })
+      end
+    end,
     format = function(item)
       if item.orphan then
         local r = item.orphan.record
@@ -501,13 +742,16 @@ function M.collections(opts)
       end
       local c = item.c
       local value = c.applies and (c.value or "?") or "n/a"
+      local g, ghl = glyph(c)
+      local name = c.display or c.id
+      if vim.fn.strdisplaywidth(name) > 20 then name = vim.fn.strcharpart(name, 0, 19) .. "…" end
       local ret = {} ---@type snacks.picker.Highlight[]
-      ret[#ret + 1] = { ("%-9s"):format(value), VALUE_HL[value] or "Comment" }
-      ret[#ret + 1] = { ("%-14s"):format(c.reason or (c.value == "on" and c.gate_reason == "default" and "held" or "")), "Comment" }
-      ret[#ret + 1] = { ("%-30s"):format(c.id), "SnacksPickerLabel" }
-      ret[#ret + 1] = { ("%-8s"):format(c.tier), "Comment" }
-      ret[#ret + 1] = { c.loaded and "loaded  " or "        ", "NonText" }
-      ret[#ret + 1] = { differences(c), "Comment" }
+      ret[#ret + 1] = { g .. " ", ghl }
+      ret[#ret + 1] = { ("%-8s"):format(value), VALUE_HL[value] or "Comment" }
+      ret[#ret + 1] = { name .. string.rep(" ", math.max(1, 21 - vim.fn.strdisplaywidth(name))), "SnacksPickerLabel" }
+      ret[#ret + 1] = { c.applies and ("%4d "):format(c.here or 0) or "   – ", "Number" }
+      ret[#ret + 1] = { ("%-11s"):format(owner(c)), "Comment" }
+      ret[#ret + 1] = { c.reason or (c.value == "on" and c.gate_reason == "default" and "held" or ""), "Comment" }
       return ret
     end,
     confirm = function(picker, item)

@@ -1426,9 +1426,26 @@ A multi-prefix snippet (friendly's `bold`/`b`) is one row: one switch
 covers every trigger. Where one of its triggers is shadowed and another is
 not, it reads `on` and names the shadowed one.
 
-The collections view (`<A-c>`) has one row per collection: its value here
-(`off`, `on` or `on+auto`), why, its tier, and where it differs by
-filetype. A preview describes the collection.
+The collections view (`<A-c>` in the picker, or SearchLeader+cS and
+`:NoetherVim snippets collections` directly) is the overview: one row per
+collection, yours first, then NoetherVim's, then plugins', with a
+manifest's sets drawn under their plugin: >
+    ● on+auto @user                  20 yours
+    ● on+auto NoetherVim-tex         72 NoetherVim
+    ● on+auto ├ acronyms             26 NoetherVim coll·tex
+    ● on      └ conventions           8 NoetherVim coll·tex
+    ○ off     friendly-snippets     200 plugin     default·tex
+<
+`●` on, `◐` on with its autosnippets held back, `○` off, `◌` serving no
+filetype of this buffer; the number is how many of its snippets apply
+here. The title says how many are on. The preview is the collection's
+card: its value here and why, the other filetypes it serves, its
+autosnippets, what of it is in this buffer by file with example
+triggers, the filetypes it has loaded for so far, your choices on it
+(with their line in `snippet-policy.json`), copies (of its snippets, or,
+for yours, the copies it holds), anything health would say (shadowed
+snippets, ones that may lose, unnamed ones, files that cannot load), and
+where it comes from.
 
     `<CR>`      its snippets, loading it first if needed: how you look at
               `acronyms` before switching it on
@@ -1548,6 +1565,7 @@ accidental edits to the distribution.
     SearchLeader+cu   (snacks)                 Browse user config files
     SearchLeader+cb   `:NoetherVim bundles`    Browse bundle source files
     SearchLeader+cs   `:NoetherVim snippets`   Snippets: on, off, copies
+    SearchLeader+cS   `:NoetherVim snippets collections`  Snippet collections
     SearchLeader+ct   `:NoetherVim templates`  Write user-config templates
     `<Leader>e`      `:NoetherVim override`   Edit/create user override
     SearchLeader+cL   (snacks)                 Lazy plugin list

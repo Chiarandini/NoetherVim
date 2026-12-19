@@ -159,6 +159,31 @@ function P.coll_goto(id, orphan)
   return false
 end
 
+--- A collection's row in the open collections view, as data: value (n/a
+--- when it does not apply), reason, and the count shown.
+function P.coll_row(id)
+  local picker = current()
+  if not picker then return nil end
+  for _, it in ipairs(picker:items()) do
+    if it.c and it.c.id == id then
+      -- The reason as the row shows it: an autosnippet gate held back by
+      -- default reads "held".
+      local reason = it.c.reason or (it.c.value == "on" and it.c.gate_reason == "default" and "held") or vim.NIL
+      return { value = it.c.applies and (it.c.value or "?") or "n/a", reason = reason,
+        here = it.c.here or 0, display = it.c.display or it.c.id }
+    end
+  end
+  return nil
+end
+
+--- The preview window's lines (the collections view's card).
+function P.preview_lines()
+  local picker = current()
+  local win = picker and picker.preview and picker.preview.win
+  if not (win and win.buf and vim.api.nvim_buf_is_valid(win.buf)) then return nil end
+  return vim.api.nvim_buf_get_lines(win.buf, 0, -1, false)
+end
+
 --- The rendered line the picker's cursor is on.
 function P.picker_current_line()
   local picker = current()

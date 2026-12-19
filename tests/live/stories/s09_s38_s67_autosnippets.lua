@@ -25,12 +25,15 @@ local function s09_s38(D)
   D.eq("S38: fx-> does nothing while held", typed(D, h, "fx-", ">"), "fx->")
 
   D.collections(h)
-  local function value(id) return ((D.coll_line(h, id) or ""):match("^(%S+)")) end
-  local function reason(id) return ((D.coll_line(h, id) or ""):match("^%S+%s+(%S+)")) end
+  local function value(id) return (D.coll_row(h, id) or {}).value end
+  local function reason(id)
+    local r = (D.coll_row(h, id) or {}).reason
+    return r ~= vim.NIL and r or nil
+  end
   D.eq("S38: fx-vscode reads on", value("fx-vscode"), "on")
   D.eq("S38: its reason says held", reason("fx-vscode"), "held")
   D.eq("S38: friendly reads plain on", value("friendly-snippets"), "on")
-  D.eq("S38: with no held reason", reason("friendly-snippets"), "friendly-snippets")
+  D.eq("S38: with no held reason", reason("friendly-snippets"), nil)
   D.coll(h, "fx-vscode")
   D.keys(h, "<C-a>")
   D.wait(h, function() return value("fx-vscode") == "on+auto" end, "fx-vscode on+auto")

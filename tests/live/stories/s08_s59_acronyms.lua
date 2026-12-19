@@ -46,13 +46,13 @@ local function s08(D)
   D.lua(h, "vim.api.nvim_win_set_cursor(0, { 3, 0 })")
   D.eq("S08: off by default: wlog stays", wlog(D, h), "Hence  wlog ")
   D.collections(h)
-  local line = D.coll_line(h, "NoetherVim-tex/acronyms") or ""
-  D.ok("S08: acronyms reads off, by default", line:match("^off%s+default") ~= nil, line)
+  local row = D.coll_row(h, "NoetherVim-tex/acronyms") or {}
+  D.eq("S08: acronyms reads off, by default", { row.value, row.reason }, { "off", "default" })
   D.coll(h, "NoetherVim-tex/acronyms")
   D.keys(h, "<C-y>")
   -- NoetherVim's own collections are not held back by the gate: on is
   -- on+auto, and acronyms are autosnippets.
-  D.wait(h, function() return ((D.coll_line(h, "NoetherVim-tex/acronyms") or ""):match("^(%S+)")) == "on+auto" end, "acronyms on")
+  D.wait(h, function() return (D.coll_row(h, "NoetherVim-tex/acronyms") or {}).value == "on+auto" end, "acronyms on")
   D.close(h)
   D.eq("S08: wlog expands in tex", wlog(D, h), "Hence  without loss of generality ")
   local recs = D.probe(h, "records") or {}

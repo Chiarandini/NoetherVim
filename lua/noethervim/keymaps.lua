@@ -647,6 +647,7 @@ map("n", SearchLeader .. "cf", inspect("files"),         { desc = "NoetherVim [f
 map("n", SearchLeader .. "cg", inspect("grep"),          { desc = "NoetherVim [g]rep" })
 map("n", SearchLeader .. "cb", inspect("bundles"),       { desc = "NoetherVim [b]undles" })
 map("n", SearchLeader .. "cs", inspect("snippets"),      { desc = "NoetherVim [s]nippets" })
+map("n", SearchLeader .. "cS", inspect("snippet_collections"), { desc = "NoetherVim [S]nippet collections" })
 map("n", SearchLeader .. "ct", inspect("templates"),     { desc = "NoetherVim [t]emplates" })
 map("n", SearchLeader .. "ck", inspect("diff_keymaps"),  { desc = "diff [k]eymaps" })
 map("n", SearchLeader .. "co", inspect("diff_options"),  { desc = "diff [o]ptions" })

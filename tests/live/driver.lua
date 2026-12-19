@@ -570,11 +570,10 @@ function D.coll(h, id, orphan)
   D.settle(h)
 end
 
---- The rendered line of the collections view for `id`.
-function D.coll_line(h, id)
-  for _, l in ipairs(D.probe(h, "picker_lines") or {}) do
-    if l:find(" " .. id .. " ", 1, true) then return l end
-  end
+--- A collection's row in the collections view, as data:
+--- `{ value, reason, here, display }`.
+function D.coll_row(h, id)
+  return D.probe(h, "coll_row", id)
 end
 
 --- In the vim.ui.select that is open (or opens), choose `text`: put the

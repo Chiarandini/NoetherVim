@@ -9,8 +9,9 @@ function M.grep() return require("noethervim.inspect.files").grep() end
 function M.user() return require("noethervim.inspect.files").user() end
 function M.plugins() return require("noethervim.inspect.files").plugins() end
 function M.bundles() return require("noethervim.inspect.bundles").bundles() end
----@param opts? { only_off: boolean }
+---@param opts? table `{ only_changed?, file?, line?, collection?, origin? }`
 function M.snippets(opts) return require("noethervim.inspect.snippets").snippets(opts) end
+function M.snippet_collections() return require("noethervim.inspect.snippets").collections() end
 function M.templates() return require("noethervim.inspect.templates").open() end
 function M.status() return require("noethervim.inspect.status").status() end
 ---@param opts? noethervim.inspect.DiffKeymapOpts
@@ -40,7 +41,7 @@ local subcommand_descriptions = {
   user              = "Browse files in lua/user/",
   plugins           = "Browse installed plugins",
   bundles           = "Bundle picker (<C-y> enable, <C-x> disable)",
-  snippets          = "Snippet picker (<C-y> on, <C-x> off, <A-o> only off); `snippets off` opens filtered",
+  snippets          = "Snippet picker (<C-x> off, <C-y> on, <C-e> edit); `snippets changed`: only what a choice of yours changed; `snippets collections`: the collections view",
   templates         = "Write user-config templates into lua/user/ (<C-y>)",
   ["keymap-guide"]  = "Keymap namespace reference buffer",
   status            = "Show which user override files are loaded",
@@ -59,7 +60,11 @@ local subcommands = {
   user              = M.user,
   plugins           = M.plugins,
   bundles           = M.bundles,
-  snippets          = function(arg) M.snippets({ only_off = arg == "off" }) end,
+  snippets          = function(arg)
+    if arg == "collections" then return M.snippet_collections() end
+    -- `off` was this filter's name before the picker's columns said why.
+    M.snippets({ only_changed = arg == "changed" or arg == "off" })
+  end,
   templates         = M.templates,
   ["keymap-guide"]  = function() require("noethervim.guide").open() end,
   status            = M.status,
@@ -118,6 +123,9 @@ function M.complete(_, cmdline)
     return vim.tbl_filter(function(s)
       return s:find(args[2] or "", 1, true) == 1
     end, subcommand_names)
+  end
+  if args[2] == "snippets" and #args == 3 then
+    return vim.tbl_filter(function(s) return s:find(args[3], 1, true) == 1 end, { "changed", "collections" })
   end
   -- Complete diff targets
   if args[2] == "diff" and #args == 3 then
