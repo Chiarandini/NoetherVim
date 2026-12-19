@@ -250,14 +250,20 @@ return {
       -- :VimtexToggleMain switches the buffer to the full project (and back).
       vim.g.vimtex_subfile_start_local = 1
 
-      -- VimTeX's buffer keys and NoetherVim's :PDF leave with the tex or bib
-      -- filetype, or a buffer set to another one keeps them:
-      -- lib/latex/leave.lua.
-      vim.api.nvim_create_autocmd("FileType", {
-        group    = vim.api.nvim_create_augroup("noethervim_latex_leave", { clear = true }),
-        pattern  = { "tex", "bib" },
-        callback = function(ev) require("noethervim.lib.latex.leave").arm(ev.buf) end,
-      })
+      -- No b:undo_ftplugin in a buffer VimTeX started. VimTeX sets a buffer
+      -- up once and relies on b:did_ftplugin to know it has. Vim clears that
+      -- flag on every FileType of a buffer with b:undo_ftplugin, including
+      -- the one that `:edit` and a reload from disk fire with the filetype
+      -- unchanged. VimTeX then sets the buffer up again and runs its
+      -- VimtexEventInit* hooks again. For a file opened through a symlinked
+      -- directory it also moves the buffer to a new project state, and a
+      -- latexmk already running stays with the old one: `<LocalLeader>ll`
+      -- starts a second, and `:VimtexStop` finds nothing to stop.
+      -- NoetherVim's keys and :PDF leave on the FileType that changes the
+      -- filetype instead (util.keep_undo_back). VimTeX's own keys stay then,
+      -- as they do without NoetherVim. lervag/vimtex#3334 asks VimTeX to
+      -- make setting up a buffer twice harmless.
+      require("noethervim.util").keep_undo_back(function(buf) return vim.b[buf].vimtex_id ~= nil end)
 
       -- ── VimTeX compile lifecycle hooks (deferred until a tex file opens) ──
       -- vimtex itself loads at startup (lazy = false) for inverse-search
@@ -427,8 +433,13 @@ return {
                 vim.fn.jobstart({ "xdg-open", pdf }, { detach = true })
               end
             end, { desc = "open compiled PDF in the system viewer" })
-            -- Removed with the tex filetype: lib/latex/leave.lua.
+            -- Gone with the tex filetype, and only this :PDF. No single
+            -- quotes: the code sits inside one.
             vim.b[ev.buf].noethervim_pdf_command = true
+            require("noethervim.util").undo_ftplugin(ev.buf,
+              "exe 'lua if vim.b.noethervim_pdf_command then"
+                .. " pcall(vim.api.nvim_buf_del_user_command, 0, \"PDF\")"
+                .. " vim.b.noethervim_pdf_command = nil end'")
           end
 
           -- ── Forward search is only as current as the last compile ──────

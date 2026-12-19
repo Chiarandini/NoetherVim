@@ -249,18 +249,60 @@ function M.lazy_keys(lhs, mode)
   return out
 end
 
+local keeps_undo_back = {} ---@type (fun(buf: integer): boolean)[]
+
+--- Keep b:undo_ftplugin out of every buffer `pred` holds for. This is for a
+--- filetype plugin that sets a buffer up once and relies on b:did_ftplugin
+--- to know it has. Vim clears that flag on each FileType of a buffer with
+--- b:undo_ftplugin, `:edit` and a reload from disk included, and the plugin
+--- then sets the buffer up all over again. The latex bundle asks this for
+--- VimTeX.
+---@param pred fun(buf: integer): boolean
+function M.keep_undo_back(pred)
+  table.insert(keeps_undo_back, pred)
+end
+
 --- Run the Ex command `cmd` when `buf`'s filetype changes: it is appended to
 --- b:undo_ftplugin, once. Vim runs that *before* the new filetype's plugins
 --- load, which is the only point a buffer-local key can be handed back in
 --- time: a filetype plugin declines a key that is taken, so a key removed on
 --- the FileType that follows stays dead.
+---
+--- In a buffer keep_undo_back() covers, `cmd` is kept back instead and runs
+--- on the first FileType that changes the filetype (run_kept_undo), after
+--- the new filetype's plugins. Those plugins find b:did_ftplugin still set
+--- and stop anyway.
 ---@param buf integer
 ---@param cmd string a single line; wrap Lua as `exe 'lua ...'`
 function M.undo_ftplugin(buf, cmd)
+  for _, keep in ipairs(keeps_undo_back) do
+    if keep(buf) then
+      local kept = vim.b[buf].noethervim_undo or { ft = vim.bo[buf].filetype, cmds = {} }
+      if not vim.tbl_contains(kept.cmds, cmd) then table.insert(kept.cmds, cmd) end
+      vim.b[buf].noethervim_undo = kept
+      return
+    end
+  end
   local prev = vim.b[buf].undo_ftplugin
   if prev and prev:find(cmd, 1, true) then return end
   -- On its own line, as Neovim's own ftplugins append.
   vim.b[buf].undo_ftplugin = (prev and prev ~= "") and (prev .. "\n" .. cmd) or cmd
+end
+
+--- Run the commands undo_ftplugin() kept back in `buf` if its filetype has
+--- changed since. Called first thing on FileType, before the new filetype's
+--- keys are mapped (keymaps/rows.lua).
+---@param buf integer
+function M.run_kept_undo(buf)
+  local kept = vim.b[buf].noethervim_undo
+  if not kept or vim.bo[buf].filetype == kept.ft then return end
+  vim.b[buf].noethervim_undo = nil
+  vim.api.nvim_buf_call(buf, function()
+    for _, cmd in ipairs(kept.cmds) do
+      local ok, err = pcall(vim.api.nvim_command, cmd)
+      if not ok then vim.notify("NoetherVim: " .. tostring(err), vim.log.levels.ERROR) end
+    end
+  end)
 end
 
 return M

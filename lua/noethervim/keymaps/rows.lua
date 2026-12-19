@@ -37,7 +37,8 @@
 --- and mini.ai's `a` / `i` are such sources, and carry init.lua's script id
 --- besides, so yielding to them would drop the text objects everywhere. A
 --- filetype change removes the old filetype's rows before the new
---- filetype's plugins load.
+--- filetype's plugins load, or before the new filetype's rows in a buffer
+--- kept from b:undo_ftplugin (util.keep_undo_back).
 ---
 --- Fields: see noethervim.Row in types.lua.
 
@@ -361,8 +362,8 @@ local function map_buffer(buf, entries, kind)
   end
 end
 
---- Remove the current buffer's filetype rows. Run by b:undo_ftplugin when
---- its filetype changes, so the old filetype's keys (`zg` in tex) neither
+--- Remove the current buffer's filetype rows. Run when its filetype changes
+--- (util.undo_ftplugin), so the old filetype's keys (`zg` in tex) neither
 --- linger in the new one nor keep its own plugins off them. A server's key
 --- that one of them had outranked comes back on the FileType that follows.
 function M.undo_filetype()
@@ -606,7 +607,12 @@ function M.apply(rows)
   local group = vim.api.nvim_create_augroup("noethervim.rows", { clear = true })
   vim.api.nvim_create_autocmd("FileType", {
     group = group,
-    callback = function(ev) map_buffer_rows(ev.buf) end,
+    callback = function(ev)
+      -- First, the old filetype's keys in a buffer kept from b:undo_ftplugin
+      -- (util.keep_undo_back). This is NoetherVim's first FileType handler.
+      require("noethervim.util").run_kept_undo(ev.buf)
+      map_buffer_rows(ev.buf)
+    end,
   })
   vim.api.nvim_create_autocmd("User", {
     group = group,

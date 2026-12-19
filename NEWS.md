@@ -41,6 +41,19 @@ where they are listed.
   `you`, `file`, `coll`, `default`, `held`, ...). `:help
   noethervim-snippet-disable`.
 
+## 2026-12-16
+
+- **`:edit` no longer makes VimTeX set a tex buffer up again.** Since
+  2026-12-11, `:edit` on a tex file, or a reload after the file changed on
+  disk, ran VimTeX's setup and its `VimtexEventInit*` hooks again. For a
+  file opened through a symlinked directory (a cloud drive linked into your
+  home directory is one), the buffer also lost track of latexmk: one
+  already running was left behind, `<LocalLeader>ll` started a second one,
+  and `:VimtexStop` found nothing to stop. The price: a tex or bib buffer
+  set to another filetype keeps VimTeX's keys (`ac`, `]]`, its insert-mode
+  maps) again, as it does without NoetherVim. NoetherVim's own keys and
+  `:PDF` still go.
+
 ## 2026-12-15
 
 - **Folding is Neovim's own; nvim-ufo is gone.** Folds come from the
