@@ -127,16 +127,10 @@ flavors:
   - `mathpkgs`, `thmset`, `amsart`: preamble blocks, above `\begin{document}`
 
 Everything above works in any LaTeX document. Two further sets ship switched
-off, because each assumes something about you rather than about LaTeX:
-
-```lua
--- ~/.config/nvim/lua/user/plugins/noethervim-tex.lua
-return {
-    { "Chiarandini/NoetherVim-tex",
-      opts = { snippets = { conventions = true, acronyms = true } },
-    },
-}
-```
+off, because each assumes something about you rather than about LaTeX. To
+switch one on, open the snippet picker (`<Space>cs`), press `<A-c>` for the
+collections view, and press `<C-y>` on `NoetherVim-tex/conventions` or
+`NoetherVim-tex/acronyms`:
 
 - `conventions`: the theorem family as `:thm`, `:defn`, `:prop`, `:lem`,
   `:cor`, `:example`, `:exercise` and `:box`. They emit
@@ -147,8 +141,9 @@ return {
   equivalent" and `wlog`, `wrt`, `ftsoc`, `SES` and `iff` do the same. No
   preamble needed; it is off because it is one writer's vocabulary.
 
-Open `:NoetherVim plugins`, pick `noethervim-tex`, and browse `LuaSnip/tex/`
-for the always-on catalog and `snippets/` for the two switchable sets.
+`<CR>` on a set in the collections view lists its snippets before you switch
+it on, and `<Space>es` opens the files themselves: `LuaSnip/tex/` holds the
+always-on catalog and `snippets/` the two switchable sets.
 Context detection (math zone versus text zone versus tikz) means snippets only
 fire where they make sense.
 
@@ -365,8 +360,8 @@ by overriding img-clip's `tex` filetype entry in
 `~/.config/nvim/lua/user/plugins/`.
 
 **Add your own snippets.** LuaSnip files in `LuaSnip/tex/` inside your config
-directory are picked up alongside the bundle's. This is the usual way to grow
-a personal notation set.
+directory are picked up alongside the bundle's, and win over its snippets when
+a trigger is the same. This is the usual way to grow a personal notation set.
 
 To find the file behind any of these, open `:NoetherVim bundles`, select
 `latex`, and press `<C-o>`. That seeds an override file listing every plugin

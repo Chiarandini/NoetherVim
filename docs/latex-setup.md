@@ -158,13 +158,14 @@ The bundle's LaTeX snippets divide into three, and two of them are switches:
 - **`acronyms`**: the prose shorthand. Off by default for a different reason;
   it has no dependency at all, it is simply one person's vocabulary.
 
-```lua
--- lua/user/plugins/noethervim-tex.lua
-return {
-  { "Chiarandini/NoetherVim-tex",
-    opts = { snippets = { conventions = true, acronyms = true } } },
-}
-```
+Each switchable set is a collection of its own. To switch one on, open the
+snippet picker with `<Space>cs`, press `<A-c>` for the collections view, put
+the cursor on `NoetherVim-tex/conventions` or `NoetherVim-tex/acronyms`, and
+press `<C-y>` (`<CR>` there shows a set's snippets first). The choice is a line
+in `snippet-policy.json` in your config directory, so it travels with your
+config. An older `snippets = { conventions = true, acronyms = true }` in
+NoetherVim-tex's options is moved there once, on the first start after
+updating, and is not read after that.
 
 ### The declarations `conventions` expects
 
@@ -241,9 +242,15 @@ assuming this one.
 marked read-only and a route to start your own for the same filetype. Reading
 how one is built is the fastest way to write a different one. To change one of
 the plugin's snippets, put the cursor on it in its file and press `,ce` (or
-`<C-e>` on it in the `<Space>cs` picker): it is copied into your own file, and
-the original stays off for as long as your copy exists. A whole file of them,
-the environments say, switches off with `<A-x>` in `<Space>cs`.
+`<C-e>` on it in the `<Space>cs` picker): it is copied into
+`LuaSnip/tex/noethervim-tex.lua` in your config, and the original stays off for
+as long as your copy exists. When an update changes the original, your copy
+says so (`expired`), and `<A-d>` shows the two side by side. A whole file of
+them, the environments say, switches off with `<A-x>` in `<Space>cs`.
+
+Other LaTeX snippet plugins (friendly-snippets ships LaTeX snippets too) start
+off in tex, so they never compete with these; the collections view switches
+one on for tex if you want it.
 
 ## Navigating by structure, including your own environments
 

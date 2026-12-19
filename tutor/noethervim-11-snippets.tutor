@@ -88,35 +88,54 @@ Stop all snippets, from insert mode: ___
     `<Space>gs`   grep the snippet sources
     `<Space>es`   open a snippet file for this filetype
 
-`<Space>cs` is the catalogue. It lists each snippet, where it came from,
-and whether it is switched on. `<CR>` opens the definition, so it doubles
-as a way to read how a shipped snippet is built before writing your own.
+`<Space>cs` is the catalogue. Each row is a snippet in one filetype, with
+two columns before its trigger: what it does, and why.
 
-`:checkhealth noethervim` counts how many are loaded per filetype and warns
-when the same trigger is defined twice, which otherwise shows up only as a
-duplicated entry in the completion menu.
+    `on        `          offered and expands
+    `off       you`       switched off, by you
+    `off       default·tex`  off in tex by NoetherVim's default
+    `shadowed  by b (@user)`  your `b` always wins, so this one leaves the menu
+    `replaced`            a copy of yours stands in for it
+
+The first column, the **state**, is what Tab and the completion menu do.
+The second, the **reason**, says who decided and for which filetype. An
+empty reason means on because nothing says otherwise. `<CR>` opens the
+definition, so the picker doubles as a way to read how a shipped snippet
+is built before writing your own.
+
+Snippets come in **collections**: yours, NoetherVim's LaTeX ones, and each
+plugin's (friendly-snippets, say). `<A-c>` in the picker lists them. Two
+defaults apply to a plugin's: off in tex, where NoetherVim's are, and
+their autosnippets held back, since those fire as you type without a Tab.
+
+Fill in the column that says what Tab does with a snippet:
+
+The column that says what Tab and the menu do is the ___
 
 ## WRITING YOUR OWN *writing*
 
-Snippets live in `LuaSnip/<filetype>/` inside your config directory. A file
-there returns a list of snippets, and LuaSnip loads it alongside everything
-the plugins ship.
+Snippets live in `LuaSnip/<filetype>.lua` or `LuaSnip/<filetype>/` inside
+your config directory. A file there returns a list of snippets, and
+LuaSnip loads it alongside everything the plugins ship. Yours win on Tab
+over NoetherVim's and plugins' with the same trigger.
 
 `<Space>es` is the way in. It asks which filetype, then which file, listing
 yours and the ones plugins ship together. A filetype you have no snippets
 for yet says so and offers to create the file, seeded with a skeleton.
 
-    `~/.config/nvim   · preamble.lua`
-    `NoetherVim-Tex   · commands.lua`
+    `~/.config/nvim   · tex.lua`
+    `NoetherVim-tex   · tex/commands.lua  (read-only)`
 
 **Saving the file puts it to work immediately.** That holds for a brand new
 file for a filetype you had nothing for, and it holds in every other Neovim
 you have open at the time. Nothing needs restarting.
 
-Two cautions. A file owned by a plugin opens read-only, because a snippet
-saved there is lost on the next update. And do not empty a snippet file: a
-Lua file returning nothing errors the next time LuaSnip loads that
-filetype. Delete the file instead.
+A file owned by a plugin opens read-only, because a snippet saved there is
+lost on the next update. To change one, put the cursor on it and press
+`<C-e>` in the picker (or `,ce` in its file): it is copied into a file of
+yours, in place of the original, and an update to the original is noticed
+later. And do not empty a snippet file: a Lua file returning nothing
+cannot load. Delete the file instead.
 
 ## SWITCHING ONE OFF *disable*
 
@@ -125,21 +144,25 @@ than no snippet. In `<Space>cs`:
 
     `<C-x>`   switch it off
     `<C-y>`   switch it back on
-    `<A-o>`   show only what is switched off
-    `<C-o>`   copy a config entry for it
+    `<A-x>`   switch off every snippet in its file
+    `<A-o>`   show only what a choice of yours changed
     `<Tab>`   add to the selection, so one key acts on several
 
-Off means it leaves the completion menu and stops expanding.
+Off means it leaves the completion menu and stops expanding. A switch
+reaches as far as the reason it overrides: on a row reading `default·tex`,
+`<C-y>` switches it on in tex only; on a row with no filetype in its
+reason, `<C-x>` switches it off everywhere. The message says how far it
+reached.
 
-There are two places to remember the choice, and they answer different
-questions. `<C-x>` writes to Neovim's state directory: this machine, not
-copied with your config. `snippets_disabled` in `lua/user/config.lua`
-travels with your config and means you never want it anywhere. Where they
-disagree the machine wins for the session, and the health check names the
-snippet and both ways to settle it.
+Every choice is one line in `snippet-policy.json`, in your config
+directory: it travels with your config to every machine, and only the
+picker writes it. In the collections view (`<A-c>`), the same keys switch
+a whole collection: that is how NoetherVim's optional LaTeX sets
+(`acronyms`, `conventions`) go on.
 
-Nothing writes your config file for you; `<C-o>` puts the entry on the
-clipboard with its owner and file already filled in.
+Fill in the file your choices are kept in:
+
+Snippet choices are kept in ___
 
 ## RECAP *recap*
 

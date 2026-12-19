@@ -4,6 +4,43 @@ Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
 where they are listed.
 
+## 2026-12-19
+
+- **Snippets have one manager, and your choices one file.** Which
+  snippets are on is decided by snipdex, a plugin NoetherVim now installs,
+  and every switch in the snippet picker (SearchLeader+cs) is written to
+  `snippet-policy.json` in your config directory, one line per choice, so
+  it travels with your config. The first start converts what you had,
+  once: `snippets_disabled` in `lua/user/config.lua`, the choices the
+  picker kept per machine, and NoetherVim-tex's `snippets = { conventions,
+  acronyms }` option. A notice says what moved; delete `snippets_disabled`
+  and that option afterwards, since neither is read again. The picker's
+  `<C-o>` (copy a config entry) is gone, and so are switches that lasted
+  only a session. `:help noethervim-snippet-model`.
+- **A plugin's snippets work by installing it.** friendly-snippets, or any
+  plugin that ships snippets, is found and loaded with no loader call of
+  yours. Two defaults apply to them: off in tex, where NoetherVim-tex's
+  are, and their autosnippets held back everywhere, since those fire as
+  you type. The collections view (`<A-c>` in the picker) switches either
+  for one plugin; `snippets = { third_party = { ... } }` in
+  `lua/user/config.lua` switches the defaults off. A `from_vscode.lazy_load()`
+  you added for friendly-snippets can go.
+- **Your snippets win on Tab, whatever priority a plugin sets.** A snippet
+  of yours with an explicit `priority` below 1000 used to lose to
+  NoetherVim's and to plugins'; it now wins. NoetherVim's win over
+  plugins'. A plugin snippet that can never win leaves the completion
+  menu. `:checkhealth noethervim` lists your snippets with a low priority.
+- **A copy of a plugin's snippet goes into `LuaSnip/<ft>/<plugin>.lua`**,
+  one file per plugin, rather than into your file for that filetype. Its
+  `replaces(...)` records the original's hash, so an update to the
+  original is noticed: the copy reads `expired`, `<A-d>` shows both,
+  `<A-a>` accepts the new version. Copies you made before keep working
+  and read `untracked` until `<A-a>` records a hash.
+- **The snippet picker has two columns:** state (what Tab and the menu do:
+  `on`, `off`, `hidden`, `shadowed`, `replaced`) and reason (who decided:
+  `you`, `file`, `coll`, `default`, `held`, ...). `:help
+  noethervim-snippet-disable`.
+
 ## 2026-12-15
 
 - **Folding is Neovim's own; nvim-ufo is gone.** Folds come from the

@@ -65,6 +65,8 @@ noethervim-shadowed	noethervim.txt	/*noethervim-shadowed*
 noethervim-snippet-disable	noethervim.txt	/*noethervim-snippet-disable*
 noethervim-snippet-edit	noethervim.txt	/*noethervim-snippet-edit*
 noethervim-snippet-files	noethervim.txt	/*noethervim-snippet-files*
+noethervim-snippet-model	noethervim.txt	/*noethervim-snippet-model*
+noethervim-snippet-policy	noethervim.txt	/*noethervim-snippet-policy*
 noethervim-snippet-reenter	noethervim.txt	/*noethervim-snippet-reenter*
 noethervim-snippet-stop	noethervim.txt	/*noethervim-snippet-stop*
 noethervim-snippets	noethervim.txt	/*noethervim-snippets*
