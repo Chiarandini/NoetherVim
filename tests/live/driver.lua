@@ -67,7 +67,9 @@ function D.environ(extra)
   e.XDG_DATA_HOME = D.data
   -- The driver's own Neovim set these for its children: a Neovim of
   -- another version (--nvim) would load this one's runtime.
-  e.NVIM, e.VIMRUNTIME, e.VIM = nil, nil, nil
+  -- NVIM_LOG_FILE too: Neovim exports its own log's path, and the
+  -- Neovims started here would write into your ~/.local/state/nvim/nvim.log.
+  e.NVIM, e.VIMRUNTIME, e.VIM, e.NVIM_LOG_FILE = nil, nil, nil, nil
   for k, v in pairs(extra or {}) do e[k] = v end
   return e
 end
@@ -344,11 +346,11 @@ function D.start(opts)
   end
   -- `-u NVIM`: started from the driver, tmux would hand its $NVIM on, and
   -- a Neovim that sees one thinks it is nested (flatten.nvim calls back).
-  local line = "env -u NVIM -u VIMRUNTIME -u VIM " .. table.concat(envs, " ") .. " " .. table.concat(vim.tbl_map(vim.fn.shellescape, cmd), " ")
+  local line = "env -u NVIM -u VIMRUNTIME -u VIM -u NVIM_LOG_FILE " .. table.concat(envs, " ") .. " " .. table.concat(vim.tbl_map(vim.fn.shellescape, cmd), " ")
   -- No pipes: the first new-session also starts the tmux server, which
   -- would hold them open, and waiting for the command would never end.
   local tenv = vim.fn.environ()
-  tenv.NVIM, tenv.VIMRUNTIME, tenv.VIM = nil, nil, nil
+  tenv.NVIM, tenv.VIMRUNTIME, tenv.VIM, tenv.NVIM_LOG_FILE = nil, nil, nil, nil
   vim.system(vim.list_extend(vim.deepcopy(D.tmux), { "new-session", "-d", "-s", name, "-x", "160", "-y", "48", line }),
     { stdout = false, stderr = false, env = tenv, clear_env = true }):wait()
   local h = { name = name, sock = sock }
