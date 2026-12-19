@@ -214,7 +214,7 @@ M.FileType = {
 -- Which of the two FileType profiles (see noethervim-filetype-profiles)
 -- claimed this buffer. Off by default: start it with
 --   statusline = { layout = { profile = true } }
--- in lua/user/config.lua, and flip it any time with `<C-w>sf`. Clicking
+-- in lua/config.lua, and flip it any time with `<C-w>sf`. Clicking
 -- reports what the profile actually turned on, read from the live window
 -- so per-buffer toggles ([ow, ]os, ...) show up too.
 

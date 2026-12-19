@@ -1,6 +1,6 @@
 --- The one place NoetherVim reads your configuration.
 ---
---- `get()` returns the table `lua/user/config.lua` returns, read once, or an
+--- `get()` returns the table `lua/config.lua` returns, read once, or an
 --- empty table when the file is missing or the user layer is off. The layer
 --- is off under `NOETHERVIM_NO_USER=1` or `vim.g.noethervim_no_user`: then
 --- nothing of yours is read, and `user_dir()` is nil, so your snippets,
@@ -21,7 +21,7 @@ function M.user_dir()
   return vim.fn.stdpath("config")
 end
 
---- True when `lsp = { [name] = false }` in lua/user/config.lua drops
+--- True when `lsp = { [name] = false }` in lua/config.lua drops
 --- NoetherVim's settings for server `name` (after/lsp/<name>.lua).
 ---@param name string
 ---@return boolean
@@ -43,31 +43,40 @@ local function drop(cfg, path)
   if type(t) == "table" then t[parts[#parts]] = nil end
 end
 
---- `lua/user/config.lua`, or `{}`. A value of the wrong type is left out,
---- so the session runs on the default rather than on a value it cannot
---- use; `validate()` still names it.
+--- `lua/config.lua`, or `{}`. A value of the wrong type is left out, so
+--- the session runs on the default rather than on a value it cannot use;
+--- `validate()` still names it.
+---
+--- Read by path, not required: `config` is a common module name, and
+--- require() would take a plugin's lua/config.lua for yours when you have
+--- none. NoetherVim claims no module name of yours this way.
 ---@return noethervim.UserConfig
 function M.get()
   if cache then return cache end
   cache = {}
-  if M.user_off() then return cache end
-  local ok, loaded = pcall(require, "user.config")
+  local dir = M.user_dir()
+  if not dir then return cache end
+  local path = dir .. "/lua/config.lua"
+  if not vim.uv.fs_stat(path) then return cache end
+  local chunk, err = loadfile(path)
+  local ok, loaded = false, err
+  if chunk then ok, loaded = pcall(chunk) end
   if ok and type(loaded) == "table" then
     cache = vim.deepcopy(loaded)
     type_errors = require("noethervim.config.validate").validate_types(cache)
-    for _, err in ipairs(type_errors) do
-      local path = err:match("^user%.config%.([^:]+):")
-      if path then drop(cache, path) end
+    for _, e in ipairs(type_errors) do
+      local field = e:match("^config%.([^:]+):")
+      if field then drop(cache, field) end
     end
   elseif ok and loaded ~= nil then
-    vim.notify("lua/user/config.lua: expected a table, got " .. type(loaded), vim.log.levels.WARN)
-  elseif not ok and not tostring(loaded):find("module 'user.config' not found", 1, true) then
-    vim.notify("lua/user/config.lua: " .. tostring(loaded), vim.log.levels.WARN)
+    vim.notify("lua/config.lua: expected a table, got " .. type(loaded), vim.log.levels.WARN)
+  elseif not ok then
+    vim.notify("lua/config.lua: " .. tostring(loaded), vim.log.levels.WARN)
   end
   return cache
 end
 
---- What is wrong in `lua/user/config.lua`: type errors, one message per
+--- What is wrong in `lua/config.lua`: type errors, one message per
 --- bad field (each left out of `get()`), and the keys nothing reads (dotted
 --- when nested).
 ---@return string[] errors, string[] unknowns

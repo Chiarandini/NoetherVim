@@ -119,7 +119,7 @@ identifiers.
 ## CHANGING THE LISTS *config*
 
 If a filetype is in the wrong group, move it rather than fighting the
-options. In `lua/user/config.lua`, `profiles` holds all of it, and
+options. In `lua/config.lua`, `profiles` holds all of it, and
 `profiles = false` turns both off:
 
 ~~~ cmd

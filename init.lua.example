@@ -1,4 +1,4 @@
--- noethervim-template-version: 4
+-- noethervim-template-version: 5
 -- NoetherVim user config template.
 -- Copy this file to ~/.config/nvim/init.lua
 --
@@ -10,10 +10,10 @@
 --
 -- This file is just the lazy.nvim bootstrap.  All personal configuration
 -- (colorscheme, statusline style, bundle settings, etc.) lives in
--- lua/user/config.lua -- see :help noethervim-user-config.  The fastest
--- way to scaffold one is `:NoetherVim templates` (also bound to
+-- lua/config.lua -- see :help noethervim-user-config.  The fastest way
+-- to scaffold one is `:NoetherVim templates` (also bound to
 -- SearchLeader+ct, default <Space>ct): pick a template, press <C-y>,
--- and the file is stamped into lua/user/ with a diff prompt first.
+-- and the file is stamped into lua/ with a diff prompt first.
 -- To debug without your overrides:  NOETHERVIM_NO_USER=1 nvim
 
 -- Feel free to delete any comments if they feel like they overcrowd your init.lua
@@ -82,7 +82,7 @@ require("lazy").setup({
 		-- Installs NoetherVim as a lazy plugin and imports all core plugins.
 		-- Update with :Lazy update (or :Lazy sync). All user-facing options
 		-- (colorscheme, statusline, bundle settings, etc.) live in
-		-- lua/user/config.lua.
+		-- lua/config.lua.
 		dev and { dir = dev, name = "NoetherVim", import = "noethervim.core" }
 			or { "Chiarandini/NoetherVim", import = "noethervim.core" },
 
@@ -125,7 +125,7 @@ require("lazy").setup({
 		-- { import = "noethervim.bundles.navigation.harpoon" },        -- fast per-project file marks
 		-- { import = "noethervim.bundles.navigation.flash" },          -- enhanced f/t and / motions
 		-- { import = "noethervim.bundles.navigation.fff" },            -- fff for a project's files and grep
-		--   lighter alternative: drop yorickpeterse/nvim-jump into user/plugins/
+		--   lighter alternative: drop yorickpeterse/nvim-jump into lua/plugins/
 		-- { import = "noethervim.bundles.navigation.projects" },       -- project switcher (snacks.picker)
 		-- { import = "noethervim.bundles.navigation.argmark" },        -- arglist editor and keys
 		-- { import = "noethervim.bundles.navigation.yanky" },          -- yank ring (<C-p>/<C-n> after paste)
@@ -155,14 +155,14 @@ require("lazy").setup({
 		-- { import = "noethervim.bundles.practice.hardtime" },     -- motion habit trainer
 
 		-- ── Your personal plugins & plugin overrides ─────────────────────
-		-- Drop .lua files in lua/user/plugins/ to add new plugins or
-		-- override existing plugin opts.  See templates/user/plugins/example.lua.
+		-- Drop .lua files in lua/plugins/ to add new plugins or
+		-- override existing plugin opts.  See templates/plugins/example.lua.
 		-- Skipped when NOETHERVIM_NO_USER is set, vim.g.noethervim_no_user is
-		-- true, or lua/user/plugins/ holds no .lua file yet.
+		-- true, or lua/plugins/ holds no .lua file yet.
 		not vim.env.NOETHERVIM_NO_USER
 			and not vim.g.noethervim_no_user
-			and vim.fn.glob(vim.fn.stdpath("config") .. "/lua/user/plugins/**/*.lua") ~= ""
-			and { import = "user.plugins" } or nil,
+			and vim.fn.glob(vim.fn.stdpath("config") .. "/lua/plugins/**/*.lua") ~= ""
+			and { import = "plugins" } or nil,
 
 	},
 

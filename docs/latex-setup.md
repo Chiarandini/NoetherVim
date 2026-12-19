@@ -97,7 +97,7 @@ can replace, which is how the shared-bibliography case is expressed: point
 every file in the project at the same one.
 
 ```lua
--- lua/user/plugins/zotero.lua
+-- lua/plugins/zotero.lua
 return {
   { "Chiarandini/snacks-zotero.nvim",
     opts = {
@@ -264,7 +264,7 @@ Adding a motion is an entry in the same table. The `exercises` environment
 that `:exercise` writes has none by default, so:
 
 ```lua
--- lua/user/plugins/noethervim-tex.lua
+-- lua/plugins/noethervim-tex.lua
 return {
   { "Chiarandini/NoetherVim-tex",
     opts = {

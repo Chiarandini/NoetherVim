@@ -19,7 +19,7 @@
 --   1. lua/secrets.lua  (local override, gitignored)
 --   2. Environment variable ($ANTHROPIC_API_KEY, $OPENAI_API_KEY, etc.)
 --
--- To switch provider, override in user/plugins/:
+-- To switch provider, override in lua/plugins/:
 --   { "olimorris/codecompanion.nvim", opts = {
 --       adapter = "openai",   -- or "gemini", "ollama", "copilot", etc.
 --   } }
@@ -34,7 +34,7 @@ return {
 		}) } },
 		cmd = COMMANDS,
 		opts = {
-			-- Default adapter; override via user/plugins/ to switch provider.
+			-- Default adapter; override via lua/plugins/ to switch provider.
 			adapter = "anthropic",
 			strategies = {
 				chat   = { adapter = "anthropic" },

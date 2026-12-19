@@ -2,7 +2,7 @@
 
 Copy-paste snippets for plugins NoetherVim declined to ship, and for
 behaviours it deliberately left off a plugin it does ship. Drop each file
-under `~/.config/nvim/lua/user/plugins/` and restart Neovim.
+under `~/.config/nvim/lua/plugins/` and restart Neovim.
 
 Every entry names a reason the distribution made the choice it did, so you
 can judge whether that reasoning applies to you. That is the bar for being
@@ -16,7 +16,7 @@ a default the distribution defends is not the same as a default nobody
 thought about.
 
 For how `opts` merging works when you adapt these, see
-`templates/user/plugins/example.lua` or `:help noethervim-user-plugins`.
+`templates/plugins/example.lua` or `:help noethervim-user-plugins`.
 
 ## Translation (pantran.nvim)
 
@@ -26,7 +26,7 @@ one plugin with one keymap, and a translation window has little editing
 surface for a text editor.
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/pantran.lua
+-- ~/.config/nvim/lua/plugins/pantran.lua
 return {
     {
         "potamides/pantran.nvim",
@@ -60,11 +60,11 @@ every option in this space needs an account, a subscription, or an API
 key, so the distribution would be picking a vendor on your behalf.
 
 The one thing worth getting right is the `<Tab>` handover. Bind it in
-`lua/user/keymaps.lua` rather than in the spec, so it runs after blink
+`lua/keymaps.lua` rather than in the spec, so it runs after blink
 has installed whichever `completion.style` you chose and shadows it.
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/copilot.lua
+-- ~/.config/nvim/lua/plugins/copilot.lua
 return {
     {
         "zbirenbaum/copilot.lua",
@@ -78,7 +78,7 @@ return {
 ```
 
 ```lua
--- ~/.config/nvim/lua/user/keymaps.lua
+-- ~/.config/nvim/lua/keymaps.lua
 vim.keymap.set("i", "<Tab>", function()
     local ok, suggestion = pcall(require, "copilot.suggestion")
     if ok and suggestion.is_visible() then
@@ -99,7 +99,7 @@ flash's search integration, remote operations, or treesitter selection.
 Worth swapping in if you want the jump motion and none of the rest.
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/nvim-jump.lua
+-- ~/.config/nvim/lua/plugins/nvim-jump.lua
 return {
     {
         "yorickpeterse/nvim-jump",
@@ -123,7 +123,7 @@ personal ones: which model to use, whether to prefetch speculatively, how
 much surrounding code to send.
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/smart-actions.lua
+-- ~/.config/nvim/lua/plugins/smart-actions.lua
 return {
     {
         "Chiarandini/smart-actions.nvim",
@@ -171,7 +171,7 @@ The picker comes from oil-extras, which NoetherVim installs alongside Oil
 the override is a keymap and a call:
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/oil-fuzzy.lua
+-- ~/.config/nvim/lua/plugins/oil-fuzzy.lua
 vim.api.nvim_create_autocmd("FileType", {
     pattern = "oil",
     callback = function(args)
@@ -217,7 +217,7 @@ NoetherVim's to paint; the number column is not. As a personal choice on a
 theme you have already settled, that objection does not apply.
 
 ```lua
--- ~/.config/nvim/lua/user/autocmds.lua
+-- ~/.config/nvim/lua/autocmds.lua
 local ns = vim.api.nvim_create_augroup("user_mode_linenr", { clear = true })
 
 -- Read the colours off the statusline palette so this tracks the theme,

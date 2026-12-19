@@ -12,7 +12,7 @@ local M = {}
 ---
 --- Used to seed a plugin or bundle override with the keys that actually
 --- merge. The quotes are part of the pattern, so a path like
---- `"lua/user/plugins"` cannot match -- only a string whose entire contents
+--- `"lua/plugins"` cannot match -- only a string whose entire contents
 --- are two slash-separated segments.
 ---@param path string
 ---@return string[]
@@ -118,7 +118,7 @@ local function seed_lines(rel, category, upstream, existing, ft)
     if #existing > 0 then return {} end
     lines = { "-- Merged over NoetherVim's " .. rel .. "; a key you set here wins.",
       "-- To start from lspconfig's settings alone instead, set",
-      "-- `lsp = { " .. vim.fn.fnamemodify(rel, ":t:r") .. " = false }` in lua/user/config.lua." }
+      "-- `lsp = { " .. vim.fn.fnamemodify(rel, ":t:r") .. " = false }` in lua/config.lua." }
     for _, line in ipairs(vim.fn.readfile(upstream)) do
       if not line:find("lsp_off(", 1, true) then lines[#lines + 1] = line end
     end
@@ -129,7 +129,7 @@ local function seed_lines(rel, category, upstream, existing, ft)
     vim.list_extend(lines, option_lines(upstream))
   elseif category == "keys" then
     lines[#lines + 1] = "-- Remove any of them here; to drop every key that changes a Vim key,"
-    lines[#lines + 1] = "-- set `keymaps = { remaps = false }` in lua/user/config.lua."
+    lines[#lines + 1] = "-- set `keymaps = { remaps = false }` in lua/config.lua."
     vim.list_extend(lines, key_del_lines(upstream))
   elseif category == "profile" then
     local class = require("noethervim.profiles").class(ft or "")
@@ -158,7 +158,7 @@ function M.override()
   local user_path, category = map_to_user_path(bufpath)
   if not user_path then
     return vim.notify("NoetherVim: nothing of yours stands in for this file; "
-      .. "lua/user/config.lua or after/plugin/ change what it does", vim.log.levels.WARN)
+      .. "lua/config.lua or after/plugin/ change what it does", vim.log.levels.WARN)
   end
 
   local rel = ui.relative(bufpath) --[[@as string]]

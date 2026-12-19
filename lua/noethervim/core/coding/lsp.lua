@@ -140,7 +140,7 @@ return {
 		-- Eager: a server's config is resolved from the lsp/ files on
 		-- 'runtimepath' the first time a buffer asks for it, and a scratch
 		-- buffer can ask before any file is read. Enabling at startup also
-		-- puts `vim.lsp.enable(name, false)` in lua/user/options.lua last.
+		-- puts `vim.lsp.enable(name, false)` in lua/options.lua last.
 		lazy = false,
 		-- :LspStart / :LspStop are gone in 0.12 (superseded by :lsp). For [oL, a
 		-- bare `:lsp enable` enables every config matching the buffer's
@@ -162,7 +162,7 @@ return {
 			},
 
 			-- Buffer-local keys, mapped on LspAttach when the server supports
-			-- the method. `keymaps = { lsp = false }` in lua/user/config.lua
+			-- the method. `keymaps = { lsp = false }` in lua/config.lua
 			-- switches them all off; a buffer key of yours wins.
 			{ "gd",    function() vim.lsp.buf.definition() end,      lsp = "textDocument/definition",     set = "lsp", silent = true, desc = "[g]o to [d]efinition" },
 			{ "gD",    function() vim.lsp.buf.declaration() end,     lsp = "textDocument/declaration",    set = "lsp", silent = true, desc = "[g]o to [D]eclaration" },
@@ -199,7 +199,7 @@ return {
 		-- the entire list (lazy.nvim does not merge arrays).
 		-- `servers` is the enable list. A server whose binary is not
 		-- installed stays idle. Turn one off with vim.lsp.enable(name, false)
-		-- in lua/user/options.lua.
+		-- in lua/options.lua.
 		opts_extend = { "servers" },
 		opts = {
 			servers = {
@@ -337,7 +337,7 @@ return {
 				{ path = "${3rd}/luv/library", words = { "vim%.uv" } },
 				-- Surface noethervim.UserConfig (and any other public
 				-- LuaCATS class under the noethervim.* namespace) in
-				-- lua/user/*.lua so the popup menu shows field docs
+				-- lua/*.lua so the popup menu shows field docs
 				-- and typos are flagged. Gated by `words` so the
 				-- distribution source only loads into lua_ls when
 				-- the buffer actually references it.

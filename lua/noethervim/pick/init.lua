@@ -2,7 +2,7 @@
 --- the rest open a verb by name, and the engine routed to that verb serves
 --- it; snacks serves every verb nothing else claims.
 ---
---- A verb's engine is, in order: `pick.route` in lua/user/config.lua, a
+--- A verb's engine is, in order: `pick.route` in lua/config.lua, a
 --- unit's `route` on NoetherVim's spec, then snacks. An engine is a table of
 --- functions by verb, each called with the verb's opts (`cwd` always set);
 --- one that returns `false` declines, and snacks serves the call instead.
@@ -43,7 +43,7 @@ M.engines = engines
 ---@return string engine, string from
 function M.serving(verb)
   local user = ((require("noethervim.config").get().pick or {}).route or {})[verb]
-  if user then return user, "lua/user/config.lua" end
+  if user then return user, "lua/config.lua" end
   local unit = (require("noethervim")._host.route or {})[verb]
   if unit then return unit, "its bundle" end
   return "snacks", "the default"
@@ -73,7 +73,7 @@ function M.open(verb, opts)
   end
   fn = all.snacks and all.snacks[verb]
   if not fn then
-    vim.notify(('Nothing serves "%s": route it with `pick.route` in lua/user/config.lua, '
+    vim.notify(('Nothing serves "%s": route it with `pick.route` in lua/config.lua, '
       .. "or enable the bundle that does."):format(verb), vim.log.levels.WARN)
     return
   end

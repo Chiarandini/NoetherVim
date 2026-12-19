@@ -8,7 +8,7 @@
 ---
 ---   1. `M.lookup`: the record noethervim.default keeps for every row and
 ---      every write it made, and the script id Neovim keeps for a mapping
----      made while a NoetherVim or `lua/user/` file was being sourced.
+---      made while a NoetherVim file or one of yours was being sourced.
 ---   2. `keymap_sources()`: maps lazy.nvim handler keys to the plugin
 ---      spec file that owns them. Used for `keys = { ... }` entries that
 ---      bypass the wrapper.
@@ -28,7 +28,7 @@ local forms = require("noethervim.inspect.forms")
 
 --- Where a global mapping was made, when that is known exactly: a row or
 --- a write through noethervim.default records its source; a mapping made
---- while a NoetherVim or `lua/user/` file was being sourced carries that
+--- while a NoetherVim file or one of yours was being sourced carries that
 --- file's script id.
 ---@param mode string
 ---@param resolved_lhs string
@@ -141,9 +141,9 @@ function M.origin_of_file(path)
   if bundle then return bundle end
   local root = distro_root()
   if root and vim.startswith(p, vim.fs.normalize(root)) then return "core" end
-  if vim.startswith(p, vim.fs.normalize(vim.fn.stdpath("config") .. "/lua/user")) then
-    return "user"
-  end
+  -- Anywhere in your config directory but init.lua, whose script id the
+  -- plugins lazy.nvim sets up at startup share.
+  if require("noethervim.user_layer").in_config(p) then return "user" end
   return nil
 end
 
@@ -625,7 +625,7 @@ local function project_files()
   local root = distro_root()
   -- Walk user first so user overrides outrank distro-default matches when
   -- both define the same keymap (overrides are the more useful landing).
-  _walk(vim.fn.stdpath("config") .. "/lua/user", files)
+  _walk(vim.fn.stdpath("config") .. "/lua", files)
   if root then _walk(root .. "/lua/noethervim", files) end
   _project_files_cache = files
   return files
@@ -959,7 +959,7 @@ function M.jump(mode, lhs, opts)
 end
 
 --- Map each lazy plugin name to every spec file that declares it, in scan
---- order (distro `plugins/`, then `lua/user/plugins/`, then bundles).
+--- order (distro `plugins/`, then `lua/plugins/`, then bundles).
 ---
 --- A plugin is matched by finding its lazy name as a quoted string in a
 --- spec file, which handles both the common `"user/repo"` form and dev
@@ -979,9 +979,9 @@ function M.plugin_spec_files()
   local root = init and vim.fn.fnamemodify(init, ":h:h:h")
   if not root then return by_plugin end
 
-  -- Collect files: user/plugins/ (flat), core/ and bundles/ (category subdirs).
+  -- Collect files: lua/plugins/ (flat), core/ and bundles/ (category subdirs).
   local files = {}
-  local user = vim.fn.stdpath("config") .. "/lua/user/plugins"
+  local user = vim.fn.stdpath("config") .. "/lua/plugins"
   for name, ftype in vim.fs.dir(user) do
     if (ftype == "file" or ftype == "link") and name:match("%.lua$") then
       files[#files + 1] = vim.fs.joinpath(user, name)

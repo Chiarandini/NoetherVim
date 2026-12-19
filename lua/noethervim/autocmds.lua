@@ -6,7 +6,7 @@
 --  with a single `q` keypress (no macro-recording concern there).
 -- ──────────────────────────────────────────────────────────────
 -- The list lives in noethervim.profiles.classes, with `q_close` from
--- lua/user/config.lua already applied to it.
+-- lua/config.lua already applied to it.
 
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("noethervim_q_close", { clear = true }),

@@ -39,7 +39,7 @@ local function deletion_site(lhs)
   local forms = require("noethervim.inspect.forms").source_forms(lhs)
   local cfg = vim.fn.stdpath("config")
   local files = {}
-  for _, glob in ipairs({ "lua/user/**/*.lua", "plugin/**/*.lua", "after/**/*.lua" }) do
+  for _, glob in ipairs({ "lua/**/*.lua", "plugin/**/*.lua", "after/**/*.lua" }) do
     vim.list_extend(files, vim.fn.globpath(cfg, glob, false, true))
   end
   for _, file in ipairs(files) do
@@ -177,7 +177,7 @@ function M.diff_keymaps(opts)
   -- Refine [CORE] → [USER]: a key is user-owned if either its recorded
   -- source (util.keymap_source.lookup) or the lazy-handler attribution
   -- (lazy `keys = {...}` spec file) places its definition under
-  -- `lua/user/`.
+  -- your config directory.
   local udir_norm = vim.fs.normalize(user_dir())
   local registry = require("noethervim.inspect.source")
   for _, item in ipairs(items) do
@@ -432,7 +432,7 @@ function M.diff_keymaps(opts)
       end
       -- jump_to_keymap consults the registry first, so USER/OVERRIDE
       -- items land in the exact user file+line that registered them --
-      -- not just user/keymaps.lua.
+      -- not just lua/keymaps.lua.
       keymap_source.jump(item.mode, item.lhs,
         { source = item.source, origin = item.origin })
     end,

@@ -5,7 +5,7 @@
 -- buffers are open files. Reaching for a bufferline to manage open
 -- files often signals that a fuzzy-finder or :ls would be a more
 -- effective habit - but if you prefer this workflow, just copy this
--- file to lua/user/plugins/bufferline.lua.
+-- file to lua/plugins/bufferline.lua.
 --
 -- See :help noethervim-tabline-bufferline for more details.
 

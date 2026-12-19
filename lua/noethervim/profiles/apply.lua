@@ -3,7 +3,7 @@
 -- Writing buffers (tex, markdown, gitcommit, ...) get wrap, linebreak,
 -- spell, conceallevel=2 and formatoptions+t, with list chars hidden. Code
 -- buffers get list chars, and spell when `profiles.spell_in_code` is on in
--- lua/user/config.lua (scoped to comments and strings by treesitter's
+-- lua/config.lua (scoped to comments and strings by treesitter's
 -- @spell captures). Filetypes the profiles leave alone, and how to change
 -- the classes: profiles/init.lua.
 --

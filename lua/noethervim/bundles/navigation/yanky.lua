@@ -36,7 +36,7 @@
 --
 -- Storage: the ring is persisted in shada by default, so yank history
 -- survives restarts. To make it session-only, override `ring.storage =
--- "memory"` in lua/user/plugins/yanky.lua.
+-- "memory"` in lua/plugins/yanky.lua.
 
 local SearchLeader = require("noethervim.util").search_leader
 

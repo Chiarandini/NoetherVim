@@ -43,7 +43,7 @@
 --
 -- Customize completion keybindings (see :help noethervim-completion-custom).
 -- Pick the overall Tab philosophy with `completion = { style = ... }` in
--- lua/user/config.lua; use the specs below to change individual keys on top
+-- lua/config.lua; use the specs below to change individual keys on top
 -- of it. Keys you do not name keep whatever that style gave them.
 --
 -- Tab to accept, S-Tab for snippet backward:

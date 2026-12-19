@@ -138,10 +138,10 @@ plugin your user files if you want the default (see the FAQ `Can I disable a plu
 
 ## 6. Create your configuration file
 
-Press `<Space>ct`, highlight `user/config.example.lua`, and press `<C-y>`.
+Press `<Space>ct`, highlight `lua/config.lua`, and press `<C-y>`.
 
 A diff appears showing exactly what will be written. Press `y` or `<CR>` to
-accept it. The new `lua/user/config.lua` opens, with every key commented out,
+accept it. The new `lua/config.lua` opens, with every key commented out,
 so it changes nothing yet.
 
 Read it top to bottom. It is the complete list of what NoetherVim lets you
@@ -199,7 +199,7 @@ override files loaded, and compare your configuration against the defaults.
 
 ## What you have now
 
-A `lua/user/config.lua` you can edit, at least one bundle enabled, and a way to answer
+A `lua/config.lua` you can edit, at least one bundle enabled, and a way to answer
 four questions without leaving the editor: *what is bound* (`<Space>?`), *what
 can I turn on* (`<Space>cb`), *what else can this do* (`:NoetherVim`), and *is
 anything wrong* (`:checkhealth noethervim`).
@@ -219,10 +219,10 @@ For a full overview of Noethervim, see `:help noethervim`
   authority. `:help noethervim-user-plugins` covers the cases specific to
   overriding a plugin the distribution already configures: array-valued opts,
   the function form, adding a trigger without dropping the existing ones.
-- **`vim.keymap.set`.** Every line of `lua/user/keymaps.lua` is a call to it.
+- **`vim.keymap.set`.** Every line of `lua/keymaps.lua` is a call to it.
   `:help vim.keymap.set` is one screen.
 - **Autocommands and their events.** `:help events` lists the moments
-  behaviour can attach to. `lua/user/autocmds.lua` is where it goes.
+  behaviour can attach to. `lua/autocmds.lua` is where it goes.
 
 ## If a step did not work
 
@@ -250,6 +250,6 @@ For a full overview of Noethervim, see `:help noethervim`
 - `:NoetherVim diff keymaps`, `diff options` and `diff autocmds` show what you
   have changed relative to the defaults. This is the fastest way to check
   whether an override took effect.
-- Your configuration lives in `~/.config/nvim/lua/user/`. `<Space>ct` writes a
+- Your configuration lives in `~/.config/nvim/lua/`. `<Space>ct` writes a
   starting template for each file, and `:help noethervim-user-config` explains
   how the layering works.

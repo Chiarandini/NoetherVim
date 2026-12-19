@@ -19,7 +19,7 @@ Table of contents:
 
 ## THE USER DIRECTORY *userdir*
 
-Everything you write lives in `lua/user/`, inside your Neovim config
+Everything you write lives in `lua/`, inside your Neovim config
 directory. Each file has one job, and each is optional.
 
     `config.lua`       the settings NoetherVim's own code reads
@@ -30,7 +30,7 @@ directory. Each file has one job, and each is optional.
     `plugins/`         new plugins, and changes to the ones shipped
 
 NoetherVim runs yours once everything it starts is set up, so yours wins
-by running last. Language server settings live outside `lua/user/`, in
+by running last. Language server settings live outside `lua/`, in
 Neovim's own `after/lsp/`. The full order is in
 [the load order](noethervim-load-order).
 
@@ -44,7 +44,7 @@ Press `<Space>ct`, or run:
     :NoetherVim templates
 ~~~
 
-Highlight `user/config.example.lua` and press `<C-y>`. A diff appears
+Highlight `lua/config.example.lua` and press `<C-y>`. A diff appears
 showing exactly what is about to be written; `y` or `<CR>` accepts, `n`
 rejects, `q` cancels. Nothing is written before you agree to it.
 
@@ -106,7 +106,7 @@ distribution's. Start Neovim with:
     $ NOETHERVIM_NO_USER=1 nvim
 ~~~
 
-Every file in `lua/user/` is skipped. If the problem goes away, it is
+Every file of yours but `init.lua` is skipped. If the problem goes away, it is
 yours; if it stays, it is not. This is the first thing to try and it
 settles the question in one launch. See [toggling](noethervim-toggle).
 
@@ -118,7 +118,7 @@ Three more places worth knowing when something is wrong:
 
 Fill in the variable that skips your own config:
 
-Start Neovim ignoring lua/user/ with ___=1 nvim
+Start Neovim ignoring your config with ___=1 nvim
 
 ## OVERRIDING THE DISTRIBUTION ITSELF *overrides*
 

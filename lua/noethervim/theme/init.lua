@@ -26,7 +26,7 @@ M.DEFAULT = "gruvbox"
 ---@type "config"|"persisted"|"default"|"fallback"|"call"|nil
 M.source = nil
 
---- Scheme named in `lua/user/config.lua` that could not be loaded.
+--- Scheme named in `lua/config.lua` that could not be loaded.
 ---@type string|nil
 M.missing = nil
 
@@ -138,7 +138,7 @@ function M.missing_remedy()
     return ("%s not installed (an install failed or was cut short); `:Lazy install` retries.")
       :format(missing == 1 and "a plugin is" or (missing .. " plugins are"))
   end
-  return "enable the ui.colorscheme bundle, or add the plugin to lua/user/plugins/."
+  return "enable the ui.colorscheme bundle, or add the plugin to lua/plugins/."
 end
 
 ---readable account of the active scheme and what set it.
@@ -146,8 +146,8 @@ end
 ---@return string
 function M.status()
   local from = ({
-    config    = "colorscheme in lua/user/config.lua",
-    persisted = "picked interactively; overrides lua/user/config.lua",
+    config    = "colorscheme in lua/config.lua",
+    persisted = "picked interactively; overrides lua/config.lua",
     default   = "distribution default",
     fallback  = "distribution default, after the requested scheme failed to load",
     call      = "applied by noethervim.theme.apply()",
@@ -215,7 +215,7 @@ local function apply_tweaks()
 end
 
 --- Register highlight overrides that persist across colorscheme changes.
---- Call from lua/user/highlights.lua or anywhere after setup.
+--- Call from lua/highlights.lua or anywhere after setup.
 ---@param tweaks table<string, vim.api.keyset.highlight>
 function M.tweak(tweaks)
   _tweaks = vim.tbl_deep_extend("force", _tweaks, tweaks)

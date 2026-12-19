@@ -5,7 +5,7 @@
 ---   classes()  every filetype with a class of its own, `false` for one
 ---              left alone on purpose
 ---
---- `profiles = false` in lua/user/config.lua turns both profiles off;
+--- `profiles = false` in lua/config.lua turns both profiles off;
 --- `profiles = { classes = { [ft] = "writing" | "code" | false } }` moves or
 --- removes one filetype.
 

@@ -1,4 +1,4 @@
---- The user layer: your `lua/user/{options,keymaps,autocmds,highlights}.lua`.
+--- The user layer: your `lua/{options,keymaps,autocmds,highlights}.lua`.
 ---
 --- Sourced from `after/plugin/noethervim.lua`, so they run once every start
 --- plugin has been configured, and before your own `after/plugin/` files.
@@ -24,14 +24,14 @@ function M.run()
   local dir = require("noethervim.config").user_dir()
   if not dir then return end
   for _, name in ipairs(M.FILES) do
-    local path = dir .. "/lua/user/" .. name .. ".lua"
+    local path = dir .. "/lua/" .. name .. ".lua"
     if vim.uv.fs_stat(path) then
       paths[real(path)] = true
       local ok, err = pcall(vim.cmd.source, vim.fn.fnameescape(path))
       if ok then
         table.insert(nv._user_modules, name)
       else
-        vim.notify("lua/user/" .. name .. ".lua: " .. tostring(err), vim.log.levels.WARN)
+        vim.notify("lua/" .. name .. ".lua: " .. tostring(err), vim.log.levels.WARN)
       end
     end
   end

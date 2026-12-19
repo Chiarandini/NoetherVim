@@ -3,11 +3,12 @@
 --
 --   nvim --headless -l tools/lint-layers.lua
 --
--- R5   No distro module requires `user.*` except the config ingress
---      (lua/noethervim/config/init.lua) and the user-file loader in init.lua, and
---      none builds a path from stdpath("config") outside the ingress, the
---      loader and read-only tooling. Under NOETHERVIM_NO_USER nothing of the
---      user's may be read, and the ingress is what knows that.
+-- R5   No distro module requires one of the user's files (USER_MODULES): the
+--      config ingress (lua/noethervim/config/init.lua) reads lua/config.lua by
+--      path, and the user layer sources the hook files. None builds a path
+--      from stdpath("config") outside the ingress, the loader and read-only
+--      tooling. Under NOETHERVIM_NO_USER nothing of the user's may be read,
+--      and the ingress is what knows that.
 -- SRC  The files setup() runs with :source are never required: a require
 --      would run them a second time, unsigned.
 -- R7   A `config` function that calls setup() passes it the spec's opts, so
@@ -28,7 +29,7 @@
 -- R4   lib/<unit>/ is required only from that unit (core/*/<unit>.lua or
 --      bundles/*/<unit>.lua, underscores for hyphens) and lib/<unit>/ itself.
 -- R10  Unit names (file names under core/ and bundles/) are unique across
---      both trees: a user's lua/user/plugins/<name>.lua names one unit.
+--      both trees: a user's lua/plugins/<name>.lua names one unit.
 -- TEX  No code outside the latex bundle (bundles/languages/latex.lua and
 --      lib/latex/) names VimTeX: the flagship reaches core only through the
 --      contracts every bundle has (rows, segments, `g`, fragments), so it
@@ -42,6 +43,12 @@ local lua_dir = root .. "/lua/noethervim"
 local SOURCED = {
   "options", "keymaps", "autocmds", "theme.highlights", "commands",
   "toggles.options", "default.broker", "keymaps.apply", "profiles.apply",
+}
+
+-- The modules of a user's config that NoetherVim reads, by their top-level
+-- name: lua/config.lua, the hook files and lua/plugins/.
+local USER_MODULES = {
+  config = true, options = true, keymaps = true, autocmds = true, highlights = true, plugins = true,
 }
 
 -- Modules allowed to read the user's tree: the ingress, the loader, and
@@ -127,8 +134,10 @@ for _, rel in ipairs(files()) do
 
     -- R5
     if not tree_ok then
-      if code:find("require%s*%(?%s*[\"']user%.") or code:find("[\"']user%.[\"']%s*%.%.") then
-        hit(rel, i, "R5", "reads a user module; go through require(\"noethervim.config\")")
+      for _, mod in ipairs(required(code)) do
+        if USER_MODULES[mod:match("^[^.]+")] then
+          hit(rel, i, "R5", mod .. ": reads a user module; go through require(\"noethervim.config\")")
+        end
       end
       if code:find("stdpath%(%s*[\"']config[\"']%s*%)") then
         hit(rel, i, "R5", "builds a path into the user's config; use require(\"noethervim.config\").user_dir()")
@@ -169,7 +178,7 @@ for _, rel in ipairs(files()) do
         if is_unit or lib_owner then
           hit(rel, i, "R1", mod .. ": the runtime requires no unit")
         elseif not sub and mod ~= "noethervim" and not vim.startswith(mod, "lazy.core.")
-          and not vim.startswith(mod, "vim.") and not vim.startswith(mod, "user.")
+          and not vim.startswith(mod, "vim.") and not USER_MODULES[mod:match("^[^.]+")]
           and not plugin_ok(rel, mod) then
           hit(rel, i, "R1", mod .. ": the runtime reaches plugins through their units (or R1_PLUGINS, with a reason)")
         end

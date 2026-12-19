@@ -2,9 +2,10 @@
 --- Called as the `config` function of the NoetherVim lazy plugin spec,
 --- first among the start plugins.
 ---
---- Your hook files in lua/user/ run later, from after/plugin/noethervim.lua
---- (noethervim.user_layer). Set NOETHERVIM_NO_USER=1 or
---- vim.g.noethervim_no_user to skip them (useful for debugging).
+--- Your hook files (lua/options.lua and the rest) run later, from
+--- after/plugin/noethervim.lua (noethervim.user_layer). Set
+--- NOETHERVIM_NO_USER=1 or vim.g.noethervim_no_user to skip them (useful
+--- for debugging).
 ---
 --- See init.lua.example for the recommended user setup pattern.
 --- See :help noethervim-user-config for the override system.
@@ -151,7 +152,7 @@ M._host = {}
 --- Initialize NoetherVim. Called from the lazy.nvim `config` callback
 --- of the NoetherVim plugin spec, first among the start plugins.
 ---
---- All user-facing configuration lives in `lua/user/config.lua`, read
+--- All user-facing configuration lives in `lua/config.lua`, read
 --- through `noethervim.config`. See |noethervim-user-config|.
 ---@param opts? noethervim.HostOpts  the NoetherVim spec's merged opts
 function M.setup(opts)
@@ -195,7 +196,7 @@ function M.setup(opts)
     vim.notify("noethervim.setup: " .. err, vim.log.levels.WARN)
   end
   if #unknowns > 0 then
-    vim.notify("lua/user/config.lua: nothing reads " .. table.concat(unknowns, ", ")
+    vim.notify("lua/config.lua: nothing reads " .. table.concat(unknowns, ", ")
       .. " (a typo, or a key renamed in an update: NEWS.md lists those)", vim.log.levels.WARN)
   end
 
@@ -266,7 +267,7 @@ function M.setup(opts)
   -- (SearchLeader+C) is a core keymap, so a pick made there has to survive a
   -- restart whether or not the colorscheme bundle is enabled; a picker whose
   -- result silently evaporates is worse than no picker. The cost is that the
-  -- saved pick shadows `colorscheme` in lua/user/config.lua -- reported by
+  -- saved pick shadows `colorscheme` in lua/config.lua -- reported by
   -- :checkhealth noethervim, and switched off with
   -- `colorscheme_persistence = false`.
   local cs = require("noethervim.theme")

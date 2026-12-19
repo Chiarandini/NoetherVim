@@ -1,6 +1,6 @@
 -- Personal highlight overrides for NoetherVim.
--- Copy this file to lua/user/highlights.lua and uncomment/add the lines you want.
--- lua/user/highlights.lua lives in your config, not in the distribution:
+-- Copy this file to lua/highlights.lua and uncomment/add the lines you want.
+-- lua/highlights.lua lives in your config, not in the distribution:
 -- `git pull` and `:Lazy update` never touch it.
 --
 -- This file runs AFTER the colorscheme is applied, so your overrides

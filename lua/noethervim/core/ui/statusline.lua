@@ -127,7 +127,7 @@ return {
 
       -- A statusline, tabline or winbar you set yourself is not handed to
       -- heirline (noethervim.default reads who set each option), nor one
-      -- `bars` in lua/user/config.lua switches off.
+      -- `bars` in lua/config.lua switches off.
       local claimed = require("noethervim.default").claimed
       local function bar(name, component)
         if claimed(name) or not nv_sl.bar(name) then return nil end

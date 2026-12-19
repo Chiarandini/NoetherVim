@@ -1,14 +1,14 @@
 --- Records what each user override was written against, and reports the ones
 --- whose upstream file has since changed.
 ---
---- An override in `lua/user/` shadows a distribution file. When that file
+--- An override in your config shadows a distribution file. When that file
 --- later changes, the override keeps winning and there is nothing to notice:
 --- a fix lands upstream, the user never sees it, and the bug they report does
 --- not reproduce anywhere else.
 ---
 --- WHERE THE RECORD LIVES
 --- In `stdpath('state')/noethervim/override-base.json`, not in the override
---- itself. Files under `lua/user/` belong to the user; writing a marker
+--- itself. Files in your config directory belong to the user; writing a marker
 --- comment into one would make a machine-readable format part of a file they
 --- are free to rewrite, reformat or strip comments from, and would quietly
 --- stop working when they did. State that NoetherVim owns belongs in the

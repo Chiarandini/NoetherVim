@@ -10,7 +10,7 @@
 -- Every key here is a row (keymaps/rows.lua): mapped once, unless a mapping
 -- of yours is already on it. `set = "remaps"` marks a key that changes what
 -- one of Vim's or Neovim's own keys does; `keymaps = { remaps = false }` in
--- lua/user/config.lua leaves all of those alone.
+-- lua/config.lua leaves all of those alone.
 local map = require("noethervim.keymaps.rows").map
 
 -- ──────────────────────────────────────────────────────────────
@@ -269,8 +269,8 @@ map("n", "-",
   { set = "remaps", silent = true, desc = "highlight word under cursor" })
 
 -- Path/file utilities (cp, cm, gp) removed from core -- they shadow Vim's
--- c+p / c+m / g+p operator sequences. See templates/user/keymaps.example.lua
--- or add them to your lua/user/keymaps.lua
+-- c+p / c+m / g+p operator sequences. See templates/keymaps.example.lua
+-- or add them to your lua/keymaps.lua
 
 -- gz / gZ: the case operators Vim is missing. `gu`, `gU` and `g~` cover
 -- lower, upper and toggle; neither raises just the leading letter.

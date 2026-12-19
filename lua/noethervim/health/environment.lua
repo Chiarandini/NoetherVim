@@ -69,7 +69,7 @@ local function terminal()
         h.ok("termguicolors is on")
       else
         h.warn("termguicolors is off -- the colorscheme will be approximated to 256 colours",
-          { "Set vim.o.termguicolors = true in lua/user/options.lua if your terminal supports 24-bit colour" })
+          { "Set vim.o.termguicolors = true in lua/options.lua if your terminal supports 24-bit colour" })
       end
 
       -- Shift+Enter as a distinct key. NoetherVim binds <S-CR> (smart-enter

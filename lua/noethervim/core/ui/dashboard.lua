@@ -36,7 +36,7 @@ local function _header()
 	return vim.o.columns >= 87 and _wordmark or _wordmark_narrow
 end
 
---- `dashboard.icons` from lua/user/config.lua: `true` keeps each entry's
+--- `dashboard.icons` from lua/config.lua: `true` keeps each entry's
 --- icon, a table keeps them and puts yours in by entry key, anything else
 --- drops the icon column. Off by default: the glyphs need a Nerd Font, and
 --- a menu of keys and names reads the same without one.
@@ -62,7 +62,7 @@ return {
 		"folke/snacks.nvim",
 		opts = {
 			-- `opts = { dashboard = { enabled = false } }` on snacks in
-			-- lua/user/plugins/ turns it off. See :help noethervim-dashboard.
+			-- lua/plugins/ turns it off. See :help noethervim-dashboard.
 			dashboard = {
 				enabled = true,
 				preset = {

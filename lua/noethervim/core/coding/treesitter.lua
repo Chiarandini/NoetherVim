@@ -125,7 +125,7 @@ return {
 			if opts.textobjects ~= nil then
 				vim.notify("NoetherVim: nvim-treesitter's `opts.textobjects` is no longer read: the text objects are NoetherVim keys. "
 					.. "Drop one with `keys = { { \"ac\", false } }` on textobjects-extras.nvim, "
-					.. "or all of them with `keymaps = { textobjects = false }` in lua/user/config.lua; "
+					.. "or all of them with `keymaps = { textobjects = false }` in lua/config.lua; "
 					.. "lookahead and selection_modes are textobjects-extras' own `opts`. "
 					.. "See :help noethervim-textobjects", vim.log.levels.WARN)
 			end
@@ -261,7 +261,7 @@ return {
 	-- Selecting and swapping text objects. Its options are its own `opts`;
 	-- its keys are NoetherVim rows (OBJECT_ROWS above). Turn one off with
 	-- `keys = { { "af", false } }` on this spec, or all of them with
-	-- `keymaps = { textobjects = false }` in lua/user/config.lua.
+	-- `keymaps = { textobjects = false }` in lua/config.lua.
 	{
 		"Chiarandini/textobjects-extras.nvim",
 		lazy = true,

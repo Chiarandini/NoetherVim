@@ -15,7 +15,7 @@ local edit_opts
 
 --- argmark changes the arglist silently, which reads as nothing happening.
 --- Say what changed, through the same channel as the toggles
---- (`toggle_feedback` in lua/user/config.lua).
+--- (`toggle_feedback` in lua/config.lua).
 local function arglist_size(verb)
 	return function()
 		return ("arglist: %s (%d file%s)"):format(verb, vim.fn.argc(), vim.fn.argc() == 1 and "" or "s")

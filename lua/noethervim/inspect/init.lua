@@ -38,11 +38,11 @@ function M.jump_to_keymap(mode, lhs, opts) return require("noethervim.inspect.so
 local subcommand_descriptions = {
   files             = "Browse NoetherVim source files",
   grep              = "Live grep over NoetherVim source",
-  user              = "Browse files in lua/user/",
+  user              = "Browse your config's lua/ files",
   plugins           = "Browse installed plugins",
   bundles           = "Bundle picker (<C-y> enable, <C-x> disable)",
   snippets          = "Snippet picker (<C-x> off, <C-y> on, <C-e> edit); `snippets changed`: only what a choice of yours changed; `snippets collections`: the collections view",
-  templates         = "Write user-config templates into lua/user/ (<C-y>)",
+  templates         = "Write user-config templates into lua/ (<C-y>)",
   ["keymap-guide"]  = "Keymap namespace reference buffer",
   status            = "Show which user override files are loaded",
   diff              = "Compare overrides vs distro defaults (keymaps / options / autocmds / module)",

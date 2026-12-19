@@ -6,7 +6,7 @@ A Neovim distribution with a minimal abstraction layer, where LaTeX gets the sam
 
 Everything you'd expect is configured out of the box: completion (blink.cmp), diagnostics, formatters, treesitter, and aggressive lazy-loading for a fast startup. Debugging, testing, git UIs and language-specific tooling are opt-in bundles.
 
-The distro is opinionated, but anything and everything can be overridden through `lua/user/`; in fact the distro's architecture prioritizes easy overriding (see [Configuration](#configuration)).
+The distro is opinionated, but anything and everything can be overridden from your own config directory; in fact the distro's architecture prioritizes easy overriding (see [Configuration](#configuration)).
 
 It is named after [Emmy Noether](https://en.wikipedia.org/wiki/Emmy_Noether), whose name also happens to contain *nvim* - *noether**Vim***.
 
@@ -46,7 +46,7 @@ spec and bundle leads with a header comment describing what it configures.
 `<CR>` on a row of the keymap guide jumps to the line that defined it.
 
 - **Overriding is scaffolded and checked.** `:NoetherVim templates` writes
-starting points into `lua/user/`, and `:NoetherVim override` seeds one with the
+starting points into `lua/`, and `:NoetherVim override` seeds one with the
 upstream spec's repo strings as commented stubs. `diff keymaps`, `diff options`
 and `diff autocmds` mark which entries a user config has changed, and
 `:checkhealth noethervim` flags any override whose upstream file has moved on.
@@ -118,7 +118,7 @@ actually enabled, and every bundle file lists its own requirements in its
 header. A bundle you enabled that cannot work without a missing tool also
 says so, once a session, where it matters: `latexmk` on the first `.tex`
 file, `gh` when Neovim starts with no file to open. `tool_warnings` in
-`lua/user/config.lua` silences it.
+`lua/config.lua` silences it.
 
 <details>
 <summary>Bundles: extra tooling</summary>
@@ -190,7 +190,7 @@ changes land without deprecation periods; [NEWS.md](NEWS.md) lists each one with
 ### Migrating from an existing config
 
 Once you're running, you can bring over your personal settings:
-- **Plugins**: add lazy.nvim specs to `lua/user/plugins/` (see [Configuration](#configuration))
+- **Plugins**: add lazy.nvim specs to `lua/plugins/` (see [Configuration](#configuration))
 - **Options/keymaps/autocmds**: check what the distro defaults to before re-adding (type
   `:NoetherVim diff {keymaps/options}` to check out the distro's keymaps)
 - **LSP configs**: NoetherVim configures servers through `lua/noethervim/lsp/`; if you had custom server settings, look there first
@@ -202,7 +202,7 @@ Quick crash course: the following are important files/locations for any Neovim s
 | Path | Contents |
 |---|---|
 | `~/.config/nvim/init.lua` | Neovim's entry point that bootstraps your personal config |
-| `~/.config/nvim/lua/user/` | Your plugin specs, option/keymap/autocmd overrides |
+| `~/.config/nvim/lua/` | Your plugin specs, option/keymap/autocmd overrides |
 | `~/.config/nvim/lazy-lock.json` | Your pinned plugin versions |
 | `~/.local/state/nvim/` | Shada (command/search history, marks, registers), undo history, sessions, views |
 | `~/.local/share/nvim/site/spell/` | Custom spell additions |
@@ -213,7 +213,7 @@ Everything else under `~/.local/share/nvim/` and `~/.cache/nvim/` is installed o
 ```bash
 rm -rf ~/.local/share/nvim ~/.cache/nvim
 ```
-This wipes installed plugins (lazy.nvim, NoetherVim, everything else), Mason-managed LSP servers and formatters, and all caches. Your `init.lua`, `lua/user/`, and editing state (history, undo, sessions) stay intact. Next launch re-bootstraps and reinstalls everything from scratch.
+This wipes installed plugins (lazy.nvim, NoetherVim, everything else), Mason-managed LSP servers and formatters, and all caches. Your `init.lua`, `lua/`, and editing state (history, undo, sessions) stay intact. Next launch re-bootstraps and reinstalls everything from scratch.
 
 
 **To reset the distribution and editing state**
@@ -281,10 +281,10 @@ All bundles are opt-in - the core is fully functional with none enabled. See [Bu
 
 ### Adding your own plugins
 
-Drop plugin specs in `~/.config/nvim/lua/user/plugins/`. Any `.lua` file there is auto-imported by lazy.nvim. To override an existing plugin's settings, use the same repository string - lazy.nvim deep-merges `opts` automatically:
+Drop plugin specs in `~/.config/nvim/lua/plugins/`. Any `.lua` file there is auto-imported by lazy.nvim. To override an existing plugin's settings, use the same repository string - lazy.nvim deep-merges `opts` automatically:
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/snacks.lua
+-- ~/.config/nvim/lua/plugins/snacks.lua
 return {
     { "folke/snacks.nvim",
       opts = { picker = { layout = { preset = "vertical" } } },
@@ -298,7 +298,7 @@ Plugins deliberately left out of the distribution (AI completion, translation, A
 
 ### Overriding options, keymaps, and more
 
-NoetherVim runs these files from `~/.config/nvim/lua/user/` once every plugin it starts is set up, so a value in them wins. Create any you need:
+NoetherVim runs these files from `~/.config/nvim/lua/` once every plugin it starts is set up, so a value in them wins. Create any you need:
 
 | File | What it overrides |
 |---|---|
@@ -310,7 +310,7 @@ NoetherVim runs these files from `~/.config/nvim/lua/user/` once every plugin it
 
 Language server settings go in Neovim's own `after/lsp/<server>.lua`, which is merged over NoetherVim's settings for that server.
 
-Template files are provided in `templates/user/` in the installed distro - copy the ones you want and uncomment the relevant lines. The fastest way to grab one is `:NoetherVim templates` (or SearchLeader+ct): pick a template and press `<C-y>` to write it into `lua/user/`. A diff prompt shows the change first, `y` or `<CR>` accepts, and the new file opens for editing.
+Template files are provided in `templates/` in the installed distro - copy the ones you want and uncomment the relevant lines. The fastest way to grab one is `:NoetherVim templates` (or SearchLeader+ct): pick a template and press `<C-y>` to write it into `lua/`. A diff prompt shows the change first, `y` or `<CR>` accepts, and the new file opens for editing.
 
 Your config ends up laid out like this:
 
@@ -320,13 +320,12 @@ Your config ends up laid out like this:
 ├── after/
 │   └── lsp/                ← per-server LSP settings
 └── lua/
-    └── user/
-        ├── plugins/        ← your plugins and opts overrides on distro plugins
-        ├── options.lua     ← vim.o / vim.g overrides
-        ├── keymaps.lua     ← keymap overrides and additions
-        ├── autocmds.lua    ← autocommand additions
-        ├── highlights.lua  ← highlight overrides (runs after colorscheme)
-        └── config.lua      ← data table (vault paths, filetype lists, flags)
+    ├── plugins/            ← your plugins and opts overrides on distro plugins
+    ├── options.lua         ← vim.o / vim.g overrides
+    ├── keymaps.lua         ← keymap overrides and additions
+    ├── autocmds.lua        ← autocommand additions
+    ├── highlights.lua      ← highlight overrides (runs after colorscheme)
+    └── config.lua          ← data table (vault paths, filetype lists, flags)
 ```
 
 For the full override system reference, see `:help noethervim-user-config`.

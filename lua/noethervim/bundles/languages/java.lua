@@ -23,7 +23,7 @@
 -- `require("jdtls").start_or_attach(config)` and expects the config to call it
 -- per Java buffer. That call lives in this bundle's `config` below.
 --
--- Override settings in user/plugins/:
+-- Override settings in lua/plugins/:
 --   { "mfussenegger/nvim-jdtls", opts = { settings = { java = { ... } } } }
 
 --- Build the jdtls client config for the current buffer.

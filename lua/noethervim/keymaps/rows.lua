@@ -18,7 +18,7 @@
 ---     Neovim's own default mappings is replaced as usual
 ---   - its owner plugin is not in the spec, or its spec says `{ lhs, false }`
 ---   - its `set` (or one of them) is switched off: `keymaps = { remaps =
----     false }` in lua/user/config.lua
+---     false }` in lua/config.lua
 ---
 --- Buffer rows map buffer-local keys: `ft` rows on FileType for their
 --- filetype, `profile` rows on FileType for their profile, `lsp` rows on
@@ -184,7 +184,7 @@ function M.off(row, mode)
   if type(sets) == "table" then
     for _, set in ipairs(list(row.set)) do
       if sets[set] == false then
-        return "set `" .. set .. "` is off in lua/user/config.lua"
+        return "set `" .. set .. "` is off in lua/config.lua"
       end
     end
   end

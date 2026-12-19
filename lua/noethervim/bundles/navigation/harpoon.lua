@@ -18,7 +18,7 @@
 --
 -- Direct mark jumps (1-4) are intentionally unbound in the distro because
 -- <C-number> is not reliably delivered by all terminal emulators. Add in
--- lua/user/plugins/:
+-- lua/plugins/:
 --   local h = require("harpoon"):list()
 --   vim.keymap.set("n", "<M-1>", function() h:select(1) end)
 

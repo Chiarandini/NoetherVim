@@ -76,10 +76,10 @@ return {
   ["noethervim-05-your-config"] = {
     { "The template picker is ___",
       "The template picker is <Space>ct" },
-    { "Start Neovim ignoring lua/user/ with ___=1 nvim",
-      "Start Neovim ignoring lua/user/ with NOETHERVIM_NO_USER=1 nvim" },
+    { "Start Neovim ignoring your config with ___=1 nvim",
+      "Start Neovim ignoring your config with NOETHERVIM_NO_USER=1 nvim" },
     { "The directory your own configuration lives in: ___",
-      "The directory your own configuration lives in: lua/user/" },
+      "The directory your own configuration lives in: lua/" },
     { "The picker that writes a starting template: ___",
       "The picker that writes a starting template: <Space>ct" },
     { "The picker that shows whether your keymap override took: ___",

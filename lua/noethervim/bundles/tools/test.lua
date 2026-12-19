@@ -23,7 +23,7 @@
 -- already opted into the language.
 --
 -- To add an adapter for a language with no bundle, append to `adapters` from
--- lua/user/plugins/, using the function form of `opts` so the `require` runs
+-- lua/plugins/, using the function form of `opts` so the `require` runs
 -- at load time rather than while specs are collected:
 --
 --   { "nvim-neotest/neotest",

@@ -20,7 +20,7 @@
 -- zero. Disk cost is not: the nine total ~18MB (kanagawa 6.0MB, tokyonight
 -- 3.6MB, nightfox 2.5MB, catppuccin 2.3MB), which is why they are opt-in.
 --
--- The persisted pick takes priority over `colorscheme` in lua/user/config.lua.
+-- The persisted pick takes priority over `colorscheme` in lua/config.lua.
 -- `:checkhealth noethervim` reports which of the two is in force. To make the
 -- config file authoritative again, set `colorscheme_persistence = false`.
 

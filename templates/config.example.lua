@@ -1,18 +1,17 @@
 -- noethervim-template-version: 2
 -- Personal configuration for NoetherVim.
 -- The fastest way to install this template is `:NoetherVim templates` (or
--- SearchLeader+ct, default <Space>ct): pick `user/config.example.lua` and
--- press <C-y> to write it into lua/user/config.lua. You can also copy
--- it manually if you prefer.
--- lua/user/config.lua lives in your config, not in the distribution:
+-- SearchLeader+ct, default <Space>ct): pick `lua/config.lua` and
+-- press <C-y> to write it. You can also copy it manually if you prefer.
+-- lua/config.lua lives in your config, not in the distribution:
 -- `git pull` and `:Lazy update` never touch it.
 --
 -- Any key left nil (or absent) falls back to the distro default.
 --
 -- This file covers what the distribution itself lets you change. Other
 -- settings have their own home:
---   lua/user/options.lua   anything with a vim.o / vim.opt equivalent
---   lua/user/plugins/      anything a plugin exposes through `opts`
+--   lua/options.lua        anything with a vim.o / vim.opt equivalent
+--   lua/plugins/           anything a plugin exposes through `opts`
 --   init.lua (vim.g.*)     leaders and the auto-install opt-out, which have
 --                          to be set before plugins load
 --
@@ -28,7 +27,7 @@ return {
     -- ── Colorscheme ───────────────────────────────────────────────────────────
     -- Colorscheme applied during setup(). Defaults to "gruvbox", the only
     -- scheme the distro ships; enable the ui.colorscheme bundle for
-    -- nine more. Alternatively, install your preferred colorscheme under /user/plugins
+    -- nine more. Alternatively, install your preferred colorscheme under lua/plugins/
     -- Setting one that is not installed warns on startup and falls
     -- back to gruvbox rather than leaving you on Neovim's built-in default.
     -- Completion inside the quotes lists every scheme currently installed,
@@ -46,7 +45,7 @@ return {
 
     -- ── Statusline ────────────────────────────────────────────────────────────
     -- To replace the statusline, tabline and winbar (lualine, mini.statusline,
-    -- ...), switch heirline off in lua/user/plugins/:
+    -- ...), switch heirline off in lua/plugins/:
     --     { "rebelot/heirline.nvim", enabled = false }
     -- Segments from bundles (VimTeX's compile state, ...) still answer
     -- require("noethervim.statusline").text(id) for whatever replaces it.
@@ -133,7 +132,7 @@ return {
     -- AI completion (Copilot / Codeium / supermaven) is NOT bundled -- each
     -- needs an account or API key, so the distro does not pick one for you.
     -- When you add one, bind its accept-word action to Tab inside
-    -- lua/user/keymaps.lua AFTER blink loads; it will shadow whatever the
+    -- lua/keymaps.lua AFTER blink loads; it will shadow whatever the
     -- chosen style does for Tab. Full spec + keymap in
     -- docs/user-config-examples.md. Minimal sketch:
     --
@@ -151,13 +150,13 @@ return {
     -- bracket pairing while you type and is configured separately.
     --
     -- To remap individual completion keys (C-y, C-n/C-p, C-Space, etc.) drop a
-    -- spec into lua/user/plugins/ that overrides blink.cmp's `opts.keymap`.
+    -- spec into lua/plugins/ that overrides blink.cmp's `opts.keymap`.
     -- See :help noethervim-completion-custom for ready-to-copy snippets.
 
     -- ── Filetype profiles ─────────────────────────────────────────────────────
     -- A value you set for a buffer always beats the profiles: after/ftplugin,
     -- a FileType autocmd, a modeline, :setlocal, ]os. So does a global
-    -- spell, conceallevel or list in lua/user/options.lua; prose wraps
+    -- spell, conceallevel or list in lua/options.lua; prose wraps
     -- whatever your global wrap says. `profiles = false` turns both off.
     -- profiles = {
     --     -- Move a filetype to "writing" or "code", or leave it alone with
@@ -171,7 +170,7 @@ return {
     --     -- Spellcheck in code buffers, scoped to comments and strings via
     --     -- treesitter @spell captures (identifiers are NOT spellchecked).
     --     -- `[os` / `]os` still toggle per buffer. For CamelCase splitting,
-    --     -- add vim.opt.spelloptions:append("camel") to lua/user/options.lua.
+    --     -- add vim.opt.spelloptions:append("camel") to lua/options.lua.
     --     spell_in_code = true,
     --
     --     -- Where completion waits for C-Space (or an LSP trigger character
@@ -225,7 +224,7 @@ return {
     -- ...): with it off, those keys do what Vim does and the additions stay.
     -- `lsp` is the keys mapped when a language server attaches (gd, gD,
     -- <F2>, ...). `textobjects` is the treesitter text objects and swaps
-    -- (af, ac, >A, ]i, ...). A single key is lua/user/keymaps.lua's job.
+    -- (af, ac, >A, ]i, ...). A single key is lua/keymaps.lua's job.
     -- keymaps = { remaps = false },
 
 
@@ -233,7 +232,7 @@ return {
     -- NoetherVim's settings for a server live in its after/lsp/<name>.lua, and
     -- yours in your own after/lsp/<name>.lua merge over them. `false` drops
     -- NoetherVim's for that server, leaving lspconfig's and yours. To stop a
-    -- server, use vim.lsp.enable(name, false) in lua/user/options.lua.
+    -- server, use vim.lsp.enable(name, false) in lua/options.lua.
     -- lsp = { lua_ls = false },
 
 

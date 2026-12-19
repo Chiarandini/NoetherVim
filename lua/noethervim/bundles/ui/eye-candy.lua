@@ -13,7 +13,7 @@
 --   nvim-scrollbar:         side scrollbar with LSP diagnostics overlay
 --
 -- Turn drop.nvim off with { "folke/drop.nvim", enabled = false } in
--- lua/user/plugins/.
+-- lua/plugins/.
 
 return {
 	{

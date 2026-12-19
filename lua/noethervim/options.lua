@@ -92,7 +92,7 @@ opt.listchars = "tab:→ ,trail:·,nbsp:␣,extends:›,precedes:‹"
 -- runs after this file and takes precedence. The values here are the fallback
 -- for buffers whose ftplugin sets nothing, not a global policy; to change the
 -- effective value, set it in the filetype layer (a FileType autocmd or
--- after/ftplugin/<ft>.lua), not here or in user/options.lua.
+-- after/ftplugin/<ft>.lua), not here or in lua/options.lua.
 -- See :help noethervim-option-layers.
 opt.textwidth  = 100
 opt.tabstop    = 4

@@ -109,14 +109,14 @@ wrong. See [the terminal caveat](noethervim-health-terminal).
 Three directories, and you only ever write in the second.
 
     the distribution   `lua/noethervim/`, read-only as far as you care
-    your config        `lua/user/`, never touched by an update
+    your config        `~/.config/nvim/`, never touched by an update
     plugins            installed and pinned by lazy.nvim, managed for you
 
 That split is the whole update story: upstream changes land in the first,
 yours stay in the second, and nothing you wrote is overwritten.
 
-You do not have a `lua/user/` yet.
-[Lesson five](@tutor:noethervim-05-your-config) creates it.
+So far yours holds little more than `init.lua`.
+[Lesson five](@tutor:noethervim-05-your-config) fills it in.
 
 ## RECAP *recap*
 

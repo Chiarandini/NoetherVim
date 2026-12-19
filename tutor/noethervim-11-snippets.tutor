@@ -36,7 +36,7 @@ to remember a trigger exactly. `<C-Space>` opens the menu on demand,
 
 Tab is contested: it could jump a snippet, accept a completion, or insert a
 tab. Rather than have you write keymaps, NoetherVim exposes the whole
-philosophy as one setting in `lua/user/config.lua`.
+philosophy as one setting in `lua/config.lua`.
 
     `"snippet"`    the default. Tab is reserved for snippet jumps. Pick
                  from the menu with `<C-n>` and `<C-p>`, accept with
@@ -47,7 +47,7 @@ philosophy as one setting in `lua/user/config.lua`.
     `"navigate"`   Tab cycles the menu without accepting; `<C-y>` or
                  `<CR>` commits. The classic nvim-cmp behavior.
 
-Set `completion = { style = ... }` in `lua/user/config.lua` to one of
+Set `completion = { style = ... }` in `lua/config.lua` to one of
 those three. See [the completion styles](noethervim-completion-style).
 
 Fill in the setting that changes what Tab does:

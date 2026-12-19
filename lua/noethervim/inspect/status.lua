@@ -22,9 +22,9 @@ function M.status()
   end
 
   if #nv._user_modules > 0 then
-    table.insert(lines, "Sourced from lua/user/: " .. table.concat(nv._user_modules, ", "))
+    table.insert(lines, "Sourced from lua/: " .. table.concat(nv._user_modules, ", "))
   elseif nv._user_loaded then
-    table.insert(lines, "No hook files in lua/user/.")
+    table.insert(lines, "No hook files in lua/.")
   end
 
   vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO, { title = "NoetherVim" })

@@ -74,7 +74,7 @@ return {
 		{ "<c-q>", function()
 				return require("luasnip").choice_active() and "<Plug>luasnip-next-choice" or "<c-q>"
 			end, mode = { "i", "s" }, expr = true, silent = true, remap = true, desc = "next choice" },
-		-- jk expand/jump: personal preference -- add to lua/user/ if desired.
+		-- jk expand/jump: personal preference -- add to lua/keymaps.lua if desired.
 		{ "<leader>u", function() require("luasnip").unlink_current() end, desc = "unlink current snippet" },
 		-- Put the cursor back inside a snippet you have already walked out of,
 		-- so a tabstop you filled in wrongly can be filled in again without

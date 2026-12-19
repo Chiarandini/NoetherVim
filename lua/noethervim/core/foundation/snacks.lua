@@ -606,7 +606,7 @@ return {
 		pick(SearchLeader .. "r", "resume", { desc = "[R]esume" }),
 
 		-- ── Grep ──────────────────────────────────────────────────────────
-		-- SearchLeader+go (grep obsidian) lives in lua/user/plugins/
+		-- SearchLeader+go (grep obsidian) lives in lua/plugins/
 		{ SearchLeader .. "gC", function() Snacks.picker.grep({ cwd = vim.fn.stdpath("config"),               title = "Grep Configuration" }) end, desc = "[g]rep [C]onfiguration" },
 		{ SearchLeader .. "gc", function() Snacks.picker.grep({ cwd = vim.fn.stdpath("config") .. "/lua/",    title = "Grep Config Lua" }) end, desc = "[g]rep [c]onfig lua" },
 		{ SearchLeader .. "gs", function() Snacks.picker.grep({ cwd = vim.fn.stdpath("config") .. "/LuaSnip/", title = "Grep Snippets" }) end, desc = "[g]rep [s]nippets" },
@@ -635,20 +635,18 @@ return {
 		-- ── Config navigation (SearchLeader+c = user config) ──────────────
 		-- All SearchLeader+c* targets stdpath("config") so they always open the
 		-- current user's own config files, regardless of NVIM_APPNAME.
-		-- Personal/filetype-specific shortcuts belong in lua/user/plugins/.
+		-- Personal/filetype-specific shortcuts belong in lua/plugins/.
 		-- `p` reserved for project scope; use `L` for Lazy plugin list.
 		{ SearchLeader .. "cL", function() Snacks.picker.lazy({ title = "Lazy Plugins" }) end,                                                             desc = "[L]azy plugins" },
 		{ SearchLeader .. "cu", function()
-			local dir = vim.fn.stdpath("config") .. "/lua/user/"
-			if not vim.uv.fs_stat(dir) then return vim.notify("No user config yet -- create lua/user/ in your config dir", vim.log.levels.WARN) end
+			local dir = vim.fn.stdpath("config") .. "/lua/"
+			if not vim.uv.fs_stat(dir) then return vim.notify("No user config yet -- create lua/ in your config dir", vim.log.levels.WARN) end
 			Snacks.picker.files({ cwd = dir, title = "User Settings" })
 		end, desc = "[u]ser settings" },
 		{ SearchLeader .. "cc", function()
-			local dir = vim.fn.stdpath("config") .. "/lua/"
-			if not vim.uv.fs_stat(dir) then return vim.notify("No lua/ dir yet -- see :help noethervim-user-config", vim.log.levels.WARN) end
-			Snacks.picker.files({ cwd = dir, title = "User Lua Files" })
-		end, desc = "[c]onfig lua" },
-		-- document / project navigation keymaps are personal -- add yours in lua/user/plugins/
+			Snacks.picker.files({ cwd = vim.fn.stdpath("config"), title = "Config Directory" })
+		end, desc = "[c]onfig directory" },
+		-- document / project navigation keymaps are personal -- add yours in lua/plugins/
 	}) } },
 	config = function(_, opts)
 		opts.picker.layouts = layouts_with_help_hint()

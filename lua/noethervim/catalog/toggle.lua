@@ -255,7 +255,7 @@ function M.disable(category, name)
   local hit = M.find_active_import(lines, module_path)
   if not hit then
     -- Imported from one of your plugin files instead: that is where it goes.
-    local dir = vim.fn.stdpath("config") .. "/lua/user/plugins"
+    local dir = vim.fn.stdpath("config") .. "/lua/plugins"
     for _, file in ipairs(vim.fn.glob(dir .. "/**/*.lua", false, true)) do
       local text = read_file(file) or ""
       if text:find('import%s*=%s*"' .. pat_escape(module_path) .. '"') then

@@ -75,8 +75,8 @@ end
 
 ---Translate a path under templates/ to the matching destination under
 ---<config>/lua/. Drops the `.example` suffix from the filename.
----  templates/user/options.example.lua  ->  user/options.lua
----  templates/user/plugins/example.lua   ->  user/plugins/example.lua
+---  templates/options.example.lua  ->  lua/options.lua
+---  templates/plugins/example.lua   ->  lua/plugins/example.lua
 local function dest_relative(rel)
   return (rel:gsub("%.example%.lua$", ".lua"))
 end
@@ -163,7 +163,7 @@ function M.write(src, dest)
   })
 end
 
---- The template picker; <C-y> writes one into lua/user/.
+--- The template picker; <C-y> writes one into lua/.
 function M.open()
   local root = effective_root()
   if not root then return vim.notify("NoetherVim: cannot locate source directory", vim.log.levels.ERROR) end
@@ -177,9 +177,9 @@ function M.open()
   local picker_items = {}
   for _, t in ipairs(items) do
     picker_items[#picker_items + 1] = {
-      text     = t.rel .. " " .. t.desc .. (t.exists and " exists" or ""),
+      text     = "lua/" .. t.rel .. " " .. t.desc .. (t.exists and " exists" or ""),
       file     = t.src,
-      rel      = t.rel,
+      rel      = "lua/" .. t.rel, -- where it goes in your config
       src      = t.src,
       dest     = t.dest,
       exists   = t.exists,
@@ -217,13 +217,13 @@ function M.open()
         footer_pos = "center",
         keys = {
           ["<CR>"]  = { "confirm",        mode = { "i", "n" }, desc = "open template (readonly)" },
-          ["<C-y>"] = { "write_template", mode = { "i", "n" }, desc = "write template into lua/user/" },
+          ["<C-y>"] = { "write_template", mode = { "i", "n" }, desc = "write template into lua/" },
         },
       },
       list = {
         keys = {
           ["<CR>"]  = { "confirm",        desc = "open template (readonly)" },
-          ["<C-y>"] = { "write_template", desc = "write template into lua/user/" },
+          ["<C-y>"] = { "write_template", desc = "write template into lua/" },
         },
       },
     },

@@ -1,4 +1,4 @@
---- lua/user/config.lua and the leaders.
+--- lua/config.lua and the leaders.
 
 local h = vim.health
 
@@ -13,7 +13,7 @@ local function configuration()
     h.error("User config dir missing: " .. config_dir)
   end
 
-  local user_plugins = config_dir .. "/lua/user/plugins"
+  local user_plugins = config_dir .. "/lua/plugins"
   if vim.uv.fs_stat(user_plugins) then
     h.ok("User plugins dir present")
   else
@@ -22,21 +22,21 @@ local function configuration()
 
   local config = require("noethervim.config")
   if config.user_off() then
-    h.info("Clean room: the user layer is off (NOETHERVIM_NO_USER), so lua/user/config.lua is not read")
+    h.info("Clean room: the user layer is off (NOETHERVIM_NO_USER), so lua/config.lua is not read")
   else
     local errors, unknowns = config.validate()
     for _, err in ipairs(errors) do h.warn(err) end
     if #unknowns > 0 then
-      h.warn("Unknown user.config keys: " .. table.concat(unknowns, ", "),
+      h.warn("Unknown keys in lua/config.lua: " .. table.concat(unknowns, ", "),
         { "Check the spelling; a key NoetherVim renamed or removed is listed in NEWS.md" })
     end
     if #errors == 0 and #unknowns == 0 then
-      h.ok("user.config: schema valid")
+      h.ok("lua/config.lua: schema valid")
     end
   end
 
   -- Colorscheme provenance. An interactive pick outlives the session that
-  -- made it and takes priority over `colorscheme` in lua/user/config.lua, so
+  -- made it and takes priority over `colorscheme` in lua/config.lua, so
   -- "my colorscheme setting does nothing" has to be answerable from here.
   local cs = require("noethervim.theme")
   h.info("Colorscheme: " .. cs.status())
@@ -48,7 +48,7 @@ local function configuration()
       { "Re-enable the bundle that provided it, or pick again with SearchLeader+C" })
   end
   if cs.source == "persisted" then
-    h.info("The saved pick wins over `colorscheme` in lua/user/config.lua. "
+    h.info("The saved pick wins over `colorscheme` in lua/config.lua. "
       .. "Set colorscheme_persistence = false to make the config file authoritative.")
   end
 end

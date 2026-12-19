@@ -30,7 +30,7 @@
 --   <space>uD    cycle to the next tableau
 --
 -- User overrides via setup opts:
---   quotes  = require("user.data.math_quotes"),  -- list of { text, author }
+--   quotes  = require("data.math_quotes"),  -- list of { text, author }
 --   vault   = { path = "~/Documents/Vault/", today_cmd = ":ObsidianToday" },
 --   keymaps = false,                              -- skip default keymaps
 

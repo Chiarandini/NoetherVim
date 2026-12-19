@@ -1,5 +1,5 @@
 --- :NoetherVim files, grep, user and plugins: pickers over NoetherVim's
---- source, your lua/user/ and the installed plugins.
+--- source, your lua/ and the installed plugins.
 
 local Snacks = require("snacks")
 local ui = require("noethervim.inspect.ui")

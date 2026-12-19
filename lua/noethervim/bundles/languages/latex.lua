@@ -46,7 +46,7 @@
 --                               project (g:vimtex_subfile_start_local = 1).
 --   For Zotero citations, enable the separate writing/zotero bundle.
 --
--- PDF viewer: NOT set by the distro -- set vim.g.vimtex_view_method in lua/user/options.lua:
+-- PDF viewer: NOT set by the distro -- set vim.g.vimtex_view_method in lua/options.lua:
 --   vim.g.vimtex_view_method = 'skim'   -- or 'zathura', 'sioyek', etc.
 
 
@@ -233,7 +233,7 @@ return {
       -- `_ = -lualatex` compiles everything with LuaLaTeX rather than letting
       -- VimTeX pick from the document. LuaLaTeX handles fontspec and unicode
       -- maths that pdflatex cannot, and is slower for documents that need
-      -- neither. Override it in `lua/user/options.lua`, which runs after
+      -- neither. Override it in `lua/options.lua`, which runs after
       -- this.
       --
       -- The compile keys are VimTeX's own: `<LocalLeader>ll` starts latexmk

@@ -33,7 +33,7 @@ local function check_requirement(bundle, r)
     -- warning is not the same as the tool being there.
     h.error(("%s: %s not found%s"):format(bundle, detail, hint),
       requires.silenced(r)
-        and "Not warned about at startup: tool_warnings in lua/user/config.lua silences it."
+        and "Not warned about at startup: tool_warnings in lua/config.lua silences it."
         or nil)
   end
 end

@@ -1,5 +1,5 @@
 --- Filetype lists the distro keys behaviour off. `profiles.classes` in
---- `lua/user/config.lua` reclassifies a filetype (read by profiles/init.lua);
+--- `lua/config.lua` reclassifies a filetype (read by profiles/init.lua);
 --- `q_close` there adds to or removes from the `q` list, folded in below
 --- once at load time.
 

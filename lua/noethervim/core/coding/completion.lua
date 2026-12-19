@@ -35,7 +35,7 @@ return {
 
 			-- ── Keymaps ────────────────────────────────────────────────────────
 			-- Tab philosophy: set `completion = { style = ... }` in
-			-- lua/user/config.lua to "snippet" (default), "supertab", or
+			-- lua/config.lua to "snippet" (default), "supertab", or
 			-- "navigate". See :help noethervim-completion-style for behaviour
 			-- and AI-completion notes.
 			keymap = (function()
@@ -129,7 +129,7 @@ return {
 						module = "noethervim.lib.completion.todos",
 					},
 					-- Values for the fixed-vocabulary fields in
-					-- lua/user/config.lua. Gates itself on the filename, so it
+					-- lua/config.lua. Gates itself on the filename, so it
 					-- costs nothing in every other Lua buffer.
 					user_config = {
 						name   = "NoetherVim config",

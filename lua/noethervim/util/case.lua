@@ -18,7 +18,7 @@
 local M = {}
 
 --- Words that stay lowercase inside a Title Cased run, unless they land in
---- first or last position. Replace wholesale from `lua/user/` to change the
+--- first or last position. Replace wholesale from your config to change the
 --- house style; set it to `{}` to capitalize every word unconditionally.
 ---
 --- Built from a list rather than written as a table literal because `and`,

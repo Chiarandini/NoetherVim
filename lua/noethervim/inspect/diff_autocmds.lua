@@ -19,7 +19,7 @@ local M = {}
 -- what this picker reports:
 --
 --   [CORE]     distro augroup, still populated from distro source
---   [OVERRIDE] distro augroup, but its handlers now come from lua/user/
+--   [OVERRIDE] distro augroup, but its handlers now come from your config
 --   [CLEARED]  distro augroup that exists but holds no handlers
 --   [INACTIVE] never created this session (disabled bundle, plugin not
 --              triggered, config flag off) -- absence here is expected

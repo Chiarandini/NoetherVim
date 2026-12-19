@@ -21,26 +21,14 @@ local function overrides()
 
   -- Report which hook files the user layer sourced
   if #nv._user_modules > 0 then
-    h.ok("Sourced from lua/user/: " .. table.concat(nv._user_modules, ", "))
+    h.ok("Sourced from lua/: " .. table.concat(nv._user_modules, ", "))
   else
-    h.info("No hook files in lua/user/ (options, keymaps, autocmds, highlights)")
-  end
-  -- Directories NoetherVim no longer reads: say where their contents go.
-  local udir = require("noethervim.config").user_dir()
-  local moved = {
-    lsp       = "after/lsp/<server>.lua, returning the settings table",
-    overrides = "after/plugin/, which runs after everything NoetherVim does",
-  }
-  for name, where in pairs(udir and moved or {}) do
-    local dir = udir .. "/lua/user/" .. name
-    if vim.fn.isdirectory(dir) == 1 and #vim.fn.glob(dir .. "/*.lua", false, true) > 0 then
-      h.warn("lua/user/" .. name .. "/ is no longer read; move its files to " .. where)
-    end
+    h.info("No hook files in lua/ (options, keymaps, autocmds, highlights)")
   end
   if require("noethervim.util").opts_of("nvim-treesitter")().textobjects ~= nil then
     h.warn("nvim-treesitter's `opts.textobjects` is no longer read: the text objects are NoetherVim keys. "
       .. "Drop one with `keys = { { \"ac\", false } }` on textobjects-extras.nvim, "
-      .. "or all of them with `keymaps = { textobjects = false }` in lua/user/config.lua; "
+      .. "or all of them with `keymaps = { textobjects = false }` in lua/config.lua; "
       .. "lookahead and selection_modes are textobjects-extras' own `opts`. "
       .. "See :help noethervim-textobjects")
   end
@@ -112,7 +100,7 @@ end
 
 -- ── Stranded overrides ───────────────────────────────────────────────
 local function stranded()
-  -- An override in lua/user/plugins/ supplies `opts` and leaves the rest to
+  -- An override in lua/plugins/ supplies `opts` and leaves the rest to
   -- the bundle it extends. Disable or rename that bundle and the override
   -- becomes the only spec for the plugin -- now with no `dependencies`, no
   -- lazy-load trigger and no `config`. lazy.nvim loads it during startup and
@@ -120,14 +108,14 @@ local function stranded()
   -- dependency the bundle used to declare.
   --
   -- The test is that combination, not "declared only here": a new plugin
-  -- added in lua/user/plugins/ is declared only there too, and is the normal
+  -- added in lua/plugins/ is declared only there too, and is the normal
   -- way to add one. What marks a spec as stranded is that it configures a
   -- plugin without saying how to load it.
   h.start("Stranded overrides")
   do
     local util = require("noethervim.util")
     local lazy_ok, lazy_plugins = pcall(require, "lazy.core.config")
-    local user_dir = vim.fn.stdpath("config") .. "/lua/user/plugins"
+    local user_dir = vim.fn.stdpath("config") .. "/lua/plugins"
     local stranded = {}
 
     if lazy_ok then

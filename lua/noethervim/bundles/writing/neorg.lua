@@ -15,7 +15,7 @@
 -- Enable with: { import = "noethervim.bundles.writing.neorg" }
 --
 -- Provides nvim-neorg for structured note-taking and personal wiki.
--- Default workspace: ~/neorg/  (override in lua/user/plugins/)
+-- Default workspace: ~/neorg/  (override in lua/plugins/)
 --
 -- Key bindings. These open or close wiki buffers rather than searching, so
 -- they live under <Leader> (global actions), not the SearchLeader namespace.

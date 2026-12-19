@@ -36,7 +36,7 @@ then just write and save. A `↻` in the statusline means it is watching.
 
 Documents are compiled with LuaLaTeX, which handles `fontspec` and unicode
 mathematics that pdflatex cannot. It is an ordinary `vim.g` value you can
-override in `lua/user/options.lua`.
+override in `lua/options.lua`.
 
 Fill in the key that compiles the document:
 

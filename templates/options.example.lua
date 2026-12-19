@@ -1,6 +1,6 @@
 -- Personal option overrides for NoetherVim.
--- Copy this file to lua/user/options.lua and uncomment the lines you want.
--- lua/user/options.lua lives in your config, not in the distribution:
+-- Copy this file to lua/options.lua and uncomment the lines you want.
+-- lua/options.lua lives in your config, not in the distribution:
 -- `git pull` and `:Lazy update` never touch it.
 --
 -- This file runs once every plugin NoetherVim starts is set up, so any

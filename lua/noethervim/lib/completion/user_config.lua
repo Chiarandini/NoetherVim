@@ -1,5 +1,5 @@
 -- Native blink.cmp source for the fixed-vocabulary fields in
--- `lua/user/config.lua`.
+-- `lua/config.lua`.
 --
 -- Those fields take one of a known set of strings, and the set is not
 -- guessable: `colorscheme` grows when the ui.colorscheme bundle is enabled,
@@ -29,10 +29,19 @@ function Source.new(_, _config)
   return setmetatable({}, { __index = Source })
 end
 
+--- Your lua/config.lua, symlinks resolved, once it exists.
+local yours ---@type string?
+
 function Source:enabled()
   local name = vim.api.nvim_buf_get_name(0)
-  return name:match("lua/user/config%.lua$") ~= nil
-      or name:match("config%.example%.lua$") ~= nil
+  if name:match("config%.example%.lua$") then return true end
+  -- Only your config's lua/config.lua: plenty of projects have one.
+  if not name:match("/lua/config%.lua$") then return false end
+  if not yours then
+    local dir = require("noethervim.config").user_dir()
+    yours = dir and vim.uv.fs_realpath(dir .. "/lua/config.lua") or nil
+  end
+  return yours ~= nil and vim.uv.fs_realpath(name) == yours
 end
 
 function Source:get_trigger_characters()

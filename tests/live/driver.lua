@@ -86,9 +86,9 @@ D.copy_of = env.LIVE_CONFIG and vim.fs.normalize(env.LIVE_CONFIG) or nil
 --- a copy, yours with the story's fields over it.
 ---@param lua string a chunk returning a table
 function D.set_user_config(lua)
-  local path = D.config() .. "/lua/user/config.lua"
+  local path = D.config() .. "/lua/config.lua"
   if not D.copy_of then return write(path, lua) end
-  local yours = D.config() .. "/lua/user/config_yours.lua"
+  local yours = D.config() .. "/lua/config_yours.lua"
   if not vim.uv.fs_stat(yours) then vim.uv.fs_rename(path, yours) end
   write(path, {
     "-- Written by tests/live/driver.lua: your config.lua, with the story's fields over it.",
@@ -152,7 +152,7 @@ function D.make_config(opts)
   -- No update checks, no install prompts: the run is offline after setup.
   text = text:gsub("checker  = { enabled = true }", "checker  = { enabled = false }")
   -- `specs_outside_user`: the fixture plugins come from init.lua's own
-  -- spec rather than lua/user/plugins, so they load under
+  -- spec rather than lua/plugins, so they load under
   -- NOETHERVIM_NO_USER too.
   if opts.specs_outside_user then
     local anchor = 'or { "Chiarandini/NoetherVim", import = "noethervim.core" },'
@@ -196,7 +196,7 @@ function D.friendly_mirror()
   return src
 end
 
---- The fixture plugins' specs (lua/user/plugins/live.lua): every fixture
+--- The fixture plugins' specs (lua/plugins/live.lua): every fixture
 --- but those in `without`, then `extra_specs`. Called again by a story to
 --- "install" or "remove" a plugin between restarts.
 ---@param opts { without?: string[], extra_specs?: string[], specs_outside_user?: boolean }
@@ -223,7 +223,7 @@ function D.write_plugins(opts)
   if opts.specs_outside_user then
     write(D.config() .. "/lua/live_plugins.lua", specs)
   else
-    write(D.config() .. "/lua/user/plugins/live.lua", specs)
+    write(D.config() .. "/lua/plugins/live.lua", specs)
   end
 end
 

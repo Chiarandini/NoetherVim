@@ -183,7 +183,7 @@ Point the library elsewhere, or paste inline by default, with an `opts`
 override:
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/noethervim-tex.lua
+-- ~/.config/nvim/lua/plugins/noethervim-tex.lua
 return {
     { "Chiarandini/NoetherVim-tex",
       opts = { preamble = {
@@ -296,7 +296,7 @@ for notes, this bundle makes NoetherVim a first-class editor for your
 vault. Name the vault in obsidian.nvim's own `workspaces` option:
 
 ```lua
--- lua/user/plugins/obsidian.lua
+-- lua/plugins/obsidian.lua
 return {
   "obsidian-nvim/obsidian.nvim",
   opts = { workspaces = { { name = "vault", path = "~/Documents/MyVault/" } } },
@@ -330,7 +330,7 @@ workflows covered in this document:
 **Change a VimTeX keymap.** The compile key, for instance:
 
 ```lua
--- ~/.config/nvim/lua/user/keymaps.lua
+-- ~/.config/nvim/lua/keymaps.lua
 vim.keymap.set("n", "<LocalLeader>c", "<Plug>(vimtex-compile)",
     { desc = "Compile (custom)" })
 ```
@@ -339,7 +339,7 @@ vim.keymap.set("n", "<LocalLeader>c", "<Plug>(vimtex-compile)",
 much. `<LocalLeader>ll` then builds once, and nothing watches the file:
 
 ```lua
--- ~/.config/nvim/lua/user/options.lua
+-- ~/.config/nvim/lua/options.lua
 vim.g.vimtex_compiler_latexmk = { continuous = 0 }
 ```
 
@@ -347,7 +347,7 @@ vim.g.vimtex_compiler_latexmk = { continuous = 0 }
 outside your config directory:
 
 ```lua
--- ~/.config/nvim/lua/user/plugins/noethervim-tex.lua
+-- ~/.config/nvim/lua/plugins/noethervim-tex.lua
 return {
     { "Chiarandini/NoetherVim-tex",
       opts = { preamble = { folders = { "preamble", "~/Documents/LaTeX/preamble" } } },
@@ -357,7 +357,7 @@ return {
 
 **Change where pasted figures land,** or the environment they are wrapped in,
 by overriding img-clip's `tex` filetype entry in
-`~/.config/nvim/lua/user/plugins/`.
+`~/.config/nvim/lua/plugins/`.
 
 **Add your own snippets.** LuaSnip files in `LuaSnip/tex/` inside your config
 directory are picked up alongside the bundle's, and win over its snippets when

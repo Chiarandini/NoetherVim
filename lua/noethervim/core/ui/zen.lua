@@ -3,7 +3,7 @@
 -- Snacks.zen centres the buffer in a 120-column window and dims all but
 -- the scope under the cursor (Snacks.dim). That scope comes from treesitter
 -- where the filetype has a parser and from indentation where it has none.
--- Options: `opts = { zen = { ... } }` on snacks in lua/user/plugins/.
+-- Options: `opts = { zen = { ... } }` on snacks in lua/plugins/.
 
 local rows = require("noethervim.keymaps.rows")
 

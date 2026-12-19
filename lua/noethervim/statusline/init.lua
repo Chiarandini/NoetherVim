@@ -7,7 +7,7 @@
 -- Units declare segments in their anchor's spec,
 --   { "NoetherVim", optional = true, opts = { segments = { [id] = seg } } }
 -- and `busy` entries the same way; setup() hands both here. Your
--- `statusline` table in lua/user/config.lua adds or replaces segments
+-- `statusline` table in lua/config.lua adds or replaces segments
 -- (`segments`), shows, hides or moves any segment or core block by id
 -- (`layout`), drops a whole bar (`bars`), and sets heirline's look (`style`).
 -- Visibility is kept here, by id, so the `<C-w>s` keys and the presets work
@@ -338,7 +338,7 @@ end
 --- lazygit is a nice default but an optional external program, so the
 --- default handler only reaches for it when it is actually on PATH and
 --- otherwise opens snacks' git-status picker, which always ships. Set
---- `style.git_click` in `lua/user/config.lua` to a function of your own to
+--- `style.git_click` in `lua/config.lua` to a function of your own to
 --- replace both.
 ---@return fun()
 function M.get_git_click()

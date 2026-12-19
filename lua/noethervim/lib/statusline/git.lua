@@ -89,7 +89,7 @@ M.GitBlock = {
 
   on_click = {
     -- Resolved per click rather than captured once, so a user handler set
-    -- in lua/user/config.lua applies without a restart.
+    -- in lua/config.lua applies without a restart.
     callback = function()
       require("noethervim.statusline").get_git_click()()
     end,

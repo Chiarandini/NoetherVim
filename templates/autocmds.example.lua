@@ -1,6 +1,6 @@
 -- Personal autocommand additions for NoetherVim.
--- Copy this file to lua/user/autocmds.lua and uncomment/add the lines you want.
--- lua/user/autocmds.lua lives in your config, not in the distribution:
+-- Copy this file to lua/autocmds.lua and uncomment/add the lines you want.
+-- lua/autocmds.lua lives in your config, not in the distribution:
 -- `git pull` and `:Lazy update` never touch it.
 --
 -- This file runs after noethervim/autocmds.lua. New autocommands are
@@ -22,6 +22,6 @@
 
 -- ── Override a core autocommand ──────────────────────────────────────────────
 -- Clear its augroup, then create your own. The q-to-quit list needs no
--- autocmd: `q_close = { oil = true, diff = false }` in lua/user/config.lua
+-- autocmd: `q_close = { oil = true, diff = false }` in lua/config.lua
 -- adds and removes filetypes.
 -- vim.api.nvim_create_augroup("noethervim_lastplace", { clear = true })

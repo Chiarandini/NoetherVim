@@ -20,7 +20,7 @@
 --- Each tool is named once a session, and again the next while it is still
 --- missing. The first launch after enabling a bundle is the one most likely
 --- to bury a one-off message: lazy.nvim and Mason are installing, and the
---- screen is full of their progress. `tool_warnings` in lua/user/config.lua
+--- screen is full of their progress. `tool_warnings` in lua/config.lua
 --- silences it, for one tool or for all; `:checkhealth` reports missing
 --- tools either way.
 
@@ -48,7 +48,7 @@ function M.present(r)
   return nil
 end
 
---- Whether `tool_warnings` in lua/user/config.lua keeps the startup warning
+--- Whether `tool_warnings` in lua/config.lua keeps the startup warning
 --- quiet about `r`. Keyed by the name the warning shows: the executable,
 --- the environment variable or the application.
 ---@param r noethervim.BundleRequirement
@@ -115,7 +115,7 @@ function M.warn(list)
   vim.list_extend(lines, {
     '',
     ':checkhealth noethervim lists what every enabled bundle needs.',
-    'To stop this warning, put this in lua/user/config.lua:',
+    'To stop this warning, put this in lua/config.lua:',
     ('  tool_warnings = { %s }'):format(table.concat(keys, ', ')),
   })
   vim.notify(table.concat(lines, '\n'), vim.log.levels.WARN, { title = 'NoetherVim' })

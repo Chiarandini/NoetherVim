@@ -6,6 +6,23 @@ where they are listed.
 
 ## 2026-12-19
 
+- **Your files move from `lua/user/` up to `lua/`.** NoetherVim is a
+  plugin with its own checkout, so your config directory is all yours and
+  needs no subfolder: it reads `lua/config.lua`, sources `lua/options.lua`,
+  `keymaps.lua`, `autocmds.lua` and `highlights.lua`, and init.lua imports
+  your specs from `lua/plugins/`. Nothing reads `lua/user/` any more. To
+  move, run `mv lua/user/* lua/ && rmdir lua/user` in your config
+  directory, then, in init.lua, change `lua/user/plugins/**/*.lua` to
+  `lua/plugins/**/*.lua` and `import = "user.plugins"` to
+  `import = "plugins"` (init.lua.example, template version 5). A
+  `require("user.foo")` of your own becomes `require("foo")`. Your
+  `lua/config.lua` is read by its path rather than required, so a plugin
+  shipping a top-level `config` module cannot stand in for it. Errors in
+  it are now reported as `config.<field>` rather than `user.config.<field>`.
+  The templates moved from `templates/user/` to `templates/`, and the
+  template picker names each by where it goes (`lua/config.lua`).
+  SearchLeader+cc now opens your whole config directory; SearchLeader+cu
+  still opens `lua/`.
 - **Snippets have one manager, and your choices one file.** Which
   snippets are on is decided by snipdex, a plugin NoetherVim now installs,
   and every switch in the snippet picker (SearchLeader+cs) is written to

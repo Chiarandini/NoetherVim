@@ -15,7 +15,7 @@
 --              tables, math, and image paste.
 --
 -- Vault path: obsidian.nvim's own `workspaces` option:
---   -- lua/user/plugins/obsidian.lua
+--   -- lua/plugins/obsidian.lua
 --   return { "obsidian-nvim/obsidian.nvim",
 --            opts = { workspaces = { { name = "vault", path = "~/Documents/MyVault/" } } } }
 local SearchLeader = require("noethervim.util").search_leader

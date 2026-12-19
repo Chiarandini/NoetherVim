@@ -121,7 +121,7 @@ Note the pair that catches people: `<Space>ff` **finds** a file and
 SearchLeader never changes your buffer.
 
 Which formatter runs for which filetype is a plugin option, so it is
-changed in `lua/user/plugins/`. Remember that the list of formatters for a
+changed in `lua/plugins/`. Remember that the list of formatters for a
 filetype is an array, and merging replaces arrays rather than extending
 them; see [array-valued options](noethervim-user-plugins-arrays).
 

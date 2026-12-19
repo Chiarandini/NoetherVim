@@ -15,7 +15,7 @@ local function pickers()
       local engine, from = pick.serving(verb)
       if engines[engine] and engines[engine][verb] then
         if engine ~= "snacks" then h.ok(("%s: %s (route: %s)"):format(verb, engine, from)) end
-      elseif from == "lua/user/config.lua" then
+      elseif from == "lua/config.lua" then
         h.warn(("pick.route sends %s to %q, which %s; %s"):format(verb, engine,
           engines[engine] and "does not serve it" or "nothing defines",
           (engines.snacks or {})[verb] and "snacks serves it instead" or "nothing serves it"))

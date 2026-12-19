@@ -4,7 +4,7 @@
 --- (via `.luarc.json` or `lazydev.nvim`) can offer completion and type
 --- diagnostics on the single user-facing surface:
 ---
----     The data table returned from `lua/user/config.lua`.
+---     The data table returned from `lua/config.lua`.
 ---
 --- Internal types live next to the modules that use them, with `---@private`
 --- annotations on internal helpers.
@@ -27,7 +27,7 @@
 ---@field owner? string lazy.nvim name of the plugin the row belongs to; skipped when that plugin is absent or its keys hold { lhs, false }
 ---@field mode? string|string[] default "n"
 ---@field desc? string shown by which-key, :NoetherVim where and the keymap guide
----@field set? string|string[] key set ("remaps", "lsp", ...), or sets, that `keymaps` in lua/user/config.lua can switch off; off when any is
+---@field set? string|string[] key set ("remaps", "lsp", ...), or sets, that `keymaps` in lua/config.lua can switch off; off when any is
 ---@field ft? string|string[] buffer-local in these filetypes, mapped on FileType; a mapping your config made wins
 ---@field lsp? string|true LSP method the attached server must support, or true; buffer-local on LspAttach
 ---@field profile? "writing"|"code" buffer-local where the buffer has this profile, mapped on FileType
@@ -61,7 +61,7 @@
 
 ---@class noethervim.StatuslineConfig
 ---
---- The `statusline` table in lua/user/config.lua.
+--- The `statusline` table in lua/config.lua.
 ---
 ---@field style? noethervim.StatuslineStyle How heirline draws the bars. Inert with heirline switched off.
 ---@field segments? table<string, noethervim.Segment|false> Segments of yours by id, or in place of a unit's with the same id.
@@ -124,7 +124,7 @@
 
 ---@class noethervim.UserConfig
 ---
---- The data table returned from `lua/user/config.lua`: everything
+--- The data table returned from `lua/config.lua`: everything
 --- NoetherVim itself lets you change about its behaviour.
 ---
 --- Every field is optional. Missing keys fall back to distro defaults.

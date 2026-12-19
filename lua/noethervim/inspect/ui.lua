@@ -24,12 +24,12 @@ local function effective_root()
   return noethervim_root()
 end
 
---- Resolve the user config lua/user/ directory.
+--- Your config's lua/ directory, where your hook files and plugin specs live.
 local function user_dir()
-  return vim.fn.stdpath("config") .. "/lua/user/"
+  return vim.fn.stdpath("config") .. "/lua/"
 end
 
---- The hook files (lua/user/<name>.lua) and the distro file each sits on top of.
+--- The hook files (lua/<name>.lua) and the distro file each sits on top of.
 local HOOKS = {
   options    = "lua/noethervim/options.lua",
   keymaps    = "lua/noethervim/keymaps.lua",
@@ -46,25 +46,25 @@ for name, rel in pairs(HOOKS) do HOOK_OF[rel] = name end
 ---@param rel string
 ---@return string?, string?
 local function counterpart(rel)
-  -- lua/noethervim/core/<category>/<name>.lua → user/plugins/<name>.lua
+  -- lua/noethervim/core/<category>/<name>.lua → lua/plugins/<name>.lua
   local unit = rel:match("^lua/noethervim/core/[^/]+/([^/]+%.lua)$")
-  if unit then return "lua/user/plugins/" .. unit, "plugin" end
-  -- lua/noethervim/lib/<unit>/<file> → user/plugins/<unit>.lua, the unit
+  if unit then return "lua/plugins/" .. unit, "plugin" end
+  -- lua/noethervim/lib/<unit>/<file> → lua/plugins/<unit>.lua, the unit
   -- that file belongs to
   local lib = rel:match("^lua/noethervim/lib/([^/]+)/")
-  if lib then return "lua/user/plugins/" .. lib:gsub("_", "-") .. ".lua", "plugin" end
-  -- lua/noethervim/bundles/<category>/<name>.lua → user/plugins/<name>.lua
+  if lib then return "lua/plugins/" .. lib:gsub("_", "-") .. ".lua", "plugin" end
+  -- lua/noethervim/bundles/<category>/<name>.lua → lua/plugins/<name>.lua
   -- User overrides target the bundle by its bare name -- the category
   -- subdirectory is purely organizational in the distro.
   local bundle = rel:match("^lua/noethervim/bundles/[^/]+/([^/]+%.lua)$")
-  if bundle then return "lua/user/plugins/" .. bundle, "bundle" end
+  if bundle then return "lua/plugins/" .. bundle, "bundle" end
   -- after/lsp/<name>.lua → your after/lsp/<name>.lua, which loads after it
   local lsp = rel:match("^after/lsp/(.+%.lua)$")
   if lsp then return "after/lsp/" .. lsp, "lsp" end
   -- options, keymaps, autocmds, theme/highlights → the hook file
   local hook = HOOK_OF[rel]
-  if hook then return "lua/user/" .. hook .. ".lua", hook == "keymaps" and "keys" or "core" end
-  if rel == "lua/noethervim/toggles/options.lua" then return "lua/user/keymaps.lua", "keys" end
+  if hook then return "lua/" .. hook .. ".lua", hook == "keymaps" and "keys" or "core" end
+  if rel == "lua/noethervim/toggles/options.lua" then return "lua/keymaps.lua", "keys" end
   -- the profiles → after/ftplugin/<ft>.lua, the native per-filetype place
   if rel == "lua/noethervim/profiles/apply.lua" then return "after/ftplugin/", "profile" end
   -- ftplugin/<path> → after/ftplugin/<path>, which runs after it

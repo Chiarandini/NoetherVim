@@ -49,7 +49,7 @@
 -- rustaceanvim manages its own LSP client, so there is no lspconfig setup for
 -- rust-analyzer here. Just make sure rust-analyzer is installed.
 --
--- Override settings in user/plugins/, through the plugin's opts, as with any
+-- Override settings in lua/plugins/, through the plugin's opts, as with any
 -- plugin; they merge with these:
 --   { "mrcjkb/rustaceanvim", opts = { server = { default_settings = { ... } } } }
 --

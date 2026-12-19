@@ -138,7 +138,7 @@ function M.key(lhs)
           table.insert(lines, "     undo     remove that `{ lhs, false }` from your spec for "
             .. (r.plugin or "the plugin") .. " and restart")
         elseif r.off and r.by:find("set `", 1, true) then
-          table.insert(lines, "     undo     remove the set from `keymaps` in lua/user/config.lua and restart")
+          table.insert(lines, "     undo     remove the set from `keymaps` in lua/config.lua and restart")
         end
       end
       for _, s in ipairs(specs) do
@@ -146,7 +146,7 @@ function M.key(lhs)
         local note = s.key.desc and (' "' .. s.key.desc .. '"') or ""
         table.insert(lines, ("     lazy     %s declares it in `keys`%s"):format(s.plugin.name, note))
         table.insert(lines, "     change   lazy maps it again whenever " .. s.plugin.name
-          .. " loads, so a change in lua/user/keymaps.lua does not hold; in lua/user/plugins/ write")
+          .. " loads, so a change in lua/keymaps.lua does not hold; in lua/plugins/ write")
         table.insert(lines, ('                { "%s", keys = { { "%s", <your rhs> } } }   to replace it'):format(url, lhs))
         table.insert(lines, ('                { "%s", keys = { { "%s", false } } }   to remove it'):format(url, lhs))
       end
@@ -229,7 +229,7 @@ function M.option(name)
 
   local current = here and vim.api.nvim_get_option_value(name, info.scope == "buf" and { buf = buf } or {})
     or vim.api.nvim_get_option_value(name, { scope = "global" })
-  table.insert(lines, ("  change   everywhere: lua/user/options.lua   vim.o.%s = %s"):format(name, value(current)))
+  table.insert(lines, ("  change   everywhere: lua/options.lua   vim.o.%s = %s"):format(name, value(current)))
   if here and ft ~= "" then
     table.insert(lines, ("           %s only: after/ftplugin/%s.lua   vim.opt_local.%s = %s"):format(
       ft, ft, name, value(current)))
@@ -410,12 +410,12 @@ function M.plugin(name)
     table.insert(lines, ("  keys     %d NoetherVim key%s mapped%s; :NoetherVim diff keymaps lists them"):format(
       rows, rows == 1 and "" or "s", off > 0 and (", " .. off .. " off or yours") or ""))
   end
-  -- No dots: lazy imports lua/user/plugins/<file> as a module name.
+  -- No dots: lazy imports lua/plugins/<file> as a module name.
   local short = plugin.name:gsub("%.nvim$", ""):gsub("%.lua$", ""):gsub("%.", "-")
   if disabled then
     table.insert(lines, "  undo     remove `enabled = false` from your spec for it and restart")
   else
-    table.insert(lines, ("  off      lua/user/plugins/%s.lua   { %q, enabled = false }"):format(short, url))
+    table.insert(lines, ("  off      lua/plugins/%s.lua   { %q, enabled = false }"):format(short, url))
   end
   return lines
 end
@@ -444,7 +444,7 @@ function M.segment(name)
     table.insert(lines, ("  now      %s%s"):format(sl.shown(name) and "shown" or "hidden",
       seg and (text ~= "" and (': "' .. text .. '"') or ", nothing to show here") or ""))
   end
-  table.insert(lines, ("  change   lua/user/config.lua   statusline = { layout = { [%q] = false } }"):format(name))
+  table.insert(lines, ("  change   lua/config.lua   statusline = { layout = { [%q] = false } }"):format(name))
   table.insert(lines, '           false hides it, true shows it from the start, { after = "git" } moves it')
   return lines
 end
@@ -483,7 +483,7 @@ function M.verb(name)
     end
   end
   if #keys > 0 then table.insert(lines, "  keys     " .. table.concat(keys, "  ")) end
-  table.insert(lines, ('  change   lua/user/config.lua   pick = { route = { %s = "<engine>" } }'):format(name))
+  table.insert(lines, ('  change   lua/config.lua   pick = { route = { %s = "<engine>" } }'):format(name))
   return lines
 end
 

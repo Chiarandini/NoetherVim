@@ -1,4 +1,4 @@
---- Validators for `lua/user/config.lua`, the single user-facing surface.
+--- Validators for `lua/config.lua`, the single user-facing surface.
 ---
 --- `validate_user_config(cfg)` returns the type errors and the keys nothing
 --- reads. setup() warns about both, and `:checkhealth noethervim` lists them.
@@ -9,7 +9,7 @@
 
 local M = {}
 
---- The shape of `lua/user/config.lua`. A string is the `vim.validate`
+--- The shape of `lua/config.lua`. A string is the `vim.validate`
 --- type of a value, and a list of them its permitted types; any other
 --- table is the schema of a nested table. Add a key here
 --- when adding a user-facing option per `dev-docs/bundle-development.md` §5.
@@ -99,14 +99,14 @@ local function walk(prefix, cfg, schema, errors, unknowns)
     elseif type(expected) == "table" and not vim.islist(expected) then
       if not (value == false and MAY_BE_FALSE[name]) then
         if type(value) ~= "table" then
-          errors[#errors + 1] = ("user.config.%s: expected table, got %s"):format(name, type(value))
+          errors[#errors + 1] = ("config.%s: expected table, got %s"):format(name, type(value))
         else
           walk(name .. ".", value, expected, errors, unknowns)
         end
       end
     else
       local ok, err = pcall(vim.validate, name, value, expected)
-      if not ok then errors[#errors + 1] = "user.config." .. (err or (name .. ": invalid")) end
+      if not ok then errors[#errors + 1] = "config." .. (err or (name .. ": invalid")) end
     end
   end
 end
@@ -118,7 +118,7 @@ local function check(cfg, want_unknowns)
   local errors, unknowns = {}, {}
   if cfg == nil then return errors, unknowns end
   if type(cfg) ~= "table" then
-    return { "user.config: expected table, got " .. type(cfg) }, unknowns
+    return { "lua/config.lua: expected table, got " .. type(cfg) }, unknowns
   end
   walk("", cfg, SCHEMA, errors, want_unknowns and unknowns or nil)
 
@@ -128,7 +128,7 @@ local function check(cfg, want_unknowns)
       value = type(value) == "table" and value[part] or nil
     end
     if type(value) == "string" and not vim.tbl_contains(valid, value) then
-      errors[#errors + 1] = ("user.config.%s: expected one of %s, got %s"):format(
+      errors[#errors + 1] = ("config.%s: expected one of %s, got %s"):format(
         path, table.concat(valid, ", "), value)
     end
   end
@@ -140,10 +140,10 @@ local function check(cfg, want_unknowns)
       local v = conservative[key]
       if key == "size_kb" then
         if type(v) ~= "number" then
-          errors[#errors + 1] = "user.config.profiles.conservative.size_kb: expected number, got " .. type(v)
+          errors[#errors + 1] = "config.profiles.conservative.size_kb: expected number, got " .. type(v)
         end
       elseif type(v) ~= "boolean" then
-        errors[#errors + 1] = ("user.config.profiles.conservative.%s: expected true or false (a filetype), got %s")
+        errors[#errors + 1] = ("config.profiles.conservative.%s: expected true or false (a filetype), got %s")
           :format(tostring(key), type(v))
       end
     end
@@ -154,7 +154,7 @@ local function check(cfg, want_unknowns)
   if type(icons) == "table" then
     for _, key in ipairs(sorted_keys(icons)) do
       if type(icons[key]) ~= "string" then
-        errors[#errors + 1] = ("user.config.dashboard.icons.%s: expected an icon string, got %s")
+        errors[#errors + 1] = ("config.dashboard.icons.%s: expected an icon string, got %s")
           :format(tostring(key), type(icons[key]))
       end
     end
@@ -166,7 +166,7 @@ local function check(cfg, want_unknowns)
   if type(tools) == "table" then
     for _, key in ipairs(sorted_keys(tools)) do
       if type(key) ~= "string" or type(tools[key]) ~= "boolean" then
-        errors[#errors + 1] = ("user.config.tool_warnings.%s: expected a tool name set to false, got %s")
+        errors[#errors + 1] = ("config.tool_warnings.%s: expected a tool name set to false, got %s")
           :format(tostring(key), type(key) ~= "string" and "a list entry" or type(tools[key]))
       end
     end
@@ -177,7 +177,7 @@ local function check(cfg, want_unknowns)
   for _, v in ipairs(require("noethervim.pick").VERBS) do verbs[v] = true end
   local function verb_key(path, key)
     if not verbs[key] then
-      errors[#errors + 1] = ("user.config.%s.%s: not a picker verb (%s)"):format(path, tostring(key),
+      errors[#errors + 1] = ("config.%s.%s: not a picker verb (%s)"):format(path, tostring(key),
         table.concat(require("noethervim.pick").VERBS, ", "))
       return false
     end
@@ -187,7 +187,7 @@ local function check(cfg, want_unknowns)
   if type(route) == "table" then
     for _, key in ipairs(sorted_keys(route)) do
       if verb_key("pick.route", key) and type(route[key]) ~= "string" then
-        errors[#errors + 1] = ("user.config.pick.route.%s: expected an engine name, got %s"):format(key, type(route[key]))
+        errors[#errors + 1] = ("config.pick.route.%s: expected an engine name, got %s"):format(key, type(route[key]))
       end
     end
   end
@@ -196,12 +196,12 @@ local function check(cfg, want_unknowns)
     for _, name in ipairs(sorted_keys(engines)) do
       local engine = engines[name]
       if type(engine) ~= "table" then
-        errors[#errors + 1] = ("user.config.pick.engines.%s: expected a table of functions by verb, got %s")
+        errors[#errors + 1] = ("config.pick.engines.%s: expected a table of functions by verb, got %s")
           :format(tostring(name), type(engine))
       else
         for _, key in ipairs(sorted_keys(engine)) do
           if verb_key("pick.engines." .. tostring(name), key) and type(engine[key]) ~= "function" then
-            errors[#errors + 1] = ("user.config.pick.engines.%s.%s: expected function, got %s")
+            errors[#errors + 1] = ("config.pick.engines.%s.%s: expected function, got %s")
               :format(tostring(name), key, type(engine[key]))
           end
         end
@@ -213,7 +213,7 @@ local function check(cfg, want_unknowns)
   if type(edge) == "string" then
     local valid = require("noethervim.statusline").list_edge_styles()
     if not vim.tbl_contains(valid, edge) then
-      errors[#errors + 1] = "user.config.statusline.style.edge_style: expected one of "
+      errors[#errors + 1] = "config.statusline.style.edge_style: expected one of "
         .. table.concat(valid, ", ") .. ", got " .. edge
     end
   end

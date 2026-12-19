@@ -11,7 +11,7 @@
 --
 -- Here the pair around the cursor wins however far apart its two halves are
 -- (up to ENCLOSING lines each way). Without one, the nearest pair within
--- `surround.reach` lines (lua/user/config.lua, default 15), and otherwise
+-- `surround.reach` lines (lua/config.lua, default 15), and otherwise
 -- nothing. Quotes stay on the cursor line, as Vim's quote objects do and
 -- nvim-surround documents: across lines an apostrophe in prose pairs with a
 -- quote far off. Any other character has no nesting to say which pair is

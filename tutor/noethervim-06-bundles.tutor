@@ -108,7 +108,7 @@ a broken install and is not one. Enable the language bundle too. See
 ## CHANGING HOW A BUNDLE IS CONFIGURED *override*
 
 Press `<C-o>` on a bundle in the picker, or `<Leader>e` from its source
-file. A file is seeded in `lua/user/plugins/` listing the repository strings
+file. A file is seeded in `lua/plugins/` listing the repository strings
 that bundle configures, as commented stubs.
 
 One rule decides whether your change works:

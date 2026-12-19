@@ -11,8 +11,8 @@
 # all four directories first, back to that first launch.
 #
 # init.lua is written again on every launch, from init.lua.example plus the
-# bundles named, so the flags are the configuration. lua/user/ is left
-# alone: ~/.config/nvsandbox/lua/user/config.lua is the place to try a
+# bundles named, so the flags are the configuration. lua/ is left
+# alone: ~/.config/nvsandbox/lua/config.lua is the place to try a
 # setting, such as `tool_warnings = { latexmk = false }`.
 #
 # A hidden tool is hidden by PATH. Neovim, and everything it starts, gets a

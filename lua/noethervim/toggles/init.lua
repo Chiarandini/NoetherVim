@@ -22,7 +22,7 @@ local function feedback_style()
 end
 
 --- Emit a toggle confirmation message through the channel `toggle_feedback`
---- in lua/user/config.lua names. Public (:help noethervim-api), so a toggle
+--- in lua/config.lua names. Public (:help noethervim-api), so a toggle
 --- of yours reports the way NoetherVim's do, and changing the channel flips
 --- every one of them at once.
 ---@param text string
