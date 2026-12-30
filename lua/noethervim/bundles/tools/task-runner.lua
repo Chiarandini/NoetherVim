@@ -106,7 +106,9 @@ local function start_task(kind)
 	local spec = run.languages[vim.bo.filetype] or {}
 	if type(spec[kind]) == "string" then
 		local bin = cmd:match("^(%S+)")
-		cmd = resolve_runner(bin, cwd) .. cmd:sub(#bin + 1)
+		-- An active environment (:VenvSelect, conda) is first on PATH already.
+		local env = bin:find("^python3?$") and (vim.env.VIRTUAL_ENV or vim.env.CONDA_PREFIX)
+		cmd = (env and bin or resolve_runner(bin, cwd)) .. cmd:sub(#bin + 1)
 	end
 
 	require("overseer").new_task({

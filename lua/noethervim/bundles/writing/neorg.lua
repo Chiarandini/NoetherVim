@@ -11,6 +11,9 @@
 ---@requires note="a terminal with the kitty graphics protocol"
 ---          why="displaying those images"
 ---          install="kitty, WezTerm, or Ghostty" optional=true
+---@requires note="luarocks, or python3 for lazy.nvim to build its own"
+---          why="neorg's .norg parsers are rocks, built with a C compiler"
+---          install="nothing, where python3 and a compiler are installed" optional=true
 -- NoetherVim bundle: Neorg (wiki / note-taking)
 -- Enable with: { import = "noethervim.bundles.writing.neorg" }
 --
@@ -42,13 +45,6 @@ return {
 			load = {
 				["core.defaults"]  = {},
 				["core.itero"]     = {},
-				["core.keybinds"]  = {
-					config = {
-						hook = function(keybinds)
-							keybinds.remap_key("norg", "i", "<M-CR>", "<S-CR>")
-						end,
-					},
-				},
 				["core.concealer"] = {},
 				["core.dirman"]    = {
 					config = {
@@ -60,8 +56,6 @@ return {
 				-- supports nvim-cmp, but this distro uses blink.cmp. Neorg
 				-- completions require a blink source adapter if available.
 				["core.export"]            = { config = { export_dir = "export/markdown-export" } },
-				-- core.presenter removed in recent neorg versions
-				-- ["core.presenter"]         = { config = { zen_mode = "zen-mode" } },
 				["core.latex.renderer"]    = { config = { render_on_enter = true } },
 			},
 		},

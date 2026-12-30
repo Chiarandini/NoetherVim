@@ -26,12 +26,22 @@
 -- Override settings in lua/plugins/:
 --   { "mfussenegger/nvim-jdtls", opts = { settings = { java = { ... } } } }
 
+--- Mason's jdtls, or one on PATH.
+---@return string?
+local function jdtls_exe()
+	local mason = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "bin", "jdtls")
+	local exe = vim.fn.executable(mason) == 1 and mason or vim.fn.exepath("jdtls")
+	return exe ~= "" and exe or nil
+end
+
 --- Build the jdtls client config for the current buffer.
 ---
 --- The workspace directory is per project and must not be shared: jdtls stores
---- an index there, and pointing two projects at one directory corrupts it.
+--- an index there, and pointing two projects at one directory corrupts it. So
+--- its name carries a hash of the root: `app` is a common name for one.
+---@param exe string the jdtls to start
 ---@return table
-local function jdtls_config()
+local function jdtls_config(exe)
 	local mason = vim.fs.joinpath(vim.fn.stdpath("data"), "mason")
 	local root = vim.fs.root(0, { "pom.xml", "build.gradle", "build.gradle.kts", "mvnw", "gradlew", ".git" })
 		or vim.fn.getcwd()
@@ -52,8 +62,8 @@ local function jdtls_config()
 	end
 
 	return {
-		cmd = { vim.fs.joinpath(mason, "bin", "jdtls"), "-data",
-			vim.fs.joinpath(vim.fn.stdpath("cache"), "jdtls", vim.fn.fnamemodify(root, ":p:h:t")) },
+		cmd = { exe, "-data", vim.fs.joinpath(vim.fn.stdpath("cache"), "jdtls",
+			vim.fs.basename(root) .. "-" .. vim.fn.sha256(root):sub(1, 8)) },
 		root_dir = root,
 		init_options = { bundles = bundles },
 	}
@@ -64,7 +74,7 @@ return {
 		"mfussenegger/nvim-jdtls",
 		ft = "java",
 		config = function(_, opts)
-			local warned = false
+			local warned, missing = false, false
 			local function start(bufnr)
 				if vim.bo[bufnr].filetype ~= "java" then return end
 				if vim.fn.executable("java") ~= 1 then return end
@@ -78,14 +88,25 @@ return {
 					vim.notify(("jdtls needs Java %d or newer and finds Java %d, so the Java language server may not start: %s.")
 						:format(java.MIN, major, java.REMEDY), vim.log.levels.WARN)
 				end
-				local config = vim.tbl_deep_extend("force", jdtls_config(), opts or {})
+				local exe = jdtls_exe()
+				if not exe and not (opts and opts.cmd) then
+					if not missing then
+						missing = true
+						vim.notify("the Java language server (jdtls) is not installed: :Mason shows whether it is "
+							.. "installing; reopen the file once it is there", vim.log.levels.WARN)
+					end
+					return
+				end
+				local config = vim.tbl_deep_extend("force", jdtls_config(exe or "jdtls"), opts or {})
 
 				-- nvim-jdtls registers no DAP configurations by itself, the same
 				-- way it starts no client by itself. Without these two calls the
 				-- debug jars are loaded into the server and `dap.configurations
 				-- .java` is still empty, so <F5> has nothing to offer. Resolving
 				-- the main classes is an LSP request, so it waits for attach.
-				config.on_attach = function()
+				local on_attach = config.on_attach
+				config.on_attach = function(...)
+					if on_attach then on_attach(...) end
 					if not pcall(require, "dap") then return end
 					pcall(function()
 						require("jdtls").setup_dap({ hotcodereplace = "auto" })

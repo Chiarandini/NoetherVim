@@ -1,14 +1,14 @@
 ---@bundle minimap
 ---@desc sidebar minimap with git and diagnostic marks
 ---@about A minimap down the side of the window carrying diagnostics, git
----       signs and search highlights. On by default when the bundle loads;
----       toggle it globally or per window.
+---       signs and search highlights. Off until you toggle it, for every
+---       window, one window or one buffer.
 ---@requires none
 -- NoetherVim bundle: Minimap
 -- Enable with: { import = "noethervim.bundles.ui.minimap" }
 --
 -- Displays a minimap sidebar with diagnostics, git signs, and search highlights.
--- Auto-enabled by default when this bundle is loaded.
+-- To have it from the start: opts = { auto_enable = true }, lazy = false.
 --
 -- Key bindings:
 --   <c-w>m      -- toggle minimap globally
@@ -47,7 +47,7 @@ return {
 		-- Empty, so lazy does not call the setup() neominimap lacks.
 		config = function() end,
 		opts = {
-			auto_enable          = true,
+			auto_enable          = false,
 			log_level            = vim.log.levels.OFF,
 			notification_level   = vim.log.levels.INFO,
 			log_path             = vim.fn.stdpath("data") .. "/neominimap.log",

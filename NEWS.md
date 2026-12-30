@@ -67,9 +67,14 @@ where they are listed.
   add `karshPrime/only-tmux.nvim` in `lua/plugins/`.
 - **`better-term`: `<LocalLeader>t` is a Normal-mode key.** In a terminal it
   held back every `,` you typed.
+- **`minimap` is off until `<C-w>m`.** To start with it, set
+  `opts = { auto_enable = true }, lazy = false` for neominimap.nvim.
 - **`obsidian`: `<Leader>ol` and SearchLeader+`oq` are ordinary keys**, yours
   to replace, and Insert `<C-s>` is no longer taken. obsidian.nvim's own
   keys stay.
+- **`java`: a project's jdtls workspace has a new name**, so jdtls indexes
+  each project once more. Two projects in directories of the same name shared
+  one. A jdtls on `PATH` is used where Mason has none.
 
 ## 2026-12-27
 

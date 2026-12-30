@@ -1046,7 +1046,8 @@ Available bundles (grouped by category): ~
 
     navigation/ ~
     `harpoon`        Fast per-project file marks.
-    `flash`          Enhanced f/t and / motions with jump labels.
+    `flash`          Jump labels on every match with `S`, and f/t motions that
+                     show their targets.
                      Note: the flash bundle remaps `S` in normal mode from the
                      core global-substitute shortcut to a flash jump. The core
                      `S` behavior remains accessible via `:%s/`.
@@ -1104,7 +1105,8 @@ Available bundles (grouped by category): ~
                      highlight tweaks are core features and work without
                      this bundle. See |noethervim-colorscheme-tweaks|.
     `eye-candy`      Animations and a diagnostics scrollbar.
-    `minimap`        Sidebar minimap with diagnostics and git signs.
+    `minimap`        Sidebar minimap with diagnostics and git signs, off until
+                     `<C-w>m`.
     `helpview`       Rendered :help pages.
     `tableaux`       noethervim-tableaux: animated mathematical dashboard
                      scenes (Sieve, Collatz, Lorenz, Game of Life, …).

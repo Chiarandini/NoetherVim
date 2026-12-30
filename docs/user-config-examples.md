@@ -95,7 +95,7 @@ for the spec; the `<Tab>` handover has the same shape in each case.
 ## Lightweight jump motions (nvim-jump)
 
 A smaller alternative to the `flash` bundle: labelled jumps without
-flash's search integration, remote operations, or treesitter selection.
+flash's f/t motions, remote operations, or treesitter selection.
 Worth swapping in if you want the jump motion and none of the rest.
 
 ```lua

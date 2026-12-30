@@ -317,7 +317,7 @@ Requires:
 
 ### `flash`
 
-Puts a label on every match, so a jump is one keystroke rather than a count. Augments / and ? as well as f, t, F and T, works operator- pending and visual, and adds a treesitter-scoped variant.
+S labels every match on screen, so a jump is one keystroke rather than a count; it has operator-pending and treesitter variants. f, t, F and T show their targets, reach past the line and repeat with the same key. &lt;C-s&gt; while searching with / or ? labels the matches too.
 
 ```lua
 { import = "noethervim.bundles.navigation.flash" }
@@ -382,6 +382,8 @@ Requires:
   <br />brew install imagemagick, or your package manager
 - **a terminal with the kitty graphics protocol** *(optional)*: displaying those images
   <br />kitty, WezTerm, or Ghostty
+- **luarocks, or python3 for lazy.nvim to build its own** *(optional)*: neorg's .norg parsers are rocks, built with a C compiler
+  <br />nothing, where python3 and a compiler are installed
 
 ### `obsidian`
 
@@ -485,7 +487,7 @@ Renders Neovim's help files with real formatting, headings and tables via treesi
 
 ### `minimap`
 
-A minimap down the side of the window carrying diagnostics, git signs and search highlights. On by default when the bundle loads; toggle it globally or per window.
+A minimap down the side of the window carrying diagnostics, git signs and search highlights. Off until you toggle it, for every window, one window or one buffer.
 
 ```lua
 { import = "noethervim.bundles.ui.minimap" }

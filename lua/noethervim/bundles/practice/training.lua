@@ -19,9 +19,7 @@ return {
 	},
 	{
 		"NStefan002/speedtyper.nvim",
-		branch = "main",
-		cmd    = "Speedtyper",
-		opts   = {},
+		cmd = "Speedtyper",
 	},
 	{
 		"nvzone/typr",

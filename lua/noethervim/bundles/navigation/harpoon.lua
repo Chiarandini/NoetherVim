@@ -37,7 +37,7 @@ return {
 			{
 				"<leader>H",
 				function()
-					require("harpoon"):list():append()
+					require("harpoon"):list():add()
 					vim.notify("file added to harpoon", vim.log.levels.INFO, { title = "Harpoon" })
 				end,
 				desc = "Harpoon add file",

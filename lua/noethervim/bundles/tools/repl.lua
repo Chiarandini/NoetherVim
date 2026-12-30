@@ -53,12 +53,25 @@ return {
 			},
 		},
 		config = function(_, opts)
-			opts.config.repl_definition.python = {
+			opts.config.repl_definition.python = opts.config.repl_definition.python or {
 				command = { "python3" },
 				format  = require("iron.fts.common").bracketed_paste_python,
 			}
-			opts.config.repl_open_cmd = require("iron.view").bottom(15)
+			opts.config.repl_open_cmd = opts.config.repl_open_cmd or require("iron.view").bottom(15)
+			-- iron maps these itself, once it is loaded: not over yours.
+			local visual = { visual_send = true, mark_visual = true }
+			for name, lhs in pairs(opts.keymaps) do
+				local row = { lhs, owner = "iron.nvim", desc = "iron " .. name }
+				if lhs and not require("noethervim.keymaps.rows").free(row, visual[name] and "x" or "n") then
+					opts.keymaps[name] = nil
+				end
+			end
 			require("iron.core").setup(opts)
+			-- iron's Visual keys are Select's too, where a "," over a snippet
+			-- placeholder is typed text and would wait for the rest of the key.
+			for name in pairs(visual) do
+				if opts.keymaps[name] then pcall(vim.keymap.del, "s", opts.keymaps[name]) end
+			end
 		end,
 	},
 }
