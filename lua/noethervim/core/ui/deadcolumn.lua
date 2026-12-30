@@ -45,7 +45,9 @@ local icons = require("noethervim.util").icons
 
 return {
 	"Bekaboo/deadcolumn.nvim",
-	event = "VeryLazy",
+	-- Loaded only while on: the plugin sets itself up as it loads. [oG loads it.
+	lazy = true,
+	event = not is_disabled() and "VeryLazy" or nil,
 	specs = {
 		{ "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("deadcolumn.nvim",
 			require("noethervim.toggles").rows("oG", enable, disable, "deadcolumn (Guide)")) },
@@ -74,7 +76,6 @@ return {
 	},
 	config = function(_, opts)
 		-- Always populate configs.opts so [oG can re-enable with user opts.
-		-- When disabled, skip setup() so no augroup/autocmds are created.
 		if is_disabled() then
 			require("deadcolumn").configs.set_options(opts)
 		else

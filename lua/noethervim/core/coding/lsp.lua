@@ -16,8 +16,11 @@ local function count_lsp_res_changes(lsp_res)
 	local count = { instances = 0, files = 0 }
 	if lsp_res.documentChanges then
 		for _, changed_file in pairs(lsp_res.documentChanges) do
-			count.files = count.files + 1
-			count.instances = count.instances + #changed_file.edits
+			-- A server may also create, rename or delete a file, with no `edits`.
+			if changed_file.edits then
+				count.files = count.files + 1
+				count.instances = count.instances + #changed_file.edits
+			end
 		end
 	elseif lsp_res.changes then
 		for _, changed_file in pairs(lsp_res.changes) do
@@ -240,7 +243,8 @@ return {
 					if not client then return end
 
 					if client.name == 'ts_ls' then
-						require('workspace-diagnostics').populate_workspace_diagnostics(client, bufnr)
+						local ok, wd = pcall(require, 'workspace-diagnostics')
+						if ok then wd.populate_workspace_diagnostics(client, bufnr) end
 					end
 					if client.name == 'cssls' then
 						client.server_capabilities.definitionProvider = false
