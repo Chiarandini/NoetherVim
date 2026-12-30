@@ -1,0 +1,57 @@
+name: fresh install
+
+# A newcomer on Linux: the README's own commands, word for word, in a
+# container that has none of the tools they name, then a first launch in a
+# terminal. It installs what is on main, so run it after a push that changes
+# the requirements, the template or the bootstrap, and before a release.
+#
+# By hand rather than on a schedule: it depends on a hundred repositories and
+# registries being up, and capability.yml is already the canary for those.
+on:
+  workflow_dispatch:
+
+jobs:
+  ubuntu:
+    name: README on a bare Ubuntu
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    timeout-minutes: 30
+    steps:
+      # What the container lacks and an Ubuntu desktop has.
+      - run: apt-get update && apt-get install -y sudo ca-certificates util-linux tar
+
+      - uses: actions/checkout@v5
+
+      - name: The README's Ubuntu commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          # block <line that opens the part>: the bash blocks up to the next bold heading.
+          block() {
+            awk -v from="$1" '
+              $0 == from { on = 1; next }
+              on && (/^\*\*/ || /^#/ || /^<\/details>/) { exit }
+              on && /^```bash/ { code = 1; next }
+              /^```/ { code = 0 }
+              on && code' README.md
+          }
+          block '**Ubuntu / Debian**' > tools.sh
+          # The last line starts Neovim, which the next step does in a terminal.
+          block 'Copy the starter config and open Neovim:' | grep -v '^nvim$' > config.sh
+          cat tools.sh config.sh
+          grep -q 'apt install' tools.sh && grep -q 'init.lua' config.sh
+          DEBIAN_FRONTEND=noninteractive bash -ex tools.sh
+          bash -ex config.sh
+          # Neovim, which the README leaves to a PPA, an AppImage or bob.
+          curl -fL https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz \
+            | tar xz -C /usr/local --strip-components=1
+
+      - name: First launch
+        shell: bash
+        env:
+          TERM: xterm-256color
+          INSTALL_RESULT: /tmp/result
+        run: |
+          timeout 900 script -qec "stty rows 40 cols 140; nvim '+luafile tests/install_check.lua'" /dev/null > /tmp/screen || true
+          cat /tmp/result
+          test "$(cat /tmp/result)" = done

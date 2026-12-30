@@ -18,6 +18,7 @@ tests/*
 # A user's settings win, and a start says nothing: the pre-push hook and
 # check.yml run it.
 !tests/sentinel/
+!tests/install_check.lua
 !tests/fixtures/
 tests/fixtures/*
 !tests/fixtures/lang/

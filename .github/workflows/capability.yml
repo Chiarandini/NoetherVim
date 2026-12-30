@@ -126,6 +126,11 @@ jobs:
           set -o pipefail
           bash tests/capability.sh "${{ inputs.language || '--all' }}" 2>&1 | tee capability.log
 
+      # Without it, a tool that failed to install looks like a broken bundle.
+      - name: Show the install logs
+        if: failure()
+        run: tail -n 400 "${TMPDIR:-/tmp}/noethervim-capability-harness/install.log" || true
+
       # The matrix is the artifact worth keeping: it is the record of what the
       # distribution could actually do on a given day.
       - name: Publish the matrix
