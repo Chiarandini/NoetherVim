@@ -2,8 +2,8 @@
 
 local h = vim.health
 
-local function check_exe(name, required)
-  if vim.fn.executable(name) == 1 then
+local function check_exe(name, required, alias)
+  if vim.fn.executable(name) == 1 or (alias and vim.fn.executable(alias) == 1) then
     h.ok(name)
   elseif required then
     h.error(name .. " not found (required)")
@@ -31,7 +31,16 @@ local function required()
   h.start("Required tools")
   check_exe("git", true)
   check_exe("rg",  true)   -- ripgrep (Telescope/Snacks grep)
-  check_exe("fd",  true)   -- fd (Snacks file picker)
+  check_exe("fd",  true, "fdfind")   -- the file picker; Debian's name for it
+  -- Neovim's own few parsers work without it, so not an error.
+  if vim.fn.executable("tree-sitter") == 1 then
+    h.ok("tree-sitter")
+  else
+    h.warn("tree-sitter CLI not found, so no treesitter parser can be installed", {
+      "Install tree-sitter-cli 0.26.1 or newer (macOS: `brew install tree-sitter-cli`; "
+        .. "Linux: see Requirements in NoetherVim's README)",
+    })
+  end
 end
 
 -- ── Optional tools ──────────────────────────────────────────────────
@@ -40,7 +49,6 @@ local function optional()
   check_exe("node",         false)  -- some LSPs (ts_ls, etc.)
   check_exe("zoxide",       false)  -- SearchLeader+ff zoxide picker
   check_exe("lazygit",      false)  -- <c-w><c-g> float terminal
-  check_exe("tree-sitter",  false)  -- required by nvim-treesitter to build parsers
 end
 
 -- ── Terminal ─────────────────────────────────────────────────────────

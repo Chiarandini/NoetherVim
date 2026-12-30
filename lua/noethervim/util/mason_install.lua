@@ -19,14 +19,19 @@
 
 local M = {}
 
+--- Every package asked for so far, for `:checkhealth noethervim`.
+---@type table<string, true>
+M.asked = {}
+
 --- Queue Mason installs for any of `tools` that are missing.
 ---
 --- Asynchronous and best-effort by design: this runs from a plugin `config`,
 --- and neither a missing Mason nor an unknown package name is worth an error
 --- on the path that opens a file. `:checkhealth noethervim` is where a tool
---- that never arrived gets reported.
+--- that never arrived gets reported, from `M.asked`.
 ---@param tools string[]|nil  Mason package names
 function M.ensure(tools)
+	for _, tool in ipairs(tools or {}) do M.asked[tool] = true end
 	if vim.g.noethervim_auto_install == false then return end
 	if not tools or #tools == 0 then return end
 

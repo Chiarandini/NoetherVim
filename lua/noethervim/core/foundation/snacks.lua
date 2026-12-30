@@ -547,6 +547,9 @@ return {
 			},
 		},
 		notifier = { enabled = true },
+		-- snacks cuts a long line short, and what to do about a problem comes
+		-- last. It sizes the window without knowing of 'linebreak'.
+		styles = { notification = { wo = { wrap = true, linebreak = false } } },
 		notify   = { enabled = true },
 		quickfile = { enabled = true },
 		-- ── Scroll animation ───────────��──────────────────────────────

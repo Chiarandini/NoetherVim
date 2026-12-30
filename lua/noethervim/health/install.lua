@@ -58,13 +58,13 @@ local function template()
     -- Upstream added a version marker but user still has the old template.
     h.warn(string.format(
       "Your init.lua has no template version marker, but v%s is available. " ..
-      "See init.lua.example for new features.",
+      "NEWS.md says what changed.",
       upstream_version
     ))
   elseif tonumber(user_version) < tonumber(upstream_version) then
     h.warn(string.format(
       "Your init.lua is based on template v%s, but v%s is available. " ..
-      "See init.lua.example for new features.",
+      "NEWS.md says what changed, and what to edit.",
       user_version, upstream_version
     ))
   else

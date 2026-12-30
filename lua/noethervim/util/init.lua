@@ -106,6 +106,7 @@ local function persistent_hint(msg)
     local key = init_lua_key()
     parts[#parts + 1] = key and (key .. "  open init.lua")
       or ("edit " .. vim.fn.fnamemodify(vim.env.MYVIMRC or "", ":~"))
+    parts[#parts + 1] = ":checkhealth noethervim  or NEWS.md for its new name"
   end
   parts[#parts + 1] = "<Esc>  dismiss"
   return table.concat(parts, "     ")

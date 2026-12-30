@@ -201,7 +201,8 @@ return {
 			if not has_ts_cli then
 				vim.notify(
 					"tree-sitter CLI not found: parsers cannot be installed.\n"
-					.. "Install it (e.g. `brew install tree-sitter`) then restart Neovim.",
+					.. "Install tree-sitter-cli 0.26.1 or newer (macOS: `brew install tree-sitter-cli`;\n"
+					.. "Linux: see Requirements in NoetherVim's README), then restart Neovim.",
 					vim.log.levels.WARN
 				)
 				return

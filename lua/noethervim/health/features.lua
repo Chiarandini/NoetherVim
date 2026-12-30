@@ -64,10 +64,27 @@ local function features()
   end
 end
 
+-- Formatters, linters and debug adapters. Each list is known once its plugin
+-- has loaded (conform.nvim's on the first save).
+local function mason_tools()
+  local asked = vim.tbl_keys(require("noethervim.util.mason_install").asked)
+  if #asked == 0 then return end
+  local ok, registry = pcall(require, "mason-registry")
+  local missing = vim.tbl_filter(function(name)
+    return vim.fn.executable(name) == 0 and not (ok and registry.is_installed(name))
+  end, asked)
+  if #missing == 0 then return end
+  table.sort(missing)
+  h.warn("Tools not installed: " .. table.concat(missing, ", "),
+    { ":Mason shows one still installing, :MasonLog why one failed",
+      ":MasonInstall " .. table.concat(missing, " ") })
+end
+
 local M = {}
 
 function M.check()
   features()
+  mason_tools()
 end
 
 return M
