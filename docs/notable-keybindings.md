@@ -47,10 +47,10 @@ press `n` you often forget which key opened the search. This keymaps makes the d
 of the key be a property of the key:
 
 ```lua
-vim.keymap.set({ "n", "v" }, "n",
+vim.keymap.set({ "n", "x" }, "n",
   function() return vim.v.searchforward == 1 and "n" or "N" end,
   { expr = true, silent = true })
-vim.keymap.set({ "n", "v" }, "N",
+vim.keymap.set({ "n", "x" }, "N",
   function() return vim.v.searchforward == 1 and "N" or "n" end,
   { expr = true, silent = true })
 ```
@@ -141,7 +141,7 @@ Search highlighting, notification toasts and LSP hover floats each have their
 own way out. This routes all of them through one key.
 
 ```lua
-vim.keymap.set({ "n", "v" }, "<Esc>", function()
+vim.keymap.set({ "n", "x" }, "<Esc>", function()
   vim.cmd.stopinsert()
   vim.cmd.noh()
 
@@ -174,15 +174,15 @@ register:
 ```lua
 -- Transient edits should not cost you the register
 vim.keymap.set("n", "s", '"_s')     -- substitute char, keep the register
-vim.keymap.set("v", "p", '"_dP')    -- paste over a selection, keep the register
+vim.keymap.set("x", "p", '"_dP')    -- paste over a selection, keep the register
 
 -- Explicit bridges, in both directions
-vim.keymap.set({ "n", "v" }, "<Leader>y", '"*y')
+vim.keymap.set({ "n", "x" }, "<Leader>y", '"*y')
 vim.keymap.set("n", "<Leader>Y", '"*yy')
 vim.keymap.set("n", "<Leader>p", '"*p')
 vim.keymap.set("n", "<Leader>P", '"*P')
-vim.keymap.set("v", "Y", '"*y')
-vim.keymap.set("v", "P", '"_d"*P')  -- clipboard in, both registers intact
+vim.keymap.set("x", "Y", '"*y')
+vim.keymap.set("x", "P", '"_d"*P')  -- clipboard in, both registers intact
 ```
 
 Visual `p` shows the difference most directly. Selecting a word and pasting
@@ -195,7 +195,7 @@ over a second word inserts the word that was just overwritten.
 last `f` / `t` motion. Consider the following remapping:
 
 ```lua
-vim.keymap.set({ "n", "v" }, ";", ":")
+vim.keymap.set({ "n", "x" }, ";", ":")
 ```
 
 The trade depends on how much you use `f{char}` with `;` to repeat: if you use

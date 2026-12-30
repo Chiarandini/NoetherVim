@@ -2260,7 +2260,7 @@ Shadowed defaults: ~
     Note on `;`: If you lean on `f{char}` / `t{char}` motions with `;` / `,`
     to repeat them, revert in `lua/keymaps.lua`:
 >lua
-    vim.keymap.set({ "n", "v" }, ";", ";", { desc = "repeat f/t motion" })
+    vim.keymap.set({ "n", "x" }, ";", ";", { desc = "repeat f/t motion" })
 <
     If you don't reach for `;` / `,` repeat often, give the swap a try.
     The cmdline becomes a one-key hop and the habit sticks fast.

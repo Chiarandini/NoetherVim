@@ -76,10 +76,10 @@ map("n", "s",  '"_s',  { set = "remaps", desc = "substitute without register" })
 map("n", "S",  ":%s/", { set = "remaps", desc = "global search/replace" })
 
 -- Consistent n/N direction regardless of search direction
-map({ "n", "v" }, "n",
+map({ "n", "x" }, "n",
   function() return vim.v.searchforward == 1 and "n" or "N" end,
   { set = "remaps", expr = true, silent = true, desc = "search forward" })
-map({ "n", "v" }, "N",
+map({ "n", "x" }, "N",
   function() return vim.v.searchforward == 1 and "N" or "n" end,
   { set = "remaps", expr = true, silent = true, desc = "search backward" })
 
@@ -349,7 +349,7 @@ end
 -- modified-key reporting sends <C-_> for <C-/>.
 for _, lhs in ipairs({ "<C-/>", "<C-_>" }) do
   map("n", lhs, "gcc", { remap = true, desc = "toggle comment" })
-  map("v", lhs, "gc",  { remap = true, desc = "toggle comment" })
+  map("x", lhs, "gc",  { remap = true, desc = "toggle comment" })
   map("i", lhs, "<Esc>gcc", { remap = true, desc = "toggle comment" })
 end
 
@@ -380,7 +380,7 @@ local function comment_yank_paste()
     vim.cmd("normal gvgc")
   end
 end
-map({ "n", "v", "x" }, "<C-S-r>", comment_yank_paste, { desc = "comment and paste text" })
+map({ "n", "x" }, "<C-S-r>", comment_yank_paste, { desc = "comment and paste text" })
 
 -- gC (visual): per-line comment toggle.
 -- Vim's builtin `gc` operator picks one direction for the whole range
@@ -423,7 +423,7 @@ local function invert_comment_visual()
   end
   pcall(vim.api.nvim_win_set_cursor, 0, saved_pos)
 end
-map({ "v", "x" }, "gC", function()
+map("x", "gC", function()
   -- Exit visual first so '< / '> are populated, then run.
   vim.api.nvim_feedkeys(
     vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
@@ -434,12 +434,12 @@ end, { silent = true, desc = "invert comment per-line" })
 --  Visual mode
 -- ──────────────────────────────────────────────────────────────
 
-map("v", "<", "<gv",  { set = "remaps", desc = "indent left (keep selection)" })
-map("v", ">", ">gv",  { set = "remaps", desc = "indent right (keep selection)" })
-map("v", "K", "JVgq", { set = "remaps", desc = "join and reflow" })
-map("v", "j", "gj", { set = "remaps", desc = "visual-line down" })
-map("v", "k", "gk", { set = "remaps", desc = "visual-line up" })
-map("v", ";", ":",    { set = "remaps", desc = "command-line" })
+map("x", "<", "<gv",  { set = "remaps", desc = "indent left (keep selection)" })
+map("x", ">", ">gv",  { set = "remaps", desc = "indent right (keep selection)" })
+map("x", "K", "JVgq", { set = "remaps", desc = "join and reflow" })
+map("x", "j", "gj", { set = "remaps", desc = "visual-line down" })
+map("x", "k", "gk", { set = "remaps", desc = "visual-line up" })
+map("x", ";", ":",    { set = "remaps", desc = "command-line" })
 
 -- Paste over a selection without the replaced text landing in a register.
 --
@@ -449,7 +449,7 @@ map("v", ";", ":",    { set = "remaps", desc = "command-line" })
 -- the last word leaves the cursor on the character before it, so `P` pasted
 -- one column early -- `alpha beta gamma` became `alpha betaX ` instead of
 -- `alpha beta X`.
-map("v", "p", "P", { set = "remaps", desc = "paste over (keep register)" })
+map("x", "p", "P", { set = "remaps", desc = "paste over (keep register)" })
 
 -- Inner-line text object: il = between first non-blank and last non-blank char
 map("x", "il", "g_o^",          { desc = "inner line (keeps indent)" })
@@ -484,8 +484,8 @@ do
 end
 
 -- Move block of text (respects indentation)
-map("v", "<down>", ":m '>+1<CR>gv=gv", { set = "remaps", desc = "move block down" })
-map("v", "<up>",   ":m '<-2<CR>gv=gv", { set = "remaps", desc = "move block up" })
+map("x", "<down>", ":m '>+1<CR>gv=gv", { set = "remaps", desc = "move block down" })
+map("x", "<up>",   ":m '<-2<CR>gv=gv", { set = "remaps", desc = "move block up" })
 
 -- ──────────────────────────────────────────────────────────────
 --  Clipboard bridges  (unnamed register != system clipboard)
@@ -508,9 +508,9 @@ map("v", "<up>",   ":m '<-2<CR>gv=gv", { set = "remaps", desc = "move block up" 
 -- Composable operators (operator-pending in normal, acts on selection in visual).
 -- Normal-mode p/P get the plain `"*p`/`"*P`; visual-mode p/P use a different
 -- sequence (immediately below) that preserves both registers, so the
--- {n,v} table on those lines would otherwise be a write that we then
+-- {n,x} table on those lines would otherwise be a write that we then
 -- immediately overwrite.
-map({ "n", "v" }, "<leader>y", '"*y', { desc = "yank to clipboard" })
+map({ "n", "x" }, "<leader>y", '"*y', { desc = "yank to clipboard" })
 map("n",          "<leader>p", '"*p', { desc = "paste from clipboard" })
 map("n",          "<leader>P", '"*P', { desc = "paste before from clipboard" })
 map("n",          "<leader>Y", '"*yy', { desc = "yank line to clipboard" })
@@ -519,12 +519,12 @@ map("n",          "<leader>Y", '"*yy', { desc = "yank line to clipboard" })
 -- pristine. `"*P` over a selection, for the same reason as `p` above -- the
 -- register prefix composes with `v_P`, so this needs no delete step and gets
 -- end-of-line right.
-map("v", "<leader>p", '"*P', { desc = "paste clipboard (keep registers)" })
-map("v", "<leader>P", '"*P', { desc = "paste clipboard (keep registers)" })
+map("x", "<leader>p", '"*P', { desc = "paste clipboard (keep registers)" })
+map("x", "<leader>P", '"*P', { desc = "paste clipboard (keep registers)" })
 
 -- Visual quick shortcuts (post-selection)
-map("v", "Y", '"*y', { set = "remaps", desc = "yank to clipboard" })
-map("v", "P", '"*P', { set = "remaps", desc = "paste clipboard (keep registers)" })
+map("x", "Y", '"*y', { set = "remaps", desc = "yank to clipboard" })
+map("x", "P", '"*P', { set = "remaps", desc = "paste clipboard (keep registers)" })
 
 -- ──────────────────────────────────────────────────────────────
 --  Writing buffers  (the writing profile: tex, markdown, gitcommit, ...)
@@ -549,12 +549,10 @@ map("n", "zG", function() require("noethervim.profiles.spell").add_under_cursor(
 --  Select mode
 -- ──────────────────────────────────────────────────────────────
 
--- Alphanumeric keys in select mode replace the selection (natural text editing)
-for _, key in ipairs({ "c", "g", "j", "k", "T" }) do
-  map("s", key, key)
-end
--- Escape once → visual; twice → normal
-map("s", "<esc>", "<esc><esc>",  { set = "remaps", desc = "escape to normal" })
+-- Typing over a selection (a snippet placeholder) must stay typing, so no
+-- mapping above is in mode `v`, which covers Select mode too: a mapping that
+-- starts with a printable key goes in `x`. <Esc> is mapped with the others, at
+-- the end of this file.
 -- Jump to end of previous selection
 map("s", "<c-a>", "<esc>`>a",  { desc = "jump past selection" })
 
@@ -577,7 +575,7 @@ map("c", "<c-o>",   "<c-b>Redir <c-e>",         { desc = "redirect output to buf
 --  All modes -- <Esc> cleanup
 -- ──────────────────────────────────────────────────────────────
 
-map({ "n", "v" }, "<Esc>", function()  -- clear highlights, dismiss notifications
+map({ "n", "x", "s" }, "<Esc>", function()  -- clear highlights, dismiss notifications
   vim.cmd.stopinsert()
   if vim.fn.mode():match("^[vV\22]") then
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "n", false)

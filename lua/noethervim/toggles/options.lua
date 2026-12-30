@@ -16,21 +16,32 @@ local row = require("noethervim.keymaps.rows").map
 -- ──────────────────────────────────────────────────────────────
 
 toggle("oa", "<cmd>setl autochdir<cr>",      "<cmd>setl noautochdir<cr>",      "autochdir")
-toggle("oN",
-  function()
-    vim.keymap.set({ "n", "v" }, "n", "nzz", { desc = "search forward (centered)" })
-    vim.keymap.set({ "n", "v" }, "N", "Nzz", { desc = "search backward (centered)" })
-  end,
-  function()
-    -- Restore the original direction-normalizing expr mappings from keymaps.lua
-    vim.keymap.set({ "n", "v" }, "n",
-      function() return vim.v.searchforward == 1 and "n" or "N" end,
-      { expr = true, silent = true, desc = "search forward" })
-    vim.keymap.set({ "n", "v" }, "N",
-      function() return vim.v.searchforward == 1 and "N" or "n" end,
-      { expr = true, silent = true, desc = "search backward" })
-  end,
-  "centered n/N")
+do
+  local before ---@type { [1]: string, [2]: string, [3]: table }[]?
+  toggle("oN",
+    function()
+      if before then return end
+      before = {}
+      for _, mode in ipairs({ "n", "x" }) do
+        for lhs, desc in pairs({ n = "search forward (centered)", N = "search backward (centered)" }) do
+          table.insert(before, { mode, lhs, vim.fn.maparg(lhs, mode, false, true) })
+          vim.keymap.set(mode, lhs, lhs .. "zz", { desc = desc })
+        end
+      end
+    end,
+    function()
+      -- Whatever was on the keys before, yours or NoetherVim's.
+      for _, m in ipairs(before or {}) do
+        if vim.tbl_isempty(m[3]) then
+          pcall(vim.keymap.del, m[1], m[2])
+        else
+          vim.fn.mapset(m[1], false, m[3])
+        end
+      end
+      before = nil
+    end,
+    "centered n/N")
+end
 
 toggle("o<c-i>",
   function() vim.lsp.inlay_hint.enable(true) end,

@@ -6,6 +6,8 @@ where they are listed.
 
 ## 2026-12-30
 
+- **Typing over a snippet placeholder is only typing.** `p`, `n`, `j`, `K`,
+  `Y`, `;`, `<` and `<Leader>` keys ran their Visual-mode mapping instead.
 - **The file browser no longer empties or replaces a file.** Creating,
   renaming or copying onto a name that exists now leaves that file alone.
 
