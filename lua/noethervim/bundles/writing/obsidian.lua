@@ -18,6 +18,14 @@
 --   -- lua/plugins/obsidian.lua
 --   return { "obsidian-nvim/obsidian.nvim",
 --            opts = { workspaces = { { name = "vault", path = "~/Documents/MyVault/" } } } }
+--
+-- Key bindings, in markdown buffers:
+--   <leader>ol       -- pick a link in this note
+--   SearchLeader oq  -- switch to another note
+-- In a vault's notes obsidian.nvim adds its own: <CR> (follow, toggle),
+-- <C-a> / <C-x>, and ]o / [o for the next and previous link. Those two are
+-- also how the option toggles start, so type a toggle (]ow) without a pause
+-- there. `vim.g.obsidian_default_keymap = false` turns all of them off.
 local SearchLeader = require("noethervim.util").search_leader
 
 return {
@@ -26,12 +34,14 @@ return {
   {
     "obsidian-nvim/obsidian.nvim",
     version = "*",
-    specs = { { "which-key.nvim", optional = true, opts = require("noethervim.util").labels({ 
+    specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("obsidian.nvim", {
+      { "<leader>ol", "<cmd>Obsidian links<cr>", ft = "markdown", desc = "links in this note" },
+      { SearchLeader .. "oq", "<cmd>Obsidian quick_switch<cr>", ft = "markdown", desc = "obsidian quick switch" },
+    }) }, { "which-key.nvim", optional = true, opts = require("noethervim.util").labels({
       { SearchLeader .. "o", icon = { icon = require("noethervim.util").icons.landplot, color = "blue" }, group = "Obsidian" },
       { "<leader>o", icon = { icon = require("noethervim.util").icons.landplot, color = "blue" }, group = "Obsidian" },
      }) } },
     ft = "markdown",
-    dependencies = { "nvim-lua/plenary.nvim" },
     config = function(_, opts)
       if not opts.workspaces then
         vim.notify(
@@ -98,73 +108,6 @@ return {
           },
         },
       }))
-
-      -- follow link: jump directly if one link in buffer, else show picker
-      local AsyncExecutor = require("obsidian.async").AsyncExecutor
-      local log    = require("obsidian.log")
-      local search = require("obsidian.search")
-      local iter   = vim.iter
-      local util   = require("obsidian.util")
-      local channel = require("plenary.async.control").channel
-
-      local function default_to_first_link(client)
-        local links = {}
-        for lnum, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, true)) do
-          for match in iter(search.find_refs(line, { include_naked_urls = true, include_file_urls = true })) do
-            local m_start, m_end = unpack(match)
-            local link = string.sub(line, m_start, m_end)
-            if not links[link] then links[link] = lnum end
-          end
-        end
-        local link_keys = vim.tbl_keys(links)
-        if #link_keys == 0 then log.err "No links found in buffer"; return end
-        if #link_keys == 1 then
-          local single_link = link_keys[1]
-          client:resolve_link_async(single_link, function(...)
-            for res in iter { ... } do
-              local icon, icon_hl
-              if res.url ~= nil then icon, icon_hl = util.get_icon(res.url) end
-              client:follow_link_async({ value = single_link, display = res.name,
-                filename = res.path and tostring(res.path) or nil,
-                icon = icon, icon_hl = icon_hl, lnum = res.line, col = res.col })
-              break
-            end
-          end)
-          return
-        end
-        local picker = client:picker()
-        if not picker then log.err "No picker configured"; return end
-        local executor = AsyncExecutor.new()
-        executor:map(function(link)
-          local tx, rx = channel.oneshot()
-          local entries = {}
-          client:resolve_link_async(link, function(...)
-            for res in iter { ... } do
-              local icon, icon_hl
-              if res.url ~= nil then icon, icon_hl = util.get_icon(res.url) end
-              table.insert(entries, { value = link, display = res.name,
-                filename = res.path and tostring(res.path) or nil,
-                icon = icon, icon_hl = icon_hl, lnum = res.line, col = res.col })
-            end
-            tx()
-          end)
-          rx()
-          return unpack(entries)
-        end, link_keys, function(results)
-          vim.schedule(function()
-            local entries = {}
-            for res in iter(results) do for r in iter(res) do entries[#entries + 1] = r end end
-            table.sort(entries, function(a, b) return links[a.value] < links[b.value] end)
-            picker:pick(entries, { prompt_title = "Links",
-              callback = function(link) client:follow_link_async(link) end })
-          end)
-        end)
-      end
-
-      local client = require("obsidian").get_client()
-      vim.keymap.set("n", "<leader>ol", function() default_to_first_link(client) end, { buf = 0, desc = "follow link" })
-      vim.keymap.set("i", "<c-s>", "<c-o>:Obsidian quick_switch<cr>", { buf = 0 })
-      vim.keymap.set("n", SearchLeader .. "oq", "<cmd>Obsidian quick_switch<cr>", { buf = 0, desc = "obsidian quick switch" })
     end,
   },
 }

@@ -61,6 +61,15 @@ where they are listed.
   missing key matters only for the adapter you use, and `cc` on the command
   line is no longer an abbreviation. The bundle follows CodeCompanion's
   releases instead of its main branch.
+- **`tmux`: `<C-\>` goes back to the last window or pane**, and the keys no
+  longer act inside a Neovim terminal, where they typed a command into the
+  program. only-tmux.nvim, which renamed tmux windows, is gone; to keep it,
+  add `karshPrime/only-tmux.nvim` in `lua/plugins/`.
+- **`better-term`: `<LocalLeader>t` is a Normal-mode key.** In a terminal it
+  held back every `,` you typed.
+- **`obsidian`: `<Leader>ol` and SearchLeader+`oq` are ordinary keys**, yours
+  to replace, and Insert `<C-s>` is no longer taken. obsidian.nvim's own
+  keys stay.
 
 ## 2026-12-27
 

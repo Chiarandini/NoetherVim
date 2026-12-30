@@ -138,7 +138,7 @@ require("lazy").setup({
 
 		-- terminal/
 		-- { import = "noethervim.bundles.terminal.better-term" }, -- named terminal windows
-		-- { import = "noethervim.bundles.terminal.tmux" },        -- tmux window naming
+		-- { import = "noethervim.bundles.terminal.tmux" },        -- <C-h/j/k/l> across tmux panes
 		-- { import = "noethervim.bundles.terminal.remote-dev" },  -- distant.nvim SSH editing
 
 		-- ui/

@@ -1066,6 +1066,10 @@ Available bundles (grouped by category): ~
                                                          *noethervim-obsidian*
     `obsidian`       Obsidian vault integration (obsidian.nvim).
                      Recommended: also enable the markdown bundle.
+                     `<Leader>ol` picks a link, SearchLeader+oq a note. In
+                     a vault, obsidian.nvim adds `<CR>`, `<C-a>`, `<C-x>`,
+                     `]o` and `[o`; `vim.g.obsidian_default_keymap = false`
+                     turns those off.
                      Name the vault in obsidian.nvim's `workspaces`: >lua
         -- lua/plugins/obsidian.lua
         return { "obsidian-nvim/obsidian.nvim", opts = { workspaces = {
@@ -1084,11 +1088,9 @@ Available bundles (grouped by category): ~
 
     terminal/ ~
     `better-term`    Named terminal windows.
-    `tmux`           Tmux window naming.
-                     Note: vim-tmux-navigator remaps `<C-h/j/k/l>` to navigate
-                     both Neovim splits and tmux panes seamlessly. This
-                     overrides the core window-navigation shortcuts (which do
-                     the same thing for Neovim splits only).
+    `tmux`           `<C-h/j/k/l>` move between Neovim windows and tmux panes
+                     alike, in place of core's keys for windows only, and
+                     `<C-\>` goes back to the last one.
     `remote-dev`     distant.nvim SSH editing.
 
     ui/ ~

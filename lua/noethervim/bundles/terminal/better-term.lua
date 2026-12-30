@@ -2,8 +2,8 @@
 ---@desc named and numbered terminal windows
 ---@about Terminals you can name, number and return to, rather than one
 ---       anonymous split. Includes a floating terminal, and bindings to
----       toggle the primary terminal or select one by number from both normal
----       and terminal mode.
+---       toggle the primary terminal from normal and terminal mode, or select one
+---       by number.
 ---@requires none
 -- NoetherVim bundle: Better Terminal
 -- Enable with: { import = "noethervim.bundles.terminal.better-term" }
@@ -14,7 +14,7 @@
 --
 -- Key bindings:
 --   <c-w><c-t>     -- open/toggle primary terminal  (normal + terminal mode)
---   <localleader>t -- select a terminal by number    (normal + terminal mode)
+--   <localleader>t -- select a terminal by number    (normal mode)
 
 return {
 	{
@@ -36,7 +36,6 @@ return {
 			{
 				"<localleader>t",
 				function() require("betterTerm").select() end,
-				mode = { "n", "t" },
 				desc = "Select terminal",
 			},
 			-- The file's run command from the code runner, sent to terminal 1.

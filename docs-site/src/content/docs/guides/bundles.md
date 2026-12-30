@@ -423,7 +423,7 @@ Requires:
 
 ### `better-term`
 
-Terminals you can name, number and return to, rather than one anonymous split. Includes a floating terminal, and bindings to toggle the primary terminal or select one by number from both normal and terminal mode.
+Terminals you can name, number and return to, rather than one anonymous split. Includes a floating terminal, and bindings to toggle the primary terminal from normal and terminal mode, or select one by number.
 
 ```lua
 { import = "noethervim.bundles.terminal.better-term" }
@@ -446,7 +446,7 @@ Requires:
 
 ### `tmux`
 
-&lt;C-h/j/k/l&gt; moves between Neovim splits and tmux panes without caring which is which, and tmux window names follow the Neovim session automatically.
+&lt;C-h/j/k/l&gt; moves between Neovim windows and tmux panes without caring which is which, and &lt;C-\&gt; goes back to the last one. tmux needs the matching bindings: see vim-tmux-navigator's README.
 
 ```lua
 { import = "noethervim.bundles.terminal.tmux" }
@@ -454,7 +454,7 @@ Requires:
 
 Requires:
 
-- **tmux**: pane navigation and window naming
+- **tmux**: the panes to move between
   <br />brew install tmux, or your package manager
 
 ## UI & appearance
