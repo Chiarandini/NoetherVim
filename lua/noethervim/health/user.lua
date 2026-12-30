@@ -25,6 +25,8 @@ local function overrides()
   else
     h.info("No hook files in lua/ (options, keymaps, autocmds, highlights)")
   end
+  local unread = require("noethervim.user_layer").unread()
+  if unread then h.warn(unread) end
   if require("noethervim.util").opts_of("nvim-treesitter")().textobjects ~= nil then
     h.warn("nvim-treesitter's `opts.textobjects` is no longer read: the text objects are NoetherVim keys. "
       .. "Drop one with `keys = { { \"ac\", false } }` on textobjects-extras.nvim, "

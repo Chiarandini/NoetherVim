@@ -48,9 +48,30 @@ local function source_files()
   end
 end
 
+--- What to say when files are still in lua/user/, where nothing has read
+--- them since 2026-12-19 and nothing else would tell: the specs beside them
+--- may go on loading through an old import in init.lua.
+---@return string?
+function M.unread()
+  local dir = require("noethervim.config").user_dir()
+  if not dir or not vim.uv.fs_stat(dir .. "/lua/user") then return end
+  local left = {}
+  for _, name in ipairs({ "config", unpack(M.FILES) }) do
+    if vim.uv.fs_stat(dir .. "/lua/user/" .. name .. ".lua") and not vim.uv.fs_stat(dir .. "/lua/" .. name .. ".lua") then
+      left[#left + 1] = name .. ".lua"
+    end
+  end
+  if #left == 0 then return end
+  return ("lua/user/ is no longer read, so these do nothing: %s. Move everything in it up to lua/, and in init.lua "
+    .. "change `lua/user/plugins` to `lua/plugins` and `user.plugins` to `plugins` (NEWS.md, 2026-12-19)")
+    :format(table.concat(left, ", "))
+end
+
 function M.run()
   if ran then return end
   ran = true
+  local unread = M.unread()
+  if unread then vim.notify(unread, vim.log.levels.WARN) end
   local win = first_window()
   if win == vim.api.nvim_get_current_win() then return source_files() end
   vim.api.nvim_win_call(win, source_files)

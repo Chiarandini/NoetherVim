@@ -75,6 +75,8 @@ where they are listed.
 - **`java`: a project's jdtls workspace has a new name**, so jdtls indexes
   each project once more. Two projects in directories of the same name shared
   one. A jdtls on `PATH` is used where Mason has none.
+- **Files left in `lua/user/` are named at startup.** Nothing has read them
+  since 2026-12-19, and nothing said so.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27
@@ -101,8 +103,8 @@ where they are listed.
   `keymaps.lua`, `autocmds.lua` and `highlights.lua`, and init.lua imports
   your specs from `lua/plugins/`. Nothing reads `lua/user/` any more. To
   move, run `mv lua/user/* lua/ && rmdir lua/user` in your config
-  directory, then, in init.lua, change `lua/user/plugins/**/*.lua` to
-  `lua/plugins/**/*.lua` and `import = "user.plugins"` to
+  directory, then, in init.lua, change every `lua/user/plugins` to
+  `lua/plugins` and `import = "user.plugins"` to
   `import = "plugins"` (init.lua.example, template version 5). A
   `require("user.foo")` of your own becomes `require("foo")`. Your
   `lua/config.lua` is read by its path rather than required, so a plugin
@@ -174,7 +176,8 @@ where they are listed.
   parser nor a folding server has no folds, where ufo folded it by indent;
   `:help noethervim-folds` shows how to have that back. A spec for
   `kevinhwang91/nvim-ufo` in `lua/user/plugins/` now installs ufo on its
-  own, configured only by you: delete it, or keep it if you want ufo back.
+  own, and fails without promise-async: delete it, or, to have ufo back, add
+  `dependencies = "kevinhwang91/promise-async"` to it.
   `:Lazy clean` removes ufo and promise-async.
 
 ## 2026-12-12

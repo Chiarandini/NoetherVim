@@ -14,8 +14,16 @@ local function configuration()
   end
 
   local user_plugins = config_dir .. "/lua/plugins"
-  if vim.uv.fs_stat(user_plugins) then
-    h.ok("User plugins dir present")
+  if vim.fn.glob(user_plugins .. "/**/*.lua") ~= "" then
+    local imported = vim.iter(require("lazy.core.config").spec.modules):any(function(m)
+      return m == "plugins" or vim.startswith(m, "plugins.")
+    end)
+    if imported then
+      h.ok("Your plugin specs: lua/plugins/, imported by init.lua")
+    else
+      h.warn("init.lua does not import lua/plugins/, so the specs there do nothing",
+        { 'Import it as init.lua.example does, with `{ import = "plugins" }`' })
+    end
   else
     h.info("No user plugins dir (optional) -- add plugins to " .. user_plugins)
   end
