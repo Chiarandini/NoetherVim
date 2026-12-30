@@ -88,7 +88,7 @@ Requires:
 
 ### `python`
 
-:VenvSelect finds .venv, venv, conda and poetry environments, points the language server at whichever you pick, and exports VIRTUAL_ENV so terminal commands agree; the last choice is remembered and reactivated per project. With the debug bundle also enabled, registers the debugpy adapter against that same environment; with the test bundle, the neotest-python adapter.
+:VenvSelect finds environments in the project (.venv, venv), in ~/.venvs and ~/.virtualenvs, and conda's and poetry's; it points the language server at whichever you pick, and exports VIRTUAL_ENV so terminal commands agree. The last choice is remembered and reactivated per project. With the debug bundle also enabled, registers the debugpy adapter against that same environment; with the test bundle, the neotest-python adapter.
 
 ```lua
 { import = "noethervim.bundles.languages.python" }

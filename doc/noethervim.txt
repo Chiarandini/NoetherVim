@@ -824,6 +824,10 @@ the rest stay: >lua
       },
     }
 <
+basedpyright's type checking is set to `standard` this way. A project's own
+`[tool.basedpyright]` table or `pyrightconfig.json` takes precedence over
+either file.
+
 `:NoetherVim override` in a distro `after/lsp/` file creates yours with a
 copy to start from. To start from lspconfig's settings alone, without
 NoetherVim's, set `lsp = { lua_ls = false }` in `lua/config.lua`.
@@ -994,6 +998,11 @@ Available bundles (grouped by category): ~
     `go`             go.nvim: Go test gen, struct tags, interface impl.
     `java`           nvim-jdtls: proper Java LSP (requires special setup).
     `python`         venv-selector.nvim: virtual environment switching.
+                     `no venv` in the statusline means the language server
+                     cannot find some imports and no environment is in use:
+                     click it, or run `:VenvSelect`, to pick one, once per
+                     project. `["python.env"] = false` in
+                     `statusline.layout` hides it.
     `latex`          VimTeX, img-clip, bibtex picker, LaTeX textobjects.
                      `<LocalLeader>lf` makes the PDF viewer follow the
                      cursor until pressed again.
@@ -2747,7 +2756,8 @@ Segments and layout ~
 The main bar is made of blocks with ids. NoetherVim's own are
 `diagnostics`, `busy` and `filename` on the left and `lsp`, `git` and
 `profile` on the right. Bundles add segments: `latex.compile` and
-`latex.pdfsize` (latex), `dap` (debug). `statusline.layout` in
+`latex.pdfsize` (latex), `python.env` (python), `dap` (debug).
+`statusline.layout` in
 `lua/config.lua` shows, hides or moves any of them by id: >lua
     return {
       statusline = {

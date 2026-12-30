@@ -1,8 +1,9 @@
 ---@bundle python
 ---@desc virtual environment switching
----@about :VenvSelect finds .venv, venv, conda and poetry environments, points
----       the language server at whichever you pick, and exports VIRTUAL_ENV
----       so terminal commands agree; the last choice is remembered and
+---@about :VenvSelect finds environments in the project (.venv, venv), in
+---       ~/.venvs and ~/.virtualenvs, and conda's and poetry's; it points the
+---       language server at whichever you pick, and exports VIRTUAL_ENV so
+---       terminal commands agree. The last choice is remembered and
 ---       reactivated per project. With the debug bundle also enabled, registers
 ---       the debugpy adapter against that same environment; with the test
 ---       bundle, the neotest-python adapter.
@@ -37,7 +38,27 @@ return {
 		dependencies = { "neovim/nvim-lspconfig" },
 		cmd = { "VenvSelect" },
 		ft = "python",
-		opts = {},
+		-- `no venv` in the statusline while imports are missing and no
+		-- environment is in use. The module loads on the first draw in a
+		-- Python buffer.
+		specs = { { "NoetherVim", optional = true, opts = { segments = {
+			["python.env"] = {
+				place    = { side = "right" },
+				hl       = "DiagnosticWarn",
+				cond     = function(ctx) return vim.bo[ctx.buf].filetype == "python" end,
+				provider = function(ctx) return require("noethervim.lib.python.env").segment(ctx) end,
+				click    = function(ctx) require("noethervim.lib.python.env").explain(ctx) end,
+			},
+		} } } },
+		opts = {
+			-- Added to the plugin's own searches, which know ~/.virtualenvs
+			-- but not ~/.venvs. Written the way its macOS and Linux ones are.
+			search = {
+				venvs = {
+					command = "$FD '/bin/python$' ~/.venvs --no-ignore-vcs --full-path --color never",
+				},
+			},
+		},
 	},
 
 	{ "nvim-treesitter/nvim-treesitter",

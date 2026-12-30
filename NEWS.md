@@ -4,6 +4,22 @@ Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
 where they are listed.
 
+## 2026-12-27
+
+- **Python type checking is quieter by default.** basedpyright runs in its
+  `standard` mode rather than `recommended`, which warned about every value
+  it could not infer a type for. A project's `[tool.basedpyright]` table or
+  `pyrightconfig.json` still decides for that project. To have the old
+  default back everywhere, set `typeCheckingMode = "recommended"` in your own
+  `after/lsp/basedpyright.lua` (`:help noethervim-user-lsp`).
+- **`:VenvSelect` lists environments in `~/.venvs`**, next to the places it
+  already searched.
+- **`no venv` in the statusline** (python bundle) says why installed
+  packages are reported missing: the language server is not using your
+  environment. Click it for the modules and `:VenvSelect`; it goes once an
+  environment is in use. `statusline = { layout = { ["python.env"] = false } }`
+  in `lua/config.lua` hides it, and `:checkhealth noethervim` says the same.
+
 ## 2026-12-19
 
 - **Your files move from `lua/user/` up to `lua/`.** NoetherVim is a
