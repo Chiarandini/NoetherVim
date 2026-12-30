@@ -38,7 +38,7 @@ CONTENTS                                                  *noethervim-contents*
 1. INTRODUCTION                                    *noethervim* *neothervim*
 
 NoetherVim is an opinionated Neovim distribution built on lazy.nvim. It
-ships sensible defaults, 30+ core plugins, and 43 opt-in bundles, with a
+ships sensible defaults, 30+ core plugins, and 42 opt-in bundles, with a
 user configuration system that survives upstream updates.
 
 This help file covers in-editor usage and reference. For design rationale,
@@ -1030,7 +1030,6 @@ Available bundles (grouped by category): ~
     `ai`             CodeCompanion (Anthropic, OpenAI, Gemini, Ollama, …).
                      Default: Anthropic. Override adapter in lua/plugins/.
                      Requires: API key env var for cloud providers.
-    `refactoring`    Extract function/variable/block.
     `octo`           GitHub PRs / issues / reviews via the `gh` CLI.
                      `<C-w>O` opens the PR list. Requires `gh` (and
                      a one-time `gh auth login`).

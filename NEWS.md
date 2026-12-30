@@ -6,6 +6,11 @@ where they are listed.
 
 ## 2026-12-30
 
+- **The `refactoring` bundle is gone.** refactoring.nvim's version 2 left
+  three of its five keys dead, and on Neovim 0.12 it no longer loaded. Remove
+  `{ import = "noethervim.bundles.tools.refactoring" }` from init.lua. Many
+  language servers extract and inline by themselves: select the code and
+  press `<F1>` for what yours offers.
 - **`ZR` is Neovim's again.** NoetherVim no longer maps it to delete unnamed
   scratch buffers: Neovim 0.13 restarts itself with `ZR` (`:help ZR`), and
   the empty scratch buffers `|`, `_` and `+` open already go away with their

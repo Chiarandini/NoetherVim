@@ -241,14 +241,6 @@ Requires:
 - **GitHub CLI**: every octo command
   <br />https://cli.github.com/, then gh auth login
 
-### `refactoring`
-
-Language-aware extraction: pull a visual selection into its own function, variable or file, and inline variables back again.
-
-```lua
-{ import = "noethervim.bundles.tools.refactoring" }
-```
-
 ### `repl`
 
 iron.nvim keeps a REPL beside the buffer and sends lines, selections or whole files to it. Works with any interpreter; you supply the binary for the language you are using.
