@@ -80,6 +80,8 @@ where they are listed.
 - **Changing `colorscheme` in `lua/config.lua` beats an earlier pick.** The
   scheme last chosen with SearchLeader+C or `:colorscheme` used to win until
   the next pick, whatever the file said.
+- **`go`: updating go.nvim no longer reinstalls its 21 tools.** It installs
+  each when a command first needs it; `:GoInstallBinaries` fetches them all.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27

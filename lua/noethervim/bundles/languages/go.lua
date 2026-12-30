@@ -68,7 +68,8 @@ return {
 			"nvim-treesitter/nvim-treesitter",
 		},
 		ft = { "go", "gomod", "gowork", "gotmpl" },
-		build = ':lua require("go.install").update_all_sync()',
+		-- No `build`: go.nvim installs a tool when a command first needs it.
+		-- :GoInstallBinaries fetches all of them.
 		opts = {},
 	},
 
