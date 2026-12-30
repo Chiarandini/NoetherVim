@@ -66,6 +66,9 @@ end
 local cases = {}
 
 function cases.start()
+  -- Before the UI is up: a file on the command line asks for its server then.
+  check("LSP-PATH", (vim.env.PATH or ""):find("/mason/bin", 1, true) ~= nil,
+    "Mason's servers are on PATH before the first file", vim.env.PATH)
   ui_enter()
   local list = unexpected()
   check("START", #list == 0, "a start with no user files says nothing", list)

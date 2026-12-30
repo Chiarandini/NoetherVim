@@ -35,7 +35,6 @@ where they are listed.
   `Y`, `;`, `<` and `<Leader>` keys ran their Visual-mode mapping instead.
 - **The file browser no longer empties or replaces a file.** Creating,
   renaming or copying onto a name that exists now leaves that file alone.
-
 - **The `refactoring` bundle is gone.** refactoring.nvim's version 2 left
   three of its five keys dead, and on Neovim 0.12 it no longer loaded. Remove
   `{ import = "noethervim.bundles.tools.refactoring" }` from init.lua. Many
@@ -45,6 +44,10 @@ where they are listed.
   scratch buffers: Neovim 0.13 restarts itself with `ZR` (`:help ZR`), and
   the empty scratch buffers `|`, `_` and `+` open already go away with their
   window.
+
+- **`nvim file` starts the file's language server.** One that Mason installed
+  was found only by files opened later, or after `:edit`, and never with
+  `vim.g.noethervim_auto_install = false`.
 
 ## 2026-12-27
 

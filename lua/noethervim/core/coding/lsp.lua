@@ -253,6 +253,10 @@ return {
 				end,
 			})
 
+			-- Loads mason.nvim, which puts the servers it installed on PATH.
+			-- Any later, and a file named on the command line has asked for
+			-- its server, not found it, and does not ask again.
+			pcall(require, "mason")
 			vim.lsp.enable(opts.servers)
 
 			-- Installing the servers in `ensure_installed` waits for the editor
@@ -292,7 +296,7 @@ return {
 	},
 
 	-- Siblings of nvim-lspconfig rather than its dependencies: lspconfig loads
-	-- at startup, and none of these needs to.
+	-- at startup, and of these only mason.nvim needs to (see its config).
 	--
 	-- lazydev: Neovim-API completions for lua_ls. luvit-meta covers vim.uv types.
 	{
