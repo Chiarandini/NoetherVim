@@ -75,6 +75,7 @@ where they are listed.
 - **`java`: a project's jdtls workspace has a new name**, so jdtls indexes
   each project once more. Two projects in directories of the same name shared
   one. A jdtls on `PATH` is used where Mason has none.
+- **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27
 

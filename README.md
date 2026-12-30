@@ -81,14 +81,26 @@ personal setup into something other people can use.
 
 - Neovim >= 0.12
 - A [Nerd Font](https://www.nerdfonts.com/) for icons along with a compatible terminal.
-- `git`, `fd`, `ripgrep`, a C compiler (for treesitter parsers)
+- `git`, `curl`, [`ripgrep`](https://github.com/BurntSushi/ripgrep) and
+  [`fd`](https://github.com/sharkdp/fd)
+- a C compiler, `make`, and the
+  [tree-sitter CLI](https://github.com/tree-sitter/tree-sitter/releases) 0.26.1
+  or newer, which build the treesitter parsers and LuaSnip's regex support
+- `unzip`, and for two of the tools core installs, Node.js with npm
+  (`prettierd`) and Python 3 with its `venv` module (`basedpyright`)
+
+NoetherVim is developed and used daily on macOS. Linux is supported: the
+language bundles are tested on Ubuntu, LaTeX there is not. WSL and native
+Windows are untested. The clipboard keys need a clipboard tool on Linux;
+`:checkhealth vim.provider` says whether Neovim found one.
 
 <details>
-<summary>Neovim: Platform install commands</summary>
+<summary>Platform install commands</summary>
 
 **macOS**
 ```bash
-brew install neovim ripgrep fd
+xcode-select --install   # git, make and a C compiler; skip if you have them
+brew install neovim ripgrep fd tree-sitter-cli node
 ```
 
 **Ubuntu / Debian**
@@ -97,17 +109,24 @@ brew install neovim ripgrep fd
 > an [AppImage](https://github.com/neovim/neovim/releases), or
 > [bob](https://github.com/MordechaiHadad/bob) to get Neovim >= 0.12.
 ```bash
-sudo apt install ripgrep fd-find
+sudo apt install -y git curl unzip build-essential ripgrep fd-find python3-venv nodejs npm
+```
+> The tree-sitter CLI is not packaged, or too old. Its own build needs Ubuntu
+> 24.04, Debian 13 or newer (`arm64` in place of `x64` on ARM); on an older
+> release, `cargo install tree-sitter-cli`.
+```bash
+curl -fLo /tmp/tree-sitter.zip https://github.com/tree-sitter/tree-sitter/releases/latest/download/tree-sitter-cli-linux-x64.zip
+sudo unzip -o /tmp/tree-sitter.zip -d /usr/local/bin
 ```
 
 **Arch**
 ```bash
-sudo pacman -S neovim ripgrep fd
+sudo pacman -S neovim git curl unzip base-devel ripgrep fd tree-sitter-cli nodejs npm
 ```
 
 **Fedora**
 ```bash
-sudo dnf install neovim ripgrep fd-find
+sudo dnf install neovim git curl unzip gcc gcc-c++ make ripgrep fd-find tree-sitter-cli nodejs npm
 ```
 
 </details>
@@ -147,6 +166,18 @@ file, `gh` when Neovim starts with no file to open. `tool_warnings` in
 
 ## Installation
 
+> [!IMPORTANT]
+> The command below replaces `~/.config/nvim/init.lua`. If you have a Neovim config, move it
+> out of the way first (a directory you do not have gives an error you can ignore):
+> ```bash
+> mv ~/.config/nvim ~/.config/nvim.bak
+> mv ~/.local/share/nvim ~/.local/share/nvim.bak
+> mv ~/.local/state/nvim ~/.local/state/nvim.bak
+> mv ~/.cache/nvim ~/.cache/nvim.bak
+> ```
+> See [migrating from an existing config](#migrating-from-an-existing-config) for granular
+> migration options.
+
 Copy the starter config and open Neovim:
 
 ```bash
@@ -159,18 +190,6 @@ plugins, and has all bundles commented out. On first launch, lazy.nvim bootstrap
 plugins, and runs `noethervim.setup()`. If you know what you're doing you can write the `init.lua`
 file yourself - this documentation will assume you used the init.lua template provided by
 NoetherVim.
-
-
-> [!IMPORTANT]
-> If you have an existing Neovim config, back it up first before running the above command:
-> ```bash
-> mv ~/.config/nvim ~/.config/nvim.bak
-> mv ~/.local/share/nvim ~/.local/share/nvim.bak
-> mv ~/.local/state/nvim ~/.local/state/nvim.bak
-> mv ~/.cache/nvim ~/.cache/nvim.bak
-> ```
-> see [migrating from an existing config](#migrating-from-an-existing-config) for granular
-> migration options.
 
 > [!TIP]
 > **Want to try NoetherVim without replacing your config?** Neovim's `NVIM_APPNAME` feature lets you run multiple configs side by side:
@@ -187,13 +206,19 @@ NoetherVim.
 Run `:Lazy update` inside Neovim. This updates the distro and all plugins. During the alpha,
 changes land without deprecation periods; [NEWS.md](NEWS.md) lists each one with what to change.
 
+**To undo an update**, put back the `lazy-lock.json` you had before it (keep that file and `init.lua`
+in version control, or copy them first), start Neovim, run `:Lazy restore` and restart. If the update
+had added or removed plugins, put the old `lazy-lock.json` back once more and restore again:
+lazy.nvim rewrites the file from the plugins it knew in that session.
+
 ### Migrating from an existing config
 
 Once you're running, you can bring over your personal settings:
 - **Plugins**: add lazy.nvim specs to `lua/plugins/` (see [Configuration](#configuration))
 - **Options/keymaps/autocmds**: check what the distro defaults to before re-adding (type
   `:NoetherVim diff {keymaps/options}` to check out the distro's keymaps)
-- **LSP configs**: NoetherVim configures servers through `lua/noethervim/lsp/`; if you had custom server settings, look there first
+- **LSP configs**: put a server's settings in `after/lsp/<server>.lua`, returning a table; they merge
+  over NoetherVim's (`:help noethervim-user-lsp`)
 
 ### Uninstalling
 
