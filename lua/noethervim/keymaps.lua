@@ -21,7 +21,7 @@ map("i", "<M-BS>",  "<c-w>",      { desc = "delete word backward" })
 map("i", "<D-BS>",  "<c-o>dd",    { desc = "delete line" })
 map("i", "<c-w>",   "<nop>",      { set = "remaps", desc = "disable.. too many windows accidentally close" })
 map("i", "<C-a>",   "<Esc>ggVG",  { set = "remaps", desc = "select all" })
-map("i", "<C-v>",   '<Esc>"*pa',  { set = "remaps", desc = "paste from clipboard" })
+map("i", "<C-v>",   '<Esc>"+pa',  { set = "remaps", desc = "paste from clipboard" })
 map("i", "<C-p>",   "<nop>",      { set = "remaps", desc = "disabled" })
 map("i", "<C-s>",   "<nop>",      { set = "remaps", desc = "disabled" })
 map("i", "<C-=>",   "<C-r>=",     { desc = "expression register" })
@@ -499,32 +499,32 @@ map("x", "<up>",   ":m '<-2<CR>gv=gv", { set = "remaps", desc = "move block up" 
 --   visual Y / P                shorthand yank / paste to clipboard
 --   insert <C-v>                paste clipboard (see caveat below)
 --   cmdline <C-y>               yank cmdline text to clipboard
---   cmdline <C-r>*              insert clipboard (Vim built-in)
+--   cmdline <C-r>+              insert clipboard (Vim built-in)
 --
 -- Insert <C-v> shadows Vim's "insert next char literally" default.
 -- Substitutes: <C-q> (literal-insert in most terminals), <C-r>+, or
 -- the cmdline where <C-v>{char} is unshadowed (useful with :verbose).
 
 -- Composable operators (operator-pending in normal, acts on selection in visual).
--- Normal-mode p/P get the plain `"*p`/`"*P`; visual-mode p/P use a different
+-- Normal-mode p/P get the plain `"+p`/`"+P`; visual-mode p/P use a different
 -- sequence (immediately below) that preserves both registers, so the
 -- {n,x} table on those lines would otherwise be a write that we then
 -- immediately overwrite.
-map({ "n", "x" }, "<leader>y", '"*y', { desc = "yank to clipboard" })
-map("n",          "<leader>p", '"*p', { desc = "paste from clipboard" })
-map("n",          "<leader>P", '"*P', { desc = "paste before from clipboard" })
-map("n",          "<leader>Y", '"*yy', { desc = "yank line to clipboard" })
+map({ "n", "x" }, "<leader>y", '"+y', { desc = "yank to clipboard" })
+map("n",          "<leader>p", '"+p', { desc = "paste from clipboard" })
+map("n",          "<leader>P", '"+P', { desc = "paste before from clipboard" })
+map("n",          "<leader>Y", '"+yy', { desc = "yank line to clipboard" })
 
 -- Visual paste variants: keep BOTH the unnamed register and the clipboard
--- pristine. `"*P` over a selection, for the same reason as `p` above -- the
+-- pristine. `"+P` over a selection, for the same reason as `p` above -- the
 -- register prefix composes with `v_P`, so this needs no delete step and gets
 -- end-of-line right.
-map("x", "<leader>p", '"*P', { desc = "paste clipboard (keep registers)" })
-map("x", "<leader>P", '"*P', { desc = "paste clipboard (keep registers)" })
+map("x", "<leader>p", '"+P', { desc = "paste clipboard (keep registers)" })
+map("x", "<leader>P", '"+P', { desc = "paste clipboard (keep registers)" })
 
 -- Visual quick shortcuts (post-selection)
-map("x", "Y", '"*y', { set = "remaps", desc = "yank to clipboard" })
-map("x", "P", '"*P', { set = "remaps", desc = "paste clipboard (keep registers)" })
+map("x", "Y", '"+y', { set = "remaps", desc = "yank to clipboard" })
+map("x", "P", '"+P', { set = "remaps", desc = "paste clipboard (keep registers)" })
 
 -- ──────────────────────────────────────────────────────────────
 --  Writing buffers  (the writing profile: tex, markdown, gitcommit, ...)
@@ -563,7 +563,7 @@ map("s", "<c-a>", "<esc>`>a",  { desc = "jump past selection" })
 map("c", "<C-l>",   '<C-r>=expand("%:p:h")<CR>', { set = "remaps", desc = "insert cwd" })
 map("c", "<c-y>", function()
   local text = vim.fn.getcmdline()
-  vim.fn.setreg("*", text)
+  vim.fn.setreg("+", text)
   local preview = #text > 60 and (text:sub(1, 57) .. "...") or text
   vim.notify(preview, vim.log.levels.INFO, { title = "yanked to clipboard" })
 end, { set = "remaps", desc = "yank cmdline to clipboard" })

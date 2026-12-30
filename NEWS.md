@@ -6,6 +6,10 @@ where they are listed.
 
 ## 2026-12-30
 
+- **The clipboard keys use the `+` register** (`<Leader>y`, `<Leader>p`,
+  Visual `Y` and `P`, Insert `<C-v>`, command-line `<C-y>`). On Linux they
+  used `*`, the primary selection, so what you copied in a browser was not
+  what they pasted. On macOS and Windows the two are the same.
 - **Typing over a snippet placeholder is only typing.** `p`, `n`, `j`, `K`,
   `Y`, `;`, `<` and `<Leader>` keys ran their Visual-mode mapping instead.
 - **The file browser no longer empties or replaces a file.** Creating,

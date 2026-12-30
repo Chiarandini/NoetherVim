@@ -177,12 +177,12 @@ vim.keymap.set("n", "s", '"_s')     -- substitute char, keep the register
 vim.keymap.set("x", "p", '"_dP')    -- paste over a selection, keep the register
 
 -- Explicit bridges, in both directions
-vim.keymap.set({ "n", "x" }, "<Leader>y", '"*y')
-vim.keymap.set("n", "<Leader>Y", '"*yy')
-vim.keymap.set("n", "<Leader>p", '"*p')
-vim.keymap.set("n", "<Leader>P", '"*P')
-vim.keymap.set("x", "Y", '"*y')
-vim.keymap.set("x", "P", '"_d"*P')  -- clipboard in, both registers intact
+vim.keymap.set({ "n", "x" }, "<Leader>y", '"+y')
+vim.keymap.set("n", "<Leader>Y", '"+yy')
+vim.keymap.set("n", "<Leader>p", '"+p')
+vim.keymap.set("n", "<Leader>P", '"+P')
+vim.keymap.set("x", "Y", '"+y')
+vim.keymap.set("x", "P", '"_d"+P')  -- clipboard in, both registers intact
 ```
 
 Visual `p` shows the difference most directly. Selecting a word and pasting

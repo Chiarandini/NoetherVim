@@ -3417,8 +3417,8 @@ A: By design. NoetherVim keeps `y` and `p` bound to Vim's unnamed
     Visual                   Y / P                    shorthand yank / paste
     Insert                   <C-v>                    paste (see caveat)
     Cmdline                  <C-y>                    yank cmdline to clipboard
-                             <C-r>*                   insert clipboard (built-in)
-    Any mode (nvim defualt)  "*y  / "*p               unmapped register access
+                             <C-r>+                   insert clipboard (built-in)
+    Normal, Visual (Neovim)  "+y  / "+p               unmapped register access
 <
    To opt into the "everything through OS clipboard" default,
    override in `lua/options.lua`:
