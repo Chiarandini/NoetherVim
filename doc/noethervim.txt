@@ -772,29 +772,25 @@ NoetherVim's: >lua
 Array-valued opts: ~                    *noethervim-user-plugins-arrays*
 
 `vim.tbl_deep_extend` (the function lazy.nvim uses to merge `opts`) does
-NOT extend sequential arrays; it REPLACES them. Keys like
-`ensure_installed` (Mason / treesitter), `formatters_by_ft.<ft>` (conform),
-and `linters_by_ft.<ft>` (nvim-lint) all behave this way.
+NOT extend sequential arrays; it REPLACES them, as in
+`formatters_by_ft.<ft>` (conform) and `linters_by_ft.<ft>` (nvim-lint).
 
-Two patterns to extend an array key without replacing it: >lua
+The lists of things to install are the exception, and yours ADDS to them:
+`ensure_installed` (nvim-lspconfig, nvim-treesitter), `mason_install`
+(conform, nvim-lint, nvim-dap), `servers` (nvim-lspconfig) and `adapters`
+(neotest). >lua
 
-    -- Pattern 1: list the full set you want.
-    -- (you must track upstream additions yourself.)
-    { "neovim/nvim-lspconfig",
-      opts = { ensure_installed = { "lua_ls", "basedpyright", "gopls" } } }
+    -- Adds gopls to what NoetherVim and your bundles install.
+    { "neovim/nvim-lspconfig", opts = { ensure_installed = { "gopls" } } }
 
-    -- Pattern 2: opts as a function, mutating in place.
-    -- Picks up upstream additions automatically; preferred when the
-    -- upstream list is long or distro-maintained.
-    { "neovim/nvim-lspconfig",
+    -- `opts` as a function gets the merged table, to change in place: the
+    -- way to add to a list that is replaced, or to shorten one of those.
+    { "stevearc/conform.nvim",
       opts = function(_, opts)
-        opts.ensure_installed = opts.ensure_installed or {}
-        table.insert(opts.ensure_installed, "gopls")
+        table.insert(opts.formatters_by_ft.lua, "trim_whitespace")
+        opts.mason_install = { "stylua" }
       end }
 <
-Pattern 2 receives the resolved upstream `opts` table as the second
-argument. Mutating it (rather than returning a new table) lets you append
-your entries at runtime.
 
 NOTE: if you specify `config = function()` in your override spec, it
 REPLACES the upstream config function entirely. Only do this as a last
@@ -3273,11 +3269,10 @@ A: Call `vim.lsp.config()` and `vim.lsp.enable()` in
    install it, add it to `ensure_installed` with a plugin override:
 >lua
     { "neovim/nvim-lspconfig",
-      opts = { ensure_installed = { "lua_ls", "basedpyright", ..., "gopls" } } }
+      opts = { ensure_installed = { "gopls" } } }
 <
-   `ensure_installed` is an array, so the table-form override REPLACES
-   the distro list, so include every server you want loaded. To extend
-   the distro list instead, see |noethervim-user-plugins-arrays|.
+   This adds to the servers NoetherVim and your bundles install. To
+   install fewer, see |noethervim-user-plugins-arrays|.
 
 Q: How do I add a linter?~
 A: NoetherVim uses nvim-lint alongside conform.nvim. Most linting is
@@ -3287,7 +3282,7 @@ A: NoetherVim uses nvim-lint alongside conform.nvim. Most linting is
     { "mfussenegger/nvim-lint",
       opts = { linters_by_ft = { sh = { "shellcheck" }, yaml = { "yamllint" } } } }
 <
-   `linters_by_ft.<ft>` is also an array; same caveat applies. See
+   A list given for a filetype replaces the one that was there. See
    |noethervim-user-plugins-arrays|.
 
                                           *noethervim-diagnostic-display*

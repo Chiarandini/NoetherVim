@@ -12,6 +12,7 @@ return {
 	{
 		"mfussenegger/nvim-lint",
 		event = { "BufReadPost", "BufWritePost", "InsertLeave" },
+		opts_extend = { "mason_install" },
 		opts = {
 			linters_by_ft = {
 				-- Most linting is provided by LSP servers (basedpyright, ruff,

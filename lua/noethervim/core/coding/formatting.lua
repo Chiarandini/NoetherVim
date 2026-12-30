@@ -8,6 +8,7 @@ return {
 		"stevearc/conform.nvim",
 		event = { "BufWritePre" },
 		cmd   = { "ConformInfo" },
+		opts_extend = { "mason_install" },
 		opts  = {
 			formatters_by_ft = {
 				lua             = { "stylua" },

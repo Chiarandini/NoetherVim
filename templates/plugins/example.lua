@@ -65,24 +65,23 @@
 --       ["<Tab>"] = { "accept", "fallback" },
 --   } } } }
 --
--- Choose exactly which LSP servers Mason installs. This is a list (rule 2),
--- so it REPLACES the defaults and anything your enabled bundles added, which
--- is what you want when you would rather not download servers you never use:
+-- The lists of things to install are an exception to rule 2: yours ADDS to
+-- the defaults and to what your enabled bundles install.
 --   { "neovim/nvim-lspconfig",
 --     opts = { ensure_installed = { "gopls", "rust_analyzer" } } }
 --
--- To ADD servers and keep the rest, use the function form of `opts`:
+-- To choose exactly which LSP servers Mason installs instead, so that none
+-- you never use is downloaded, use the function form of `opts`:
 --   { "neovim/nvim-lspconfig",
 --     opts = function(_, opts)
---       vim.list_extend(opts.ensure_installed, { "gopls", "rust_analyzer" })
+--       opts.ensure_installed = { "gopls", "rust_analyzer" }
 --     end }
 --
--- Treesitter parsers are an exception to rule 2: this ADDS `gleam` and
--- keeps the parsers already installed.
+-- Treesitter parsers, likewise added:
 --   { "nvim-treesitter/nvim-treesitter",
 --     opts = { ensure_installed = { "gleam" } } }
 --
--- neotest adapters are the other exception, so your adapter joins the ones
+-- neotest adapters are added too, so your adapter joins the ones
 -- your language bundles registered. Use the function form regardless: the
 -- adapter object has to be built after its plugin loads, which a table value
 -- would be too early for. See :help noethervim-test-adapters.

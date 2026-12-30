@@ -198,12 +198,12 @@ return {
 			}) },
 		},
 		-- ── Overridable data ─────────────────────────────────────────
-		-- Note: ensure_installed is an array -- overriding it REPLACES
-		-- the entire list (lazy.nvim does not merge arrays).
+		-- Note: a list in your `opts` adds to `servers` and `ensure_installed`;
+		-- a function gets the merged list, to shorten it.
 		-- `servers` is the enable list. A server whose binary is not
 		-- installed stays idle. Turn one off with vim.lsp.enable(name, false)
 		-- in lua/options.lua.
-		opts_extend = { "servers" },
+		opts_extend = { "servers", "ensure_installed" },
 		opts = {
 			servers = {
 				"basedpyright", "clangd", "cssls", "eslint", "gopls", "lua_ls",

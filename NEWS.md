@@ -48,6 +48,11 @@ where they are listed.
 - **`nvim file` starts the file's language server.** One that Mason installed
   was found only by files opened later, or after `:edit`, and never with
   `vim.g.noethervim_auto_install = false`.
+- **Lists of things to install add up.** `ensure_installed` for language
+  servers and `mason_install` for formatters and linters, given as a table in
+  `lua/plugins/`, used to replace NoetherVim's list and your bundles'; now
+  yours is added to them. To install fewer, use the function form:
+  `opts = function(_, opts) opts.ensure_installed = { "gopls" } end`.
 
 ## 2026-12-27
 
