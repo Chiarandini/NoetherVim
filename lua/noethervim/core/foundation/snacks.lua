@@ -234,6 +234,24 @@ end
 
 local SearchLeader = require("noethervim.util").search_leader
 
+--- snacks.scope's `ii` / `ai` and `[i` / `]i`, with the settings its own keys
+--- have.
+---@param opts table
+local function scope_object(opts)
+	return function()
+		Snacks.scope.textobject(vim.tbl_extend("force",
+			{ min_size = 2, cursor = false, treesitter = { blocks = { enabled = false } } }, opts))
+	end
+end
+
+---@param bottom boolean
+local function scope_edge(bottom)
+	return function()
+		Snacks.scope.jump({ min_size = 1, bottom = bottom, cursor = false, edge = true,
+			treesitter = { blocks = { enabled = false } } })
+	end
+end
+
 return {
 	"folke/snacks.nvim",
 	version = "*",
@@ -250,6 +268,10 @@ return {
 			replace_netrw = false,
 		},
 		input = { enabled = true },
+		scope = { keys = {
+			textobject = { ii = false, ai = false },
+			jump = { ["[i"] = false, ["]i"] = false },
+		} },
 		picker = {
 			enabled = true,
 			layout = "default",
@@ -548,6 +570,13 @@ return {
 	},
 	-- Distro keys as rows: mapped once at startup, after your files never.
 	specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("snacks.nvim", {
+		-- ── Indent scope ──────────────────────────────────────────────────
+		-- snacks.scope's own keys, which it would map at UIEnter, over yours
+		-- (`opts.scope.keys` above turns them off).
+		{ "ii", scope_object({ edge = false }), mode = { "x", "o" }, silent = true, desc = "inner scope" },
+		{ "ai", scope_object({}),               mode = { "x", "o" }, silent = true, desc = "full scope" },
+		{ "[i", scope_edge(false), mode = { "n", "x", "o" }, silent = true, set = "remaps", desc = "jump to top edge of scope" },
+		{ "]i", scope_edge(true),  mode = { "n", "x", "o" }, silent = true, set = "remaps", desc = "jump to bottom edge of scope" },
 
 		-- ── Window / UI panels ────────────────────────────────────────────
 		{ "<c-w><c-e>", function() Snacks.explorer() end, desc = "file explorer (snacks)" },
@@ -672,7 +701,8 @@ return {
 		-- document / project navigation keymaps are personal -- add yours in lua/plugins/
 	}) } },
 	config = function(_, opts)
-		opts.picker.layouts = layouts_with_help_hint()
+		-- Under yours, by snacks' own merge.
+		opts.picker.layouts = require("snacks").config.merge(layouts_with_help_hint() or {}, opts.picker.layouts or {})
 		-- `keep`, so a source this file configures above wins over the
 		-- derived prompt rather than being overwritten by it.
 		for name, derived in pairs(prompts_naming_confirm()) do

@@ -242,7 +242,10 @@ function M.palette()
   return palette
 end
 
+--- Re-apply the tweaks on every colorscheme change from now on, and the ones
+--- made so far now.
 function M.setup_tweaks()
+  apply_tweaks()
   vim.api.nvim_create_autocmd("ColorScheme", {
     group = vim.api.nvim_create_augroup("noethervim_hl_tweaks", { clear = true }),
     callback = apply_tweaks,

@@ -219,53 +219,17 @@ return {
 		config = function(_, opts)
 			local icons = require('noethervim.util.icons')
 
-			-- Start with Neovim's built-in capabilities (cheap, no plugin
-			-- load) plus the folding-range bits texlab / lua_ls care about.
-			-- The blink.cmp enrichment is merged in LATER via the
-			-- LspAttach autocmd below -- requiring blink here would pull
-			-- ~37ms of submodule loads onto every file open, even when
-			-- the user doesn't press `i` to actually trigger completion.
-			-- See `:help vim.lsp.protocol.make_client_capabilities`.
+			-- Only what differs from Neovim's own capabilities, which its client
+			-- fills in. blink.cmp adds its completion ones when it loads, under
+			-- whatever is set here or by you; loading it here for them would put
+			-- ~37ms on every file open.
 			vim.lsp.config('*', {
-				capabilities = vim.tbl_deep_extend("force",
-					vim.lsp.protocol.make_client_capabilities(),
-					{
-						textDocument = {
-							foldingRange = {
-								dynamicRegistration = false,
-								lineFoldingOnly = true,
-							},
-						},
-					}
-				),
+				capabilities = {
+					textDocument = {
+						foldingRange = { dynamicRegistration = false, lineFoldingOnly = true },
+					},
+				},
 			})
-
-			-- Once blink.cmp finally loads (on InsertEnter / CmdlineEnter),
-			-- re-issue `vim.lsp.config('*', ...)` with the enriched
-			-- capabilities. Newly-attached clients pick up the fuller set
-			-- the next time they initialize; existing clients keep their
-			-- current capabilities for the rest of the session (which is
-			-- fine -- the default caps cover everything except a few
-			-- snippet/resolve niceties).
-			vim.api.nvim_create_autocmd("User", {
-				pattern = "BlinkCmpSetupComplete",
-				once    = true,
-				callback = function()
-					local ok, blink = pcall(require, "blink.cmp")
-					if not ok then return end
-					vim.lsp.config('*', {
-						capabilities = blink.get_lsp_capabilities({
-							textDocument = {
-								foldingRange = {
-									dynamicRegistration = false,
-									lineFoldingOnly     = true,
-								},
-							},
-						}),
-					})
-				end,
-			})
-
 
 			require('noethervim.default').command('LspRename', LspRename, {})
 
@@ -306,8 +270,6 @@ return {
 				end,
 			})
 
-			vim.diagnostic.config(opts.diagnostic)
-
 			vim.diagnostic.config({
 				signs = {
 					text = {
@@ -318,6 +280,7 @@ return {
 					},
 				},
 			})
+			vim.diagnostic.config(opts.diagnostic)
 
 			vim.api.nvim_set_hl(0, 'DiagnosticUnderlineHint', { link = 'NONE' })
 			vim.api.nvim_set_hl(0, 'DiagnosticUnderlineInfo', { link = 'NONE' })

@@ -74,6 +74,11 @@ return {
 		{ "<c-q>", function()
 				return require("luasnip").choice_active() and "<Plug>luasnip-next-choice" or "<c-q>"
 			end, mode = { "i", "s" }, expr = true, silent = true, remap = true, desc = "next choice" },
+		-- Cut the selection, for the next snippet to put in its $SELECT node:
+		-- LuaSnip's `cut_selection_keys`, which it would map as it loads, over
+		-- yours.
+		{ "<Tab>", function() return require("luasnip.util.select").cut_keys end,
+			mode = "x", expr = true, silent = true, set = "remaps", desc = "cut selection for the next snippet" },
 		-- jk expand/jump: personal preference -- add to lua/keymaps.lua if desired.
 		{ "<leader>u", function() require("luasnip").unlink_current() end, desc = "unlink current snippet" },
 		-- Put the cursor back inside a snippet you have already walked out of,
@@ -230,7 +235,6 @@ config = function(_, opts)
 			html = { 'javascript' },
 			lua  = { 'vim' },
 		}),
-		cut_selection_keys = "<Tab>",
 	}
 	ls.setup(vim.tbl_deep_extend("force", defaults, opts))
 

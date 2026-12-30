@@ -147,7 +147,7 @@ local function search_complete(_, line)
   return {}
 end
 
-vim.api.nvim_create_user_command("Search", search_cmd, {
+require("noethervim.default").command("Search", search_cmd, {
   nargs = "+",
   complete = search_complete,
   desc = "web search ([engine|set|?] query)",

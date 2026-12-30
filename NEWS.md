@@ -10,6 +10,17 @@ where they are listed.
   Visual `Y` and `P`, Insert `<C-v>`, command-line `<C-y>`). On Linux they
   used `*`, the primary selection, so what you copied in a browser was not
   what they pasted. On macOS and Windows the two are the same.
+- **Your mappings, commands and settings win in more places.** A key of yours
+  on `<Leader>s`, `<C-w>u`, `ii`, `ai`, `[i`, `]i`, Visual `<Tab>` or one of
+  the git keys, a command named `:Redir`, `:Reset`, `:DiffOrig` or
+  `:Search`, `opts.diagnostic`, picker layouts and `theme.tweak()` after a
+  colorscheme change were all overwritten. The git keys are now global
+  mappings, which do nothing in a file git does not track.
+- **A key that a plugin you added maps by itself no longer hides
+  NoetherVim's key for a buffer** (a text object, a language server's `gd`).
+  Telling such plugins from NoetherVim's own never worked, and cost `ii` and
+  `ai` in every buffer after the first. Put the key in the plugin's `keys` or
+  in `lua/keymaps.lua`, and it wins.
 - **Typing over a snippet placeholder is only typing.** `p`, `n`, `j`, `K`,
   `Y`, `;`, `<` and `<Leader>` keys ran their Visual-mode mapping instead.
 - **The file browser no longer empties or replaces a file.** Creating,

@@ -83,6 +83,10 @@ map({ "n", "x" }, "N",
   function() return vim.v.searchforward == 1 and "N" or "n" end,
   { set = "remaps", expr = true, silent = true, desc = "search backward" })
 
+-- Toggle the case style of the word under the cursor
+map("n", "<leader>s", function() require("noethervim.util.actions").switch_case() end,
+  { desc = "toggle camelCase/snake_case" })
+
 -- ; as :
 map("n", ";", ":", { set = "remaps", desc = "command-line" })
 
@@ -167,7 +171,15 @@ map("n", "<leader>q", function()
   end
   vim.cmd("copen")
 end, { desc = "[q]uickfix toggle" })
--- <c-w>u: set in commands.lua (show unsaved buffers)
+map("n", "<c-w>u", function() require("noethervim.util.actions").modified_buffers() end,
+  { silent = true, desc = "show unsaved buffers in quickfix" })
+
+-- <c-w>l…: lazy.nvim. Vim's own <c-w>l (window right) is <c-l> here.
+map("n", "<c-w>ll", "<cmd>Lazy<cr>",         { desc = "Lazy" })
+map("n", "<c-w>li", "<cmd>Lazy install<cr>", { desc = "Lazy install" })
+map("n", "<c-w>ls", "<cmd>Lazy sync<cr>",    { desc = "Lazy sync" })
+map("n", "<c-w>lp", "<cmd>Lazy profile<cr>", { desc = "Lazy profile" })
+map("n", "<c-w>ld", "<cmd>Lazy debug<cr>",   { desc = "Lazy debug" })
 
 -- Resize splits with arrow keys. Arrow direction is always direction of
 -- motion: plain <Arrow> pushes the near edge outward (grow); <S-Arrow>

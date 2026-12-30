@@ -2,17 +2,7 @@
 -- read effective values, never NoetherVim's modules.
 
 -- Known defects, by check. Delete a line with the fix.
-local KNOWN = {
-  ["KEY-LATE"]    = "commands.lua maps <leader>s after the user's files",
-  ["KEY-DEL"]     = "commands.lua maps <C-w>u after the user's files",
-  ["CMD"]         = "commands.lua creates :Redir after the user's files",
-  ["KEY-GIT"]     = "gitsigns maps ]h itself, in the buffer",
-  ["KEY-SCOPE"]   = "snacks maps ]i itself at VeryLazy",
-  ["KEY-CUT"]     = "LuaSnip maps Visual <Tab> itself when it loads",
-  ["OPTS-DIAG"]   = "diagnostics.lua sets virtual_text after the merged opts",
-  ["HL-SWITCH"]   = "tweaks are applied before NoetherVim's own highlights",
-  ["ROW-SECOND"]  = "core plugins are taken for the user's own",
-}
+local KNOWN = {} ---@type table<string, string>
 
 -- What a start here may say: about this machine, not about NoetherVim.
 local EXPECTED = {

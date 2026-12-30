@@ -227,13 +227,6 @@ function M.setup(opts)
   source("options.lua")
   apply_win_local_defaults()
 
-  -- Lazy management keymaps (under <C-w>l prefix, Window namespace)
-  vim.keymap.set("n", "<c-w>ll", "<cmd>Lazy<cr>",             { desc = "Lazy" })
-  vim.keymap.set("n", "<c-w>li", "<cmd>Lazy install<cr>",     { desc = "Lazy install" })
-  vim.keymap.set("n", "<c-w>ls", "<cmd>Lazy sync<cr>",        { desc = "Lazy sync" })
-  vim.keymap.set("n", "<c-w>lp", "<cmd>Lazy profile<cr>",     { desc = "Lazy profile" })
-  vim.keymap.set("n", "<c-w>ld", "<cmd>Lazy debug<cr>",       { desc = "Lazy debug" })
-
   -- ── Core keymaps + toggles ─────────────────────────────────────
   -- Baseline: keymaps that exist before NoetherVim core loads
   -- (Neovim defaults + lazy plugin handler keymaps).
@@ -260,9 +253,6 @@ function M.setup(opts)
   })
 
   -- ── Highlights & colorscheme ───────────────────────────────────
-  -- setup_tweaks() registers the ColorScheme autocmd that re-applies user
-  -- tweaks on theme switches.
-  --
   -- Persistence is on unless switched off. The picker that changes themes
   -- (SearchLeader+C) is a core keymap, so a pick made there has to survive a
   -- restart whether or not the colorscheme bundle is enabled; a picker whose
@@ -271,7 +261,6 @@ function M.setup(opts)
   -- :checkhealth noethervim, and switched off with
   -- `colorscheme_persistence = false`.
   local cs = require("noethervim.theme")
-  cs.setup_tweaks()
   local persist = user_cfg.colorscheme_persistence ~= false
   if persist then
     cs.setup_persistence()
@@ -289,6 +278,9 @@ function M.setup(opts)
       user_cfg.colorscheme and "config" or "default")
   end
   source("theme/highlights.lua")
+  -- After that file: ColorScheme handlers run in the order they were made,
+  -- and your tweaks go on last.
+  cs.setup_tweaks()
 
   -- A bundle that recommends itself for a filetype is offered once, on the
   -- first buffer of that filetype, in an install without it. Not in a

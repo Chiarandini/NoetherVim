@@ -16,17 +16,13 @@ return {
 				overflow = { mode = "oneline" },
 
 				-- `DiagnosticChanged` alongside the plugin's own `LspAttach`:
-				-- this renderer replaces Neovim's inline message (turned off
-				-- below), so a buffer it never watches shows a sign and an
-				-- underline with the text nowhere but `gl`. That is every
-				-- buffer whose diagnostics come from a linter rather than a
-				-- language server.
+				-- this renderer replaces Neovim's inline message (off in
+				-- lsp.lua's `opts.diagnostic`), so a buffer it never watches
+				-- shows a sign and an underline with the text nowhere but
+				-- `gl`. That is every buffer whose diagnostics come from a
+				-- linter rather than a language server.
 				overwrite_events = { "LspAttach", "DiagnosticChanged" },
 			},
 		},
-		config = function(_, opts)
-			require("tiny-inline-diagnostic").setup(opts)
-			vim.diagnostic.config({ virtual_text = false })
-		end,
 	},
 }

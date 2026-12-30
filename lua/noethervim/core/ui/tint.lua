@@ -18,8 +18,8 @@ return {
 			highlight_ignore_patterns = { "WinSeparator", "Status.*" }, -- Highlight group patterns to ignore, see `string.find`
 		},
 		config = function(_, opts)
-			opts.transforms = require("tint").transforms.SATURATE_TINT
-			opts.window_ignore_function = function(winid)
+			opts.transforms = opts.transforms or require("tint").transforms.SATURATE_TINT
+			opts.window_ignore_function = opts.window_ignore_function or function(winid)
 				local bufid = vim.api.nvim_win_get_buf(winid)
 				local buftype = vim.bo[bufid].buftype
 				local floating = vim.api.nvim_win_get_config(winid).relative ~= ""
