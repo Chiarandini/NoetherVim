@@ -1025,7 +1025,8 @@ Available bundles (grouped by category): ~
     `http`           kulala.nvim HTTP/REST/gRPC/GraphQL client.
     `git`            Fugitive, Flog, Fugit2, diffview, git-conflict.
     `ai`             CodeCompanion (Anthropic, OpenAI, Gemini, Ollama, …).
-                     Default: Anthropic. Override adapter in lua/plugins/.
+                     `<Leader>ai` opens a chat. Default: Anthropic; for
+                     another, `opts = { adapter = "openai" }` in lua/plugins/.
                      Requires: API key env var for cloud providers.
     `octo`           GitHub PRs / issues / reviews via the `gh` CLI.
                      `<C-w>O` opens the PR list. Requires `gh` (and

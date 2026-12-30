@@ -56,6 +56,11 @@ where they are listed.
 - **`latex`: your VimTeX settings win.** Six `vim.g.vimtex_*` and
   `tex_indent_brace` settings were written over yours. `yP` and `:PDF` find
   the PDF of the main file, also with an output directory.
+- **`ai`: `<Leader>ai` opens a chat**, not `<Leader>ac`, which is `argmark`'s.
+  The adapter you choose now reaches CodeCompanion's current option names, a
+  missing key matters only for the adapter you use, and `cc` on the command
+  line is no longer an abbreviation. The bundle follows CodeCompanion's
+  releases instead of its main branch.
 
 ## 2026-12-27
 
