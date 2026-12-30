@@ -20,6 +20,7 @@
 --   • languages/go.lua:      delve, via nvim-dap-go
 --   • languages/web-dev.lua: vscode-js-debug, for JavaScript and TypeScript
 --   • languages/c-cpp.lua:   codelldb, for C and C++
+--   • languages/java.lua:    java-debug-adapter, loaded into jdtls
 --   • languages/rust.lua:    codelldb or lldb-dap; rustaceanvim loads the
 --                            configurations from rust-analyzer, but only once
 --                            one of those adapters resolves. Until then the

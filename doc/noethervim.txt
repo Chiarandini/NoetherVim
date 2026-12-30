@@ -1085,7 +1085,6 @@ Available bundles (grouped by category): ~
                      writing profile hard-wraps by default, so this is its
                      counterpart. `g/` searches verbatim for one search.
                      See |noethervim-filetype-profiles|.
-    `presentation`   Slide presentations (presenting.nvim) + showkeys.
 
     terminal/ ~
     `better-term`    Named terminal windows.
@@ -1115,6 +1114,7 @@ Available bundles (grouped by category): ~
     `training`       Vim motion and typing practice (vim-be-good,
                      speedtyper, typr).
     `hardtime`       Motion habit trainer.
+    `presentation`   Slide presentations (presenting.nvim) + showkeys.
 
 Each bundle file contains full documentation (plugins, keymaps,
 commands, and requirements) in its header comment. Browse them with

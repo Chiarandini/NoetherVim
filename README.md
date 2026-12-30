@@ -130,7 +130,7 @@ file, `gh` when Neovim starts with no file to open. `tool_warnings` in
 - `latex` needs latexmk
 - `python` needs Python 3
 - `rust` needs rust-analyzer, Cargo
-- `web-dev` needs Node.js
+- `web-dev` needs Node.js, npm
 - `fff` needs the fff binary (downloaded on install, else built with cargo)
 - `remote-dev` needs distant, distant on the remote host
 - `tmux` needs tmux

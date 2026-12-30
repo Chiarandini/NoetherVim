@@ -13,7 +13,8 @@
 -- bundle and this one are enabled (lazy.nvim `optional = true`):
 --   • languages/python.lua:  pytest / unittest, via neotest-python
 --   • languages/go.lua:      go test, via neotest-golang
---   • languages/rust.lua:    cargo test, via rustaceanvim's own adapter
+--   • languages/rust.lua:    cargo nextest, via neotest-rust
+--   • languages/c-cpp.lua:   CTest, via neotest-ctest
 --   • languages/java.lua:    JUnit, via neotest-java
 --   • languages/web-dev.lua: Jest and Vitest
 --

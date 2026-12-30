@@ -10,8 +10,9 @@
 ---          why="the ts_ls, cssls and eslint servers Mason installs"
 ---          install="https://nodejs.org/"
 ---@requires exe=npm label="npm"
----          why="building vscode-js-debug, when the debug bundle is also enabled"
----          install="ships with Node.js" optional=true
+---          ft=javascript,typescript,javascriptreact,typescriptreact,vue,svelte,css,scss,less
+---          why="Mason installs the ts_ls, cssls and eslint servers with it"
+---          install="ships with Node.js; a package of its own on some Linux distributions"
 -- NoetherVim bundle: Web development
 -- Enable with: { import = "noethervim.bundles.languages.web-dev" }
 --

@@ -9,7 +9,7 @@
 ---          install="https://go.dev/dl/"
 ---@requires exe=dlv label="Delve"
 ---          why="stepping through Go, when the debug bundle is also enabled"
----          install="go install github.com/go-delve/delve/cmd/dlv@latest"
+---          install=":MasonInstall delve, which this bundle asks for by itself"
 ---          optional=true
 -- NoetherVim bundle: Go
 -- Enable with: { import = "noethervim.bundles.languages.go" }

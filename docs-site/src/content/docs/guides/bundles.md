@@ -52,7 +52,7 @@ Requires:
 - **Go toolchain**: building, testing and every go.nvim command
   <br />https://go.dev/dl/
 - **Delve** *(optional)*: stepping through Go, when the debug bundle is also enabled
-  <br />go install github.com/go-delve/delve/cmd/dlv@latest
+  <br />:MasonInstall delve, which this bundle asks for by itself
 
 ### `java`
 
@@ -98,8 +98,6 @@ Requires:
 
 - **Python 3**: virtual-environment discovery
   <br />https://www.python.org/downloads/
-- **debugpy** *(optional)*: stepping through Python, when the debug bundle is also enabled
-  <br />pip install debugpy, into the environment you debug
 - **pytest** *(optional)*: running Python tests, when the test bundle is also enabled
   <br />pip install pytest, into the environment you test
 
@@ -134,8 +132,8 @@ Requires:
 
 - **Node.js**: the ts_ls, cssls and eslint servers Mason installs
   <br />https://nodejs.org/
-- **npm** *(optional)*: building vscode-js-debug, when the debug bundle is also enabled
-  <br />ships with Node.js
+- **npm**: Mason installs the ts_ls, cssls and eslint servers with it
+  <br />ships with Node.js; a package of its own on some Linux distributions
 
 ## Tools
 
