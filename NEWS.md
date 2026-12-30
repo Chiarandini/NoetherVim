@@ -53,6 +53,9 @@ where they are listed.
   `lua/plugins/`, used to replace NoetherVim's list and your bundles'; now
   yours is added to them. To install fewer, use the function form:
   `opts = function(_, opts) opts.ensure_installed = { "gopls" } end`.
+- **`latex`: your VimTeX settings win.** Six `vim.g.vimtex_*` and
+  `tex_indent_brace` settings were written over yours. `yP` and `:PDF` find
+  the PDF of the main file, also with an output directory.
 
 ## 2026-12-27
 

@@ -8,8 +8,8 @@
 ---@requires exe=latexmk label="latexmk" ft=tex,plaintex
 ---          why="compiling documents through VimTeX"
 ---          install="ships with TeX Live and MacTeX"
----@requires exe=pdflatex label="pdflatex"
----          why="the engine latexmk drives by default"
+---@requires exe=lualatex label="lualatex"
+---          why="the engine for a document that names none"
 ---          install="ships with TeX Live and MacTeX" optional=true
 ---@requires exe=pngpaste label="pngpaste"
 ---          why="pasting images from the clipboard on macOS"
@@ -129,10 +129,7 @@ return {
     specs = {
       { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("vimtex", {
         -- yP: copy compiled PDF to clipboard
-        { "yP", function()
-            require("noethervim.lib.latex.copy_pdf").copy_pdf_to_clipboard()
-            vim.notify("yanked pdf")
-          end, ft = "tex", desc = "yank PDF to clipboard" },
+        { "yP", function() require("noethervim.lib.latex.pdf").copy() end, ft = "tex", desc = "yank PDF to clipboard" },
         { "<localleader>vw", "<Cmd>VimtexCountWords<CR>", ft = "tex", silent = true,
           desc = "vimtex word count" },
         -- The PDF size; the pdf preset (`<C-w>B<C-p>`) shows it too.
@@ -141,7 +138,50 @@ return {
             vim.cmd.redrawstatus()
           end, desc = "statusline pdf-size toggle" },
       }, {
-        g = { tex_conceal = "abdgm", tex_flavor = "latex" },
+        -- VimTeX's settings, each set before it loads and only while still unset:
+        -- one of yours, in init.lua or lua/options.lua, wins. Only values that
+        -- differ from VimTeX's own defaults.
+        g = {
+          tex_conceal = "abdgm",
+          tex_flavor = "latex",
+          tex_indent_brace = 0,               -- built-in tex indent, not VimTeX
+          vimtex_format_enabled = 1,          -- VimTeX default 0; gq reflows prose
+
+          -- Warnings do not steal focus by opening the quickfix window; they are
+          -- still listed, and `<LocalLeader>le` opens the list on demand.
+          vimtex_quickfix_open_on_warning = 0,
+
+          -- Messages that are noise in every document: a package announcing a
+          -- known-harmless interaction, or a hook warning you cannot act on.
+          -- Not `Underfull \hbox` and `Overfull \hbox`: those report a line the
+          -- compiler could not set within the margins, and filtering them lets a
+          -- document be visibly wrong with a clean quickfix list.
+          vimtex_quickfix_ignore_filters = {
+            [[LaTeX Warning: .\+ float specifier changed to]],
+            [[LaTeX hooks Warning]],
+            [[Package siunitx Warning: Detected the "physics" package:]],
+            [[Package hyperref Warning: Token not allowed in a PDF string]],
+          },
+
+          -- LuaLaTeX for a document without a `% !TeX program` line, where
+          -- VimTeX itself would take pdfLaTeX. It handles fontspec and unicode
+          -- maths that pdfLaTeX cannot, and is slower for documents that need
+          -- neither.
+          --
+          -- The compile keys are VimTeX's own: `<LocalLeader>ll` starts latexmk
+          -- watching the project and pressing it again stops it,
+          -- `<LocalLeader>lk` stops it too, and `<LocalLeader>lS` builds once.
+          -- Rebuilding on save from an autocmd instead would miss `.bib` and
+          -- other non-buffer changes, and cost `<LocalLeader>ll` its off switch.
+          -- To build only on request, set
+          -- `vim.g.vimtex_compiler_latexmk = { continuous = 0 }`.
+          vimtex_compiler_latexmk_engines = { ["_"] = "-lualatex" },
+
+          -- Subfile projects (subfiles.cls) start in local mode: compiling from
+          -- a chapter builds that chapter's standalone PDF, not the whole book.
+          -- :VimtexToggleMain switches the buffer to the full project (and back).
+          vimtex_subfile_start_local = 1,
+        },
         -- lib/latex/status.lua loads on the first draw, not while specs are read.
         segments = {
           ["latex.compile"] = {
@@ -195,60 +235,6 @@ return {
           vim.b.vimtex_main = main
         end,
       })
-
-      -- VimTeX settings. Lua rather than a vimscript blob, and only the
-      -- values that differ from VimTeX's own defaults -- the block this
-      -- replaces restated several of them, which reads as a decision and is
-      -- not one.
-      --
-      -- Deleted as no-ops, each checked against vimtex/autoload/options.vim:
-      --   vimtex_fold_enabled = 0      already VimTeX's default
-      --   tex_conceal_frac = 1         no such option exists, in VimTeX or Vim
-      --   the latexmk aux_dir/out_dir/callback/executable/hooks/options keys,
-      --                                all identical to VimTeX's defaults
-      vim.g.vimtex_format_enabled = 1          -- VimTeX default 0; gq reflows prose
-      vim.g.tex_indent_brace = 0               -- built-in tex indent, not VimTeX
-
-      -- Warnings do not steal focus by opening the quickfix window; they are
-      -- still listed, and `<LocalLeader>le` opens the list on demand.
-      vim.g.vimtex_quickfix_open_on_warning = 0
-
-      -- Filters for messages that are noise in every document -- a package
-      -- announcing a known-harmless interaction, or a hook warning you cannot
-      -- act on.
-      --
-      -- `Underfull \\hbox` and `Overfull \\hbox` were in this list and have
-      -- been removed. They are not noise: they are the compiler reporting a
-      -- line it could not set within the margins, which is a real typesetting
-      -- defect and one of the few things LaTeX will tell you about your
-      -- output rather than your source. Filtering them meant a document could
-      -- be visibly wrong with a clean quickfix list.
-      vim.g.vimtex_quickfix_ignore_filters = {
-        [[LaTeX Warning: .\+ float specifier changed to]],
-        [[LaTeX hooks Warning]],
-        [[Package siunitx Warning: Detected the "physics" package:]],
-        [[Package hyperref Warning: Token not allowed in a PDF string]],
-      }
-
-      -- `_ = -lualatex` compiles everything with LuaLaTeX rather than letting
-      -- VimTeX pick from the document. LuaLaTeX handles fontspec and unicode
-      -- maths that pdflatex cannot, and is slower for documents that need
-      -- neither. Override it in `lua/options.lua`, which runs after
-      -- this.
-      --
-      -- The compile keys are VimTeX's own: `<LocalLeader>ll` starts latexmk
-      -- watching the project and pressing it again stops it,
-      -- `<LocalLeader>lk` stops it too, and `<LocalLeader>lS` builds once.
-      -- This bundle used to set `continuous = 0` and rebuild on save from an
-      -- autocmd once a first build had run. That was the watcher again, minus
-      -- `.bib` and other non-buffer changes, and it cost `<LocalLeader>ll`
-      -- its off switch, which every VimTeX user reaches for. To build only on
-      -- request, set `vim.g.vimtex_compiler_latexmk = { continuous = 0 }`.
-      vim.g.vimtex_compiler_latexmk_engines = { ["_"] = "-lualatex" }
-      -- Subfile projects (subfiles.cls) start in local mode: compiling from
-      -- a chapter builds that chapter's standalone PDF, not the whole book.
-      -- :VimtexToggleMain switches the buffer to the full project (and back).
-      vim.g.vimtex_subfile_start_local = 1
 
       -- No b:undo_ftplugin in a buffer VimTeX started. VimTeX sets a buffer
       -- up once and relies on b:did_ftplugin to know it has. Vim clears that
@@ -389,23 +375,11 @@ return {
           -- other family, the live view, and it is the one that syncs to the
           -- cursor.
           --
-          -- The path comes from vimtex, which knows the main file and the
-          -- out_dir. The basename this used to build (`%:t:r`) resolved
-          -- against the cwd, so it missed whenever the cwd was not the
-          -- document's directory, whenever out_dir was set, and for an
-          -- \input child, which has no PDF of its own.
-          --
           -- A :PDF of yours, from your ftplugin/tex.lua (which runs before
           -- this), stays.
           if not vim.api.nvim_buf_get_commands(ev.buf, {})["PDF"] then
             vim.api.nvim_buf_create_user_command(ev.buf, "PDF", function()
-              local pdf
-              if vim.fn.exists("b:vimtex") == 1 then
-                local ok, out = pcall(vim.fn.eval, "b:vimtex.compiler.get_file('pdf')")
-                if ok and type(out) == "string" and out ~= "" then pdf = out end
-              end
-              pdf = pdf or (vim.fn.expand("%:p:r") .. ".pdf")
-
+              local pdf = require("noethervim.lib.latex.pdf").path()
               if vim.fn.filereadable(pdf) == 0 then
                 -- :VimtexCompile toggles. With latexmk already running --
                 -- mid-build, or watching after a build that failed -- it
@@ -425,13 +399,7 @@ return {
                 return
               end
 
-              if vim.fn.has("macunix") == 1 then
-                vim.fn.jobstart({ "open", pdf }, { detach = true })
-              elseif vim.fn.has("win32") == 1 then
-                vim.fn.jobstart({ "cmd.exe", "/c", "start", "", pdf }, { detach = true })
-              else
-                vim.fn.jobstart({ "xdg-open", pdf }, { detach = true })
-              end
+              require("noethervim.lib.latex.pdf").open(pdf)
             end, { desc = "open compiled PDF in the system viewer" })
             -- Gone with the tex filetype, and only this :PDF. No single
             -- quotes: the code sits inside one.
@@ -795,9 +763,8 @@ return {
           end,
         },
         -- gP: twin of gt, but for the compiled PDF. Hands the file to the
-        -- system viewer (Skim, per the user's VimTeX setup) via the same
-        -- detached `open`/`xdg-open` idiom as :PDF above. Unlike gt we stay
-        -- in nvim, so Oil is left open -- no float-close, no :edit.
+        -- system viewer, as :PDF above does. Unlike gt we stay in nvim, so
+        -- Oil is left open -- no float-close, no :edit.
         ["gP"] = {
           desc = "open .pdf file in current dir",
           callback = function()
@@ -808,15 +775,7 @@ return {
               vim.notify("No .pdf files in " .. dir, vim.log.levels.WARN)
               return
             end
-            local function open_pdf(path)
-              if vim.fn.has("macunix") == 1 then
-                vim.fn.jobstart({ "open", path }, { detach = true })
-              elseif vim.fn.has("win32") == 1 then
-                vim.fn.jobstart({ "cmd.exe", "/c", "start", "", path }, { detach = true })
-              else
-                vim.fn.jobstart({ "xdg-open", path }, { detach = true })
-              end
-            end
+            local open_pdf = require("noethervim.lib.latex.pdf").open
             if #files == 1 then
               open_pdf(files[1])
             else

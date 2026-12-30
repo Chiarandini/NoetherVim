@@ -1001,6 +1001,11 @@ Available bundles (grouped by category): ~
                      Some of its snippets expect a particular preamble;
                      which ones, and what it looks like, are written up at
                      https://nathanaelsrawley.com/noethervim/guides/latex-setup/
+                     Documents compile with LuaLaTeX. For another engine,
+                     put `% !TeX program = pdflatex` at the top of one, or
+                     for all of them, in `lua/options.lua`: >lua
+        vim.g.vimtex_compiler_latexmk_engines = { ["_"] = "-pdf" }
+<
                      Requires: latexmk, TeX distribution.
                      For citations, see the `zotero` bundle under writing/.
     `web-dev`        JS/TS template string + inline color preview.

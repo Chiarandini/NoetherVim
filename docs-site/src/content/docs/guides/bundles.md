@@ -81,7 +81,7 @@ Requires:
 
 - **latexmk**: compiling documents through VimTeX
   <br />ships with TeX Live and MacTeX
-- **pdflatex** *(optional)*: the engine latexmk drives by default
+- **lualatex** *(optional)*: the engine for a document that names none
   <br />ships with TeX Live and MacTeX
 - **pngpaste** *(optional)*: pasting images from the clipboard on macOS
   <br />brew install pngpaste
