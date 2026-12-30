@@ -21,6 +21,28 @@ local _browse_yanked = nil
 --- telling you how to get rid of it again.
 local help_title = " <F1> or <Esc> to close "
 
+--- Create an empty file at `path`, never touching one that exists.
+---@param path string
+---@return boolean? ok, string? err
+local function create_file(path)
+	local fd, err = vim.uv.fs_open(path, "wx", 420)
+	if not fd then return nil, err end
+	return vim.uv.fs_close(fd)
+end
+
+--- Rename `from` to `to`, never over another file. On a file system that
+--- ignores case, a change of case finds the file itself there.
+---@param from string
+---@param to string
+---@return boolean? ok, string? err
+local function rename_file(from, to)
+	local there, here = vim.uv.fs_lstat(to), vim.uv.fs_lstat(from)
+	if there and not (here and there.ino == here.ino and there.dev == here.dev) then
+		return nil, "already exists: " .. to
+	end
+	return vim.uv.fs_rename(from, to)
+end
+
 --- Navigate the browse picker into a new directory.
 --- Used by the `browse` source defined in opts.picker.sources below.
 local function browse_navigate(picker, dir)
@@ -299,8 +321,7 @@ return {
 							if text == "" then return end
 							local path = vim.fs.joinpath(picker:cwd(), text)
 							vim.fn.mkdir(vim.fs.dirname(path), "p")
-							local fd = vim.uv.fs_open(path, "w", 420)
-							if fd then vim.uv.fs_close(fd) end
+							create_file(path)
 							picker:close()
 							vim.cmd.edit(vim.fn.fnameescape(path))
 						end,
@@ -312,8 +333,8 @@ return {
 									vim.fn.mkdir(path, "p")
 								else
 									vim.fn.mkdir(vim.fs.dirname(path), "p")
-									local fd = vim.uv.fs_open(path, "w", 420)
-									if fd then vim.uv.fs_close(fd) end
+									local ok, err = create_file(path)
+									if not ok then vim.notify(err, vim.log.levels.WARN) end
 								end
 								picker:find()
 							end)
@@ -332,7 +353,8 @@ return {
 							if not item or not item.file then return end
 							vim.ui.input({ prompt = "Rename: ", default = vim.fn.fnamemodify(item.file, ":t") }, function(name)
 								if not name or name == "" then return end
-								vim.uv.fs_rename(item.file, vim.fs.joinpath(picker:cwd(), name))
+								local ok, err = rename_file(item.file, vim.fs.joinpath(picker:cwd(), name))
+								if not ok then vim.notify(err, vim.log.levels.WARN) end
 								picker:find()
 							end)
 						end,
@@ -341,7 +363,8 @@ return {
 							if not item or not item.file then return end
 							vim.ui.input({ prompt = "Copy to: ", default = vim.fn.fnamemodify(item.file, ":t") }, function(name)
 								if not name or name == "" then return end
-								vim.uv.fs_copyfile(item.file, vim.fs.joinpath(picker:cwd(), name))
+								local ok, err = vim.uv.fs_copyfile(item.file, vim.fs.joinpath(picker:cwd(), name), { excl = true })
+								if not ok then vim.notify(err, vim.log.levels.WARN) end
 								picker:find()
 							end)
 						end,

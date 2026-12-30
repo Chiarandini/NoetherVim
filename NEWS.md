@@ -6,6 +6,9 @@ where they are listed.
 
 ## 2026-12-30
 
+- **The file browser no longer empties or replaces a file.** Creating,
+  renaming or copying onto a name that exists now leaves that file alone.
+
 - **The `refactoring` bundle is gone.** refactoring.nvim's version 2 left
   three of its five keys dead, and on Neovim 0.12 it no longer loaded. Remove
   `{ import = "noethervim.bundles.tools.refactoring" }` from init.lua. Many
