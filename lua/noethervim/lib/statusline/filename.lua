@@ -151,7 +151,7 @@ local function OilRelativeFilename()
   return vim.api.nvim_buf_get_name(0)
 end
 
--- The directory half of the split path, toggled by `<C-w>sP`.
+-- The directory half of the split path, toggled by `<C-w>BP`.
 --
 -- It reports the buffer's own directory relative to the project root, derived
 -- from the buffer rather than from the working directory. That makes the

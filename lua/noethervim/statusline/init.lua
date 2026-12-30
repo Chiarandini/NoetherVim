@@ -10,7 +10,7 @@
 -- `statusline` table in lua/config.lua adds or replaces segments
 -- (`segments`), shows, hides or moves any segment or core block by id
 -- (`layout`), drops a whole bar (`bars`), and sets heirline's look (`style`).
--- Visibility is kept here, by id, so the `<C-w>s` keys and the presets work
+-- Visibility is kept here, by id, so the `<C-w>B` keys and the presets work
 -- the same for core blocks and unit segments.
 --
 -- The heirline renderer in lib/statusline/ reads all of it; its adapter
@@ -274,7 +274,7 @@ end
 -- ── Visibility and presets ───────────────────────────────────────────
 --
 -- A preset is a complete visibility state, so switching to one lands on a
--- known bar rather than on whatever the `<C-w>s` keys last left behind.
+-- known bar rather than on whatever the `<C-w>B` keys last left behind.
 -- `standard` is the bar a fresh start gives you; every other preset is an
 -- override on top of it. A block you set in `layout` keeps your setting
 -- through every preset.
@@ -314,13 +314,13 @@ function M.apply_preset(name)
   _shown = {}
   for id, on in pairs(preset_overrides[name] or {}) do _shown[id] = on end
   for id, layout in pairs(_opts.layout or {}) do
-    if layout ~= nil then _shown[id] = layout ~= false end
+    if type(layout) == "boolean" then _shown[id] = layout end
   end
   _preset = name
 end
 
 --- The preset applied last. The individual toggles deliberately leave this
---- alone: after `<C-w>s<C-p>`, where going back leads should stay
+--- alone: after `<C-w>B<C-p>`, where going back leads should stay
 --- `standard` even if git has since been switched on by hand.
 ---@return string
 function M.current_preset()

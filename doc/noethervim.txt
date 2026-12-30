@@ -2229,6 +2229,8 @@ Shadowed defaults: ~
                     (default: go N-1 lines down, first non-blank)
     `+`             New tab on a scratch buffer
                     (default: go to next line, first non-blank)
+    `<C-w>l`        Prefix for lazy.nvim's window and commands
+                    (default: window right: use `<C-l>`)
     `<C-w><C-q>`    Open quickfix
                     (default: close window: use `<C-w>q` or `:q`)
     `<C-w>Q`        Toggle every diagnostic Neovim knows of in the
@@ -2476,21 +2478,21 @@ Select mode in Oil: ~
 9.2 STATUSLINE                                        *noethervim-statusline*
 
 NoetherVim uses heirline.nvim for its statusline. Toggle components
-with the `<C-w>s` prefix:
+with the `<C-w>B` prefix (B for bar):
 
-    `<C-w>sg`           Toggle git component
-    `<C-w>sp`           Toggle PDF size indicator (latex bundle)
-    `<C-w>sl`           Toggle LSP component
-    `<C-w>sf`           Toggle the filetype-profile marker. Starts from
+    `<C-w>Bg`           Toggle git component
+    `<C-w>Bp`           Toggle PDF size indicator (latex bundle)
+    `<C-w>Bl`           Toggle LSP component
+    `<C-w>Bf`           Toggle the filetype-profile marker. Starts from
                         `statusline = { layout = { profile = true } }`;
                         see |noethervim-statusline-segments|.
-    `<C-w>sP`           Split the path: project-relative directory as its
+    `<C-w>BP`           Split the path: project-relative directory as its
                         own component, bare filename beside it
-    `<C-w>s<C-p>`       PDF mode: drop the git and LSP blocks and show the
+    `<C-w>B<C-p>`       PDF mode: drop the git and LSP blocks and show the
                         PDF size, for a bar that stays quiet while a
                         document compiles. Press it again for the standard
                         bar.
-    `<C-w>s<C-s>`       Back to the standard bar, whatever the toggles
+    `<C-w>B<C-s>`       Back to the standard bar, whatever the toggles
                         above have been left at.
 
 Clickable components: ~
@@ -2752,7 +2754,7 @@ The main bar is made of blocks with ids. NoetherVim's own are
 `profile` on the right. Bundles add segments: `latex.compile` and
 `latex.pdfsize` (latex), `python.env` (python), `dap` (debug).
 `statusline.layout` in
-`lua/config.lua` shows, hides or moves any of them by id: >lua
+`lua/config.lua` shows or hides any of them by id, and moves the segments: >lua
     return {
       statusline = {
         layout = {
@@ -2763,9 +2765,9 @@ The main bar is made of blocks with ids. NoetherVim's own are
       },
     }
 <
-`true` and `false` set where a block starts; the `<C-w>s` keys and the
+`true` and `false` set where a block starts; the `<C-w>B` keys and the
 presets still flip it afterwards, except that a block you set here keeps
-your setting through `<C-w>s<C-p>` and `<C-w>s<C-s>`.
+your setting through `<C-w>B<C-p>` and `<C-w>B<C-s>`.
 
 A segment of your own goes in `statusline.segments`, by id. A provider
 returns text, or chunks of text with a highlight group (or a `{ fg = ...

@@ -65,7 +65,7 @@
 ---
 ---@field style? noethervim.StatuslineStyle How heirline draws the bars. Inert with heirline switched off.
 ---@field segments? table<string, noethervim.Segment|false> Segments of yours by id, or in place of a unit's with the same id.
----@field layout? table<string, boolean|{ side?: "left"|"right", after?: string }> Per block or segment id: `true` shows it from the start, `false` hides it, a table moves it.
+---@field layout? table<string, boolean|{ side?: "left"|"right", after?: string }> Per block or segment id: `true` shows it from the start, `false` hides it, a table moves it (a segment; core blocks keep their places).
 ---@field bars? { statusline?: boolean, tabline?: boolean, winbar?: boolean } `false` leaves that bar to Neovim (or to another plugin).
 
 ---@class noethervim.StatuslineStyle

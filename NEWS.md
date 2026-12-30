@@ -6,6 +6,16 @@ where they are listed.
 
 ## 2026-12-30
 
+- **The statusline toggles moved from `<C-w>s` to `<C-w>B`** (B for bar):
+  `<C-w>Bg` for git, `<C-w>B<C-p>` for the PDF mode, and so on. `<C-w>s`
+  splits the window again without a wait. To keep the old keys, in
+  `lua/keymaps.lua`:
+
+  ```lua
+  for _, k in ipairs({ "g", "l", "f", "P", "p", "<C-p>", "<C-s>" }) do
+    vim.keymap.set("n", "<C-w>s" .. k, "<C-w>B" .. k, { remap = true })
+  end
+  ```
 - **The clipboard keys use the `+` register** (`<Leader>y`, `<Leader>p`,
   Visual `Y` and `P`, Insert `<C-v>`, command-line `<C-y>`). On Linux they
   used `*`, the primary selection, so what you copied in a browser was not

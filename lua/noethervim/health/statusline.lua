@@ -27,7 +27,11 @@ local function statusline()
     h.ok("segments: " .. (#shown > 0 and table.concat(shown, ", ") or "none shown")
       .. (#hidden > 0 and ("; hidden until toggled: " .. table.concat(hidden, ", ")) or ""))
   end
-  for id in pairs((require("noethervim.config").get().statusline or {}).layout or {}) do
+  for id, layout in pairs((require("noethervim.config").get().statusline or {}).layout or {}) do
+    if type(layout) == "table" and known[id] and not sl.segment(id) then
+      h.warn(("statusline.layout places %q, but a core block keeps its place"):format(id),
+        { "true or false shows or hides it; segments can be moved." })
+    end
     if not known[id] and id ~= "directory" and id ~= "proj_relative_dir" then
       h.warn(("statusline.layout names %q, which is neither a core block nor a segment"):format(id),
         { "Core blocks: " .. table.concat(vim.list_extend(vim.list_extend({}, sl.CORE.left), sl.CORE.right), ", ") })

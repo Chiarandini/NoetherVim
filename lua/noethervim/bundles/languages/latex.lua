@@ -32,8 +32,8 @@
 --                               directory, :PDF opens this document's in the
 --                               system viewer. <LocalLeader>lv is the other
 --                               half, the live view, and it is what syncs.
---   <c-w>sp:                    toggle PDF size in statusline
---   <c-w>s<c-p>:                PDF mode: PDF size on, git and LSP blocks off;
+--   <c-w>Bp:                    toggle PDF size in statusline
+--   <c-w>B<c-p>:                PDF mode: PDF size on, git and LSP blocks off;
 --                               press again for the standard bar
 --   gd / <C-]>:                 jump to the label under the cursor (\cref, \ref,
 --                               \eqref, ...) via the label cache; <C-]> pushes the
@@ -135,8 +135,8 @@ return {
           end, ft = "tex", desc = "yank PDF to clipboard" },
         { "<localleader>vw", "<Cmd>VimtexCountWords<CR>", ft = "tex", silent = true,
           desc = "vimtex word count" },
-        -- The PDF size; the pdf preset (`<C-w>s<C-p>`) shows it too.
-        { "<c-w>sp", function()
+        -- The PDF size; the pdf preset (`<C-w>B<C-p>`) shows it too.
+        { "<c-w>Bp", function()
             require("noethervim.statusline").toggle("latex.pdfsize")
             vim.cmd.redrawstatus()
           end, desc = "statusline pdf-size toggle" },
@@ -148,7 +148,7 @@ return {
             place    = { side = "right", after = "latex.pdfsize" },
             provider = function(ctx) return require("noethervim.lib.latex.status").compile(ctx) end,
           },
-          -- Hidden until `<C-w>sp` or the pdf preset shows it.
+          -- Hidden until `<C-w>Bp` or the pdf preset shows it.
           ["latex.pdfsize"] = {
             place    = { side = "right" },
             hl       = "Comment",

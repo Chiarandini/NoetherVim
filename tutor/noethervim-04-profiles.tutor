@@ -133,7 +133,7 @@ options. In `lua/config.lua`, `profiles` holds all of it, and
 
 [Lesson five](@tutor:noethervim-05-your-config) covers writing that file.
 
-There is also a statusline marker for this, off by default. `<C-w>sf` turns
+There is also a statusline marker for this, off by default. `<C-w>Bf` turns
 it on: a pencil for writing, angle brackets for code, nothing for a buffer
 in neither. Clicking it reports the live value of every option the profile
 set, so your toggles show up too.

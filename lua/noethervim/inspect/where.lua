@@ -445,7 +445,8 @@ function M.segment(name)
       seg and (text ~= "" and (': "' .. text .. '"') or ", nothing to show here") or ""))
   end
   table.insert(lines, ("  change   lua/config.lua   statusline = { layout = { [%q] = false } }"):format(name))
-  table.insert(lines, '           false hides it, true shows it from the start, { after = "git" } moves it')
+  table.insert(lines, "           false hides it, true shows it from the start"
+    .. (seg and ', { after = "git" } moves it' or ""))
   return lines
 end
 

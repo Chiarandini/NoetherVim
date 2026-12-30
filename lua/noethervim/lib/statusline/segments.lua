@@ -93,7 +93,8 @@ function M.side(side, core)
   end
   emit("")
   for _, block in ipairs(core) do
-    vim.list_extend(out, block[2])
+    local id = block[1]
+    table.insert(out, vim.list_extend({ condition = function() return sl.shown(id) end }, block[2]))
     emit(block[1])
   end
   return out

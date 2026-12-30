@@ -30,7 +30,7 @@ return {
       { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute(
         "heirline.nvim", require("noethervim.lib.statusline.keymaps").rows()) },
       { "which-key.nvim", optional = true, opts = require("noethervim.util").labels({
-        { "<c-w>s", icon = { icon = require("noethervim.util").icons.plus, color = "red" }, group = "Statusline" },
+        { "<c-w>B", icon = { icon = require("noethervim.util").icons.plus, color = "red" }, group = "Statusline" },
       }) },
     },
     config = function()

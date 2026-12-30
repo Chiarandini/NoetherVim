@@ -79,9 +79,9 @@ return {
     --         git_click = function() vim.cmd("Git") end,
     --     },
     --
-    --     -- Show, hide or move a block or segment by id: diagnostics, busy,
+    --     -- Show or hide a block or segment by id: diagnostics, busy,
     --     -- filename, lsp, git, profile, and the bundles' (latex.compile,
-    --     -- latex.pdfsize, dap). `profile = true` starts the filetype-profile
+    --     -- latex.pdfsize, dap), which can also be moved. `profile = true` starts the filetype-profile
     --     -- marker (writing or code); click it to see what the profile set.
     --     layout = { profile = true, dap = { after = "git" } },
     --

@@ -19,15 +19,15 @@ function M.rows()
     end
   end
   return {
-    { "<c-w>sg", flip("git"),       desc = "statusline git toggle" },
-    { "<c-w>sl", flip("lsp"),       desc = "statusline lsp toggle" },
-    { "<c-w>sf", flip("profile"),   desc = "statusline [f]iletype-profile toggle" },
-    { "<c-w>sP", flip("directory"), desc = "statusline project directory toggle" },
+    { "<c-w>Bg", flip("git"),       desc = "statusline git toggle" },
+    { "<c-w>Bl", flip("lsp"),       desc = "statusline lsp toggle" },
+    { "<c-w>Bf", flip("profile"),   desc = "statusline [f]iletype-profile toggle" },
+    { "<c-w>BP", flip("directory"), desc = "statusline project directory toggle" },
     -- Pressing this again goes to the `standard` preset, not back to
     -- whatever was showing beforehand: a named destination needs nothing
     -- remembered.
-    { "<c-w>s<c-p>", preset(function(sl) sl.toggle_preset("pdf") end), desc = "statusline pdf-mode toggle" },
-    { "<c-w>s<c-s>", preset(function(sl) sl.apply_preset("standard") end), desc = "statusline reset to standard" },
+    { "<c-w>B<c-p>", preset(function(sl) sl.toggle_preset("pdf") end), desc = "statusline pdf-mode toggle" },
+    { "<c-w>B<c-s>", preset(function(sl) sl.apply_preset("standard") end), desc = "statusline reset to standard" },
   }
 end
 

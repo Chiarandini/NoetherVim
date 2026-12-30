@@ -119,11 +119,11 @@ Everything that makes, moves, sizes or fills a window is under `<C-w>`,
 extending the prefix Vim already uses for window commands.
 
 Walk through it once. Press `<C-w>v` to split this window in two, then
-`<C-w>h` and `<C-w>l` to move between the halves. Leave the extra one open
+`<C-h>` and `<C-l>` to move between the halves. Leave the extra one open
 for the next section.
 
 Panels live here too, because a panel is a window: `<C-w><C-o>` opens the
-file browser, `<C-w>l` the plugin manager, `<C-w>t` a terminal.
+file browser, `<C-w>ll` the plugin manager, `<C-w>t` a terminal.
 
 ## Z, FOR CLOSING THINGS *closing*
 

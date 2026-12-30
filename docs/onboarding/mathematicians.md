@@ -101,8 +101,8 @@ A couple of NoetherVim-specific extras on top of VimTeX:
 - `:PDF`: hand the compiled PDF to whatever your system opens PDFs with. This
   and `yP` treat the PDF as a file and need no viewer configured;
   `<LocalLeader>lv` is the one that drives your viewer and syncs.
-- `<C-w>sp`: toggle whether the PDF size shows in the statusline.
-- `<C-w>s<C-p>`: PDF mode, which does the same and also drops the git and LSP
+- `<C-w>Bp`: toggle whether the PDF size shows in the statusline.
+- `<C-w>B<C-p>`: PDF mode, which does the same and also drops the git and LSP
   blocks, for a bar that stays quiet while a document compiles. Press it again
   for the standard bar.
 - `<LocalLeader>vw`: run VimTeX's word count.

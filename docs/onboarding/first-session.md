@@ -65,7 +65,7 @@ yet, which is normal on a fresh install, it is installed for you.
 
 
 
-Open (or create) a `.md` or `.tex` file. Press the following key combination: `<c-w>sf`. In the statusline on the bottom right, there should have appeared a pencil. This show that Noethervim has loaded the _writing_ filetype-profile.
+Open (or create) a `.md` or `.tex` file. Press the following key combination: `<c-w>Bf`. In the statusline on the bottom right, there should have appeared a pencil. This show that Noethervim has loaded the _writing_ filetype-profile.
 
 In the writing profile, Lines soft-wrap at the window edge, with `↳` marking each continuation row
 so a wrapped line is never mistaken for a new one. Spellcheck is on, and `<C-l>` in insert mode
