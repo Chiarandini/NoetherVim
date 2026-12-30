@@ -74,9 +74,37 @@ function cases.start()
   check("START", #list == 0, "a start with no user files says nothing", list)
 end
 
+--- Every global mapping, by mode and key.
+local function global_maps()
+  local maps = {}
+  for _, mode in ipairs({ "n", "x", "s", "o", "i", "c", "t" }) do
+    for _, m in ipairs(vim.api.nvim_get_keymap(mode)) do maps[mode .. " " .. m.lhs] = m end
+  end
+  return maps
+end
+
 function cases.bundles()
   ui_enter()
+  local before = global_maps()
   load_all()
+  local dead, typed, taken = {}, {}, {}
+  local after = global_maps()
+  for id, m in pairs(after) do
+    local cmd = (m.rhs or ""):match("^<[Cc][Mm][Dd]>%s*(%u%w*)")
+    -- `:Cmd7` is `:Cmd` with a count, unless there is a `:Cmd7`.
+    if cmd and vim.fn.exists(":" .. cmd) ~= 2 and vim.fn.exists(":" .. cmd:gsub("%d+$", "")) ~= 2 then dead[#dead + 1] = id .. " " .. cmd end
+    -- A key that types something, in a mode where typing is the point.
+    if id:find("^[st] [^<]") or id:find("^[st] <Space>") then typed[#typed + 1] = id end
+  end
+  for id, m in pairs(before) do
+    local now = (after[id] or {}).desc
+    -- lazy.nvim's <Plug> stubs are there to be replaced, and blink.cmp runs
+    -- the key it covers whenever its menu is closed.
+    if m.desc and now ~= m.desc and not vim.startswith(now or "", "blink.cmp") and not id:find("<Plug>", 1, true) then taken[#taken + 1] = id .. " " .. m.desc end
+  end
+  check("BUNDLES-CMD", #dead == 0, "every key that runs a command has one to run", dead)
+  check("BUNDLES-TYPE", #typed == 0, "no key delays or swallows typing in a terminal or over a selection", typed)
+  check("BUNDLES-KEYS", #taken == 0, "no plugin replaces a key when it loads", taken)
   local list = unexpected()
   check("BUNDLES", #list == 0, "every bundle on and every plugin loaded, without an error", list)
 end

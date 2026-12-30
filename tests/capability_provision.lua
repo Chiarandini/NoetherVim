@@ -86,6 +86,16 @@ while waited < BUDGET_MS do
 	end
 end
 
+-- Opening the fixture also started a parser install, which Mason's list says
+-- nothing about. neotest-rust reads a test file with the parser, so without it
+-- the first run finds no tests and the bundle takes the blame.
+local lang = vim.treesitter.language.get_lang(vim.bo.filetype)
+if lang and vim.tbl_contains(require("nvim-treesitter").get_available(), lang) then
+	if not vim.wait(300000, function() return vim.treesitter.language.add(lang) == true end, 500) then
+		io.stderr:write(("provision: no %s parser after 300s\n"):format(lang))
+	end
+end
+
 io.stderr:write(("provision: %ds, installed: %s\n")
 	:format(waited / 1000, table.concat(installed(), " ")))
 vim.cmd("qa!")
