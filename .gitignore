@@ -15,6 +15,9 @@ tests/*
 # infrastructure of the same kind: gates and CI run it.
 !tests/snippets_live.sh
 !tests/live/
+# A user's settings win, and a start says nothing: the pre-push hook and
+# check.yml run it.
+!tests/sentinel/
 !tests/fixtures/
 tests/fixtures/*
 !tests/fixtures/lang/

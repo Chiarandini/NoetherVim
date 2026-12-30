@@ -90,6 +90,29 @@ jobs:
       - name: Layer rules
         run: nvim --headless -l tools/lint-layers.lua
 
+  sentinels:
+    name: starts quietly, and a user's settings win (${{ matrix.neovim }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest supported release and the newest.
+        neovim: [v0.12.6, stable]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.neovim }}
+
+      # Starts NoetherVim with tests/sentinel/config as the user's files, and
+      # once with every bundle on. Plugins are cloned at the versions a new
+      # install gets today, on purpose and uncached, so a red run can also
+      # mean that a plugin changed upstream.
+      - name: Precedence sentinels
+        run: tests/sentinel/run.sh --bundles
+
   tutor-sidecars:
     name: lesson exercises point at the right lines
     runs-on: ubuntu-latest

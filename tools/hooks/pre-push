@@ -9,8 +9,8 @@
 #
 # The sentinels (tests/sentinel/run.sh, a few seconds) check that a user's
 # settings survive startup and every plugin load. They run only when the
-# push touches code that can change that, and only in a checkout that has
-# tests/; a fresh clone has none, so the hook skips them there.
+# push touches code that can change that. The first run installs the core
+# plugins into a cache of its own.
 #
 # Blocks on failure, because a warning nobody is stopped by is one that ends
 # up in CI anyway. `git push --no-verify` skips both when you mean to.
@@ -88,7 +88,10 @@ pushed_files() {
 
 sentinels() {
 	local runner="$repo/tests/sentinel/run.sh"
-	[ -x "$runner" ] || return 0
+	if [ ! -x "$runner" ]; then
+		echo "pre-push: $runner is missing, so nothing checked that a user's settings win." >&2
+		return 0
+	fi
 	if ! pushed_files | grep -qE '^(lua/|after/|ftplugin/|plugin/|init\.lua\.example)'; then
 		return 0
 	fi
