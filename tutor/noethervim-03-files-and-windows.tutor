@@ -108,8 +108,8 @@ put text rather than a second view of this file:
     `+`   new tab, scratch buffer
 
 Try it now: press `|`, type a word in the new window, then come back with
-`<C-h>`. The scratch buffer is real but unnamed, and `ZR` later deletes
-every one of them at once.
+`<C-h>`. The scratch buffer is real but unnamed: left empty, it goes away with
+its window.
 
 Tabs are under the bracket pair rather than `<C-w>`, since moving between
 them is directional: `]t` and `[t`.

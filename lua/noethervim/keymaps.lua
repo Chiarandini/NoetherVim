@@ -248,15 +248,6 @@ map("n", "ZX", "<cmd>wa<bar>qa!<cr>",   { desc = "save what you can, then force-
 map("n", "ZD", "<cmd>bdelete<cr>",      { desc = "delete buffer" })
 map("n", "ZE", "<cmd>bdelete!<cr>",     { desc = "delete buffer force" })
 map("n", "ZC", "<cmd>write<bar>bdelete<cr>", { desc = "save and delete buffer" })
-map("n", "ZR", function()
-  for _, buf in pairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(buf)
-      and vim.api.nvim_buf_get_name(buf) == ""
-      and vim.bo[buf].buftype == "" then
-      vim.api.nvim_buf_delete(buf, { force = true })
-    end
-  end
-end, { desc = "delete scratch buffers" })
 
 -- ──────────────────────────────────────────────────────────────
 --  Normal mode -- cursor / search utilities

@@ -4,6 +4,13 @@ Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
 where they are listed.
 
+## 2026-12-30
+
+- **`ZR` is Neovim's again.** NoetherVim no longer maps it to delete unnamed
+  scratch buffers: Neovim 0.13 restarts itself with `ZR` (`:help ZR`), and
+  the empty scratch buffers `|`, `_` and `+` open already go away with their
+  window.
+
 ## 2026-12-27
 
 - **Python type checking is quieter by default.** basedpyright runs in its

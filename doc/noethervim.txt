@@ -1888,7 +1888,6 @@ Prefixes: ~
                       `ZQ` and `ZZ` are Vim defaults, listed for the shape.
                       `ZW` is the "kill nvim" key; `ZX` is the one that saves
                       every buffer it can before forcing out.
-                      `ZR` (scratch sweep) deletes unnamed scratch buffers.
 
                                                         *noethervim-running*
 Running code: ~
