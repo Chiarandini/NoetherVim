@@ -562,8 +562,10 @@ Current keys: ~
                                   is not installed warns on startup and
                                   falls back to gruvbox.
     `colorscheme_persistence`       If true, restore the colorscheme last
-                                  picked with SearchLeader+C, in
-                                  preference to `colorscheme` above. Set
+                                  picked with SearchLeader+C or set with
+                                  |:colorscheme|, in preference to
+                                  `colorscheme` above, until you change
+                                  that one: the later choice wins. Set
                                   false to make `colorscheme`
                                   authoritative. Default: true.
                                   `:checkhealth noethervim` reports which

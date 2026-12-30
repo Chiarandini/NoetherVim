@@ -257,13 +257,14 @@ function M.setup(opts)
   -- (SearchLeader+C) is a core keymap, so a pick made there has to survive a
   -- restart whether or not the colorscheme bundle is enabled; a picker whose
   -- result silently evaporates is worse than no picker. The cost is that the
-  -- saved pick shadows `colorscheme` in lua/config.lua -- reported by
+  -- saved pick shadows `colorscheme` in lua/config.lua until you change it --
+  -- reported by
   -- :checkhealth noethervim, and switched off with
   -- `colorscheme_persistence = false`.
   local cs = require("noethervim.theme")
   local persist = user_cfg.colorscheme_persistence ~= false
   if persist then
-    cs.setup_persistence()
+    cs.setup_persistence(user_cfg.colorscheme)
   end
   -- Fall back to gruvbox when the user has not picked a scheme. It is the
   -- shipped default, and the dashboard / statusline fallback colours are

@@ -35,10 +35,9 @@ return {
     -- the same way.
     -- colorscheme = "gruvbox",
 
-    -- Picking a scheme with SearchLeader+C persists it across restarts, and
-    -- that pick takes priority over `colorscheme` above. So if the above setting
-    -- seems to be ignored, you picked something interactively at some point:
-    -- `:checkhealth noethervim` says which of the two is in force. Set this
+    -- Picking a scheme with SearchLeader+C, or any `:colorscheme`, persists
+    -- across restarts, until you change `colorscheme` above: the later choice
+    -- wins. `:checkhealth noethervim` says which of the two is in force. Set this
     -- to false to make `colorscheme` authoritative and drop the saved pick.
     -- colorscheme_persistence = false,
 

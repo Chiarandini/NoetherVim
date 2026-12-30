@@ -63,23 +63,37 @@ end
 
 -- ── Persistence ─────────────────────────────────────────────────────────────
 
+local _configured ---@type string? `colorscheme` in lua/config.lua
+
+--- The pick, and what lua/config.lua asked for when it was made. Without
+--- your files there is no telling what that is, so it is left out.
 local function save(name)
-  require("noethervim.util").write_state(_file, { name })
+  local lines = { name }
+  if not require("noethervim.config").user_off() then lines[2] = _configured or "" end
+  require("noethervim.util").write_state(_file, lines)
 end
 
 local function load()
   local f = io.open(_file, "r")
   if not f then return nil end
-  local name = f:read("*l")
+  local name, configured = f:read("*l"), f:read("*l")
   f:close()
-  return name ~= "" and name or nil
+  if name == "" then name = nil end
+  return name, configured
 end
 
-function M.setup_persistence()
+--- Restore the saved pick, unless `colorscheme` in lua/config.lua has been
+--- changed since: then that is the later choice, and the pick is dropped.
+---@param configured? string `colorscheme` in lua/config.lua
+function M.setup_persistence(configured)
+  _configured = configured
   -- Restore immediately (setup() runs after VimEnter, so a deferred
   -- VimEnter autocmd would never fire).
-  local saved = load()
-  if saved then
+  local saved, before = load()
+  if saved and configured and before and before ~= configured then
+    os.remove(_file)
+  elseif saved then
+    if not before then save(saved) end
     if load_scheme(saved) then
       M.source = "persisted"
     else

@@ -77,6 +77,9 @@ where they are listed.
   one. A jdtls on `PATH` is used where Mason has none.
 - **Files left in `lua/user/` are named at startup.** Nothing has read them
   since 2026-12-19, and nothing said so.
+- **Changing `colorscheme` in `lua/config.lua` beats an earlier pick.** The
+  scheme last chosen with SearchLeader+C or `:colorscheme` used to win until
+  the next pick, whatever the file said.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27
