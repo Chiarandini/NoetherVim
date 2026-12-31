@@ -92,7 +92,9 @@ function cases.start()
   vim.fn.delete(path)
   vim.cmd.checktime()
   vim.wait(1000, function() return false end)
-  check("CHECKTIME", seen >= 1 and seen <= 2, "a file deleted from disk is not checked over and over", seen)
+  -- Entering a buffer, resting the cursor and Neovim's own file watcher each
+  -- check once, how many depending on the system; the loop was ten a second.
+  check("CHECKTIME", seen >= 1 and seen <= 5, "a file deleted from disk is not checked over and over", seen)
   vim.api.nvim_buf_set_lines(0, 0, -1, false, { "mine" })
   vim.fn.writefile({ "theirs" }, path)
   vim.cmd.checktime()
