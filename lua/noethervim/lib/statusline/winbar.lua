@@ -56,7 +56,7 @@ M.DiffLabel = {
 local function notice()
   local b = vim.b
   if b.noethervim_file_missing then
-    return { what = "Deleted from disk; this buffer has the only copy", hl = "red",
+    return { what = "Deleted from disk, this buffer has the only copy", hl = "red",
       buttons = { { "Write it back", function() vim.cmd("write") end } }, hint = ":w" }
   end
   if b.noethervim_out_of_sync then
@@ -65,7 +65,7 @@ local function notice()
       return { what = "Changed on disk since you started editing", hl = "red",
         buttons = { compare }, hint = ":DiffOrig" }
     end
-    return { what = "Changed on disk; this is the old version", hl = "yellow",
+    return { what = "Changed on disk, this is the old version", hl = "yellow",
       buttons = { { "Reload", function() vim.cmd("edit") end }, compare }, hint = ":e  :DiffOrig" }
   end
   if not b.noethervim_source then return nil end
@@ -73,7 +73,7 @@ local function notice()
   if not source then return nil end
   local buttons = {}
   for i, action in ipairs(source.actions) do buttons[i] = { action.label, action.run } end
-  return { what = source.what, state = source.state, hl = source.on and "green" or source.state and "yellow" or "text_gray",
+  return { what = source.what, state = source.state, hl = source.hl,
     buttons = buttons, hint = "<CR> for a menu" }
 end
 

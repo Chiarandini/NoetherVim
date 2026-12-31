@@ -57,8 +57,8 @@ end
 
 ---@class noethervim.Source
 ---@field what    string    what the file is
----@field state?  string    for a bundle: "on", "off", or what a restart will make it
----@field on?     boolean
+---@field state   string    for a bundle: "on", "off", or what a restart will make it
+---@field hl      string    a palette colour for `state`
 ---@field about   string    a line more, for the menu
 ---@field actions noethervim.SourceAction[]
 
@@ -87,7 +87,7 @@ function M.source()
     return {
       what = "Bundle " .. name,
       state = (on and "on" or "off") .. (on ~= running and " after a restart" or ""),
-      on = on,
+      hl = on and "green" or "yellow",
       about = has and "Your override: " .. shown(yours) or "Nothing of yours overrides it.",
       actions = {
         { key = "e", label = on and "Disable" or "Enable",
@@ -102,6 +102,8 @@ function M.source()
     local path = vim.api.nvim_buf_get_name(0)
     return {
       what = "Template for " .. shown(source.template),
+      state = has and "you have one" or "not written yet",
+      hl = has and "green" or "yellow",
       about = has and "You have that file already." or "You do not have that file yet.",
       actions = { has and { key = "o", label = "Open yours", run = edit(source.template) }
         or { key = "w", label = "Write it", run = function()
@@ -112,6 +114,8 @@ function M.source()
 
   return {
     what = "NoetherVim's " .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t"),
+    state = "read-only",
+    hl = "light_red", -- the padlock's
     about = "What you change goes in " .. shown(source.yours),
     actions = { { key = "o", label = "Change it in your config", run = override } },
   }
@@ -130,7 +134,7 @@ local function reason()
       actions[a.key] = a.run
     end
     return {
-      (" %s%s "):format(source.what, source.state and ": " .. source.state or ""),
+      (" %s%s "):format(source.what, ": " .. source.state),
       (" %s "):format(source.about),
       " This is NoetherVim's copy, which an update replaces. ",
       (" %s   [C]ancel "):format(table.concat(keys, "   ")),
@@ -139,7 +143,7 @@ local function reason()
 
   local path = vim.api.nvim_buf_get_name(0)
   if vim.bo.buftype ~= "" or path == "" or not vim.uv.fs_stat(path) then
-    return { " What made this buffer switched editing off; there is no file to edit. ", " [C]ancel " }, {}
+    return { " Editing is switched off in this buffer, and it has no file. ", " [C]ancel " }, {}
   end
 
   local ui = require("noethervim.inspect.ui")
