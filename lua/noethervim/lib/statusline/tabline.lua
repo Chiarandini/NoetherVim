@@ -228,21 +228,22 @@ local function overflow(side)
   }
 end
 
+--- Settle which tabs are drawn. Before the bar's parts are, since the left
+--- marker comes ahead of the tabs it counts.
+local function settle()
+  local tabpages = vim.api.nvim_list_tabpages()
+  local active = vim.api.nvim_tabpage_get_number(0)
+  -- Leave room for the overflow markers.
+  local lo, hi = fit_window(tabpages, active, math.max(vim.o.columns - 12, 20))
+  visible.lo, visible.hi, visible.total = lo, hi, #tabpages
+end
+
 local TabList = {
   init = function(self)
     local tabpages = vim.api.nvim_list_tabpages()
     local current = vim.api.nvim_get_current_tabpage()
-    local active = 1
-    for i, tabpage in ipairs(tabpages) do
-      if tabpage == current then active = i end
-    end
-
-    -- Leave room for the overflow markers themselves.
-    local lo, hi = fit_window(tabpages, active, math.max(vim.o.columns - 12, 20))
-    visible.lo, visible.hi, visible.total = lo, hi, #tabpages
-
     local n = 0
-    for i = lo, hi do
+    for i = visible.lo, visible.hi do
       n = n + 1
       local tabpage = tabpages[i]
       local child = self[n]
@@ -264,6 +265,7 @@ M.TabPages = {
   condition = function()
     return #vim.api.nvim_list_tabpages() >= 1
   end,
+  init = settle,
   -- The tab separators are drawn by `utils.surround`, which colours the
   -- glyph with the tab's own background and leaves the glyph's background
   -- to the parent. Without one here that fell through to the theme's
