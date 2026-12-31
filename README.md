@@ -16,7 +16,7 @@ The documentation lives at **[nathanaelsrawley.com/noethervim](https://nathanael
 > [!NOTE]
 > NoetherVim is in **alpha**. The core is stable for daily use, but what counts as a "default" vs. an "overridable" option is still being refined. These choices grew out of my Neovim use and represent my best idea of good, agnostic defaults. If you think there are better choices, [open an issue](https://github.com/Chiarandini/NoetherVim/issues) and we can address it there.
 >
-> **Breaking changes during alpha do not ship with deprecation shims.** Renames, command consolidations, and option-key changes land directly, and the commit message says so. Deprecation notices (`vim.deprecate`), a changelog, and a SemVer compatibility window all begin at the first non-alpha release.
+> **Breaking changes during alpha do not ship with deprecation shims.** Renames, command consolidations, and option-key changes land directly, and [NEWS.md](NEWS.md) says what to do about each. From the beta on, the public names in `:help noethervim-api` change only after a release that warns first. Default keys are not frozen; the same section says what is promised about them.
 
 
 ## Why another distribution?

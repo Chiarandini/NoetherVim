@@ -240,5 +240,8 @@ vim.api.nvim_create_autocmd({ "ModeChanged", "ColorScheme" }, {
 })
 ```
 
+`noethervim.lib.statusline.context` is a provisional name (`:help
+noethervim-api`): an update may move it, with a line in `NEWS.md`.
+
 For the whole column rather than the cursor line, use `LineNr` instead --
 louder, and worth trying before deciding which you want.

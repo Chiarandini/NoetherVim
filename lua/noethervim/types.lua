@@ -17,9 +17,8 @@
 --- fails the same way. Do not reflow this file for line length; keep the
 --- prose tight instead.
 ---
---- Stability: alpha. See dev-docs/architecture.md §1.1 for the deprecation
---- policy. Field renames before the first non-alpha release land directly,
---- without `vim.deprecate` shims.
+--- Stability: `:help noethervim-api` says which names are promised, and how
+--- one changes.
 
 ---@class noethervim.Row
 ---@field [1] string lhs
@@ -69,7 +68,7 @@
 ---@field bars? { statusline?: boolean, tabline?: boolean, winbar?: boolean } `false` leaves that bar to Neovim (or to another plugin).
 
 ---@class noethervim.StatuslineStyle
----@field colors? table<string, string> Heirline color-table overrides. Keys match the palette's names (e.g. `mode_n`, `green`, `profile_code`); values are hex strings.
+---@field colors? table<string, string> Heirline color-table overrides. Keys are the roles and `mode_` names listed in `:help noethervim-statusline-colors` (`green`, `mode_n`, ...); values are hex strings.
 ---@field edge_style? "round"|"slant"|"slant_left"|"slant_in"|"slant_out"|"pointy"|"straight"|"bubbly" Shape of the colored mode block at the left of the statusline, and (for "bubbly", "slant", "pointy") an opening endcap on the right ruler block. Default "round"; "bubbly" rounds both edges; "straight" disables endcaps entirely.
 ---@field tab_modified_indicator? string Glyph shown on a tab containing unsaved changes. Default `" ●"`. Common alternatives: `" [+]"` (vim default), `" *"`, `" ◉"`. A leading space separates it from the tab's filename.
 ---@field mode_background? boolean If false, the statusline keeps one background in every mode instead of shifting to blue in insert. The mode chip still changes colour. Default: true.

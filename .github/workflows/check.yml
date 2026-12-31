@@ -90,6 +90,12 @@ jobs:
       - name: Layer rules
         run: nvim --headless -l tools/lint-layers.lua
 
+      # What the manual, the guides and the templates tell users to call has
+      # to be on the list of names NoetherVim promises, and that list has to
+      # exist in the code.
+      - name: The docs use only the names they promise
+        run: nvim --headless -l tools/check-surface.lua --docs
+
   sentinels:
     name: starts quietly, and a user's settings win (${{ matrix.neovim }})
     runs-on: ubuntu-latest

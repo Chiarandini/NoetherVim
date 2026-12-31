@@ -878,25 +878,43 @@ The names your files may use, in three tiers:
     public        changes only with a line in NEWS.md, and from the beta
                   on, after a release that warns first
     provisional   may change in any release, with a line in NEWS.md
-    contributor   for bundle authors; see CONTRIBUTING.md
+    contributor   for bundles, NoetherVim's and yours; may change in any
+                  release, with a line in NEWS.md. CONTRIBUTING.md in the
+                  repository says how they fit together
 
-Everything else under `lua/noethervim/` is NoetherVim's own and moves
-without notice: `noethervim.util` beyond the three names below, augroup
-names, `vim.g.heirline_*`, `vim.g.blink_toggle`, and any name starting
-with `_`. In a checkout of NoetherVim, `nvim -l tools/check-surface.lua`
-lists what your config calls outside this table.
+Everything else is NoetherVim's own and moves without notice: any other
+name under `lua/noethervim/`, other augroups, events, highlight groups
+and `vim.g` / `vim.b` variables, the files under `stdpath("state")`, and
+any name starting with `_`. In a checkout of NoetherVim,
+`nvim -l tools/check-surface.lua` lists what your config calls outside
+this table.
+
+                                                       *noethervim-api-keys*
+Default keys are not frozen. ~
+A release may add a key. It never replaces a mapping of yours on the same
+key (one exception: |noethervim-user-keymaps|), though a longer key can
+make a shorter one of yours wait for 'timeoutlen'. A key that is moved,
+removed, given another meaning, or added over one of Vim's own gets a line
+in NEWS.md saying how to undo it. What the prefixes mean
+(|noethervim-keymaps|), the names of the key sets (`remaps`, `lsp`,
+`textobjects`) and `{ "<lhs>", false }` are public.
 
 Public: ~
+    the imports `noethervim.core` and
+    `noethervim.bundles.<category>.<name>` (|noethervim-bundles|)
+    the lazy.nvim name of each plugin NoetherVim installs, the part after
+    the slash, which your overrides attach to (|noethervim-user-plugins|)
     require("noethervim").setup()
     require("noethervim.theme").apply(name)
     require("noethervim.theme").tweak(groups)
-    require("noethervim.theme").palette()
+    require("noethervim.theme").palette(): the ten role names in
+    |noethervim-statusline-colors|. Their values follow the theme and may
+    change; the other names it returns are provisional
     require("noethervim.toggles").notify(text)
     require("noethervim.profiles").of(buf)
     require("noethervim.profiles").class(ft)
     require("noethervim.profiles").classes()
     require("noethervim.util").search_leader
-    require("noethervim.util").icons
     require("noethervim.util").buffer_notify()
     require("noethervim.statusline").text(id)
     require("noethervim.statusline").visible(id)
@@ -904,13 +922,21 @@ Public: ~
     require("noethervim.pick").root(buf)
     the picker verbs `files`, `grep`, `grep_word`, `recent`, `buffers`
     and `resume` (|noethervim-pick|)
-    `lua/config.lua` (|noethervim-user-config-data|), the four hook
-    files, `lua/plugins/`, and Neovim's own `plugin/`,
-    `after/plugin/`, `after/ftplugin/` and `after/lsp/`
+    `lua/config.lua` (|noethervim-user-config-data|), except for the
+    shapes listed as provisional below, and the type
+    `noethervim.UserConfig`
+    the ids of statusline blocks and segments
+    (|noethervim-statusline-segments|)
+    the four hook files, `lua/plugins/`, `LuaSnip/`, and Neovim's own
+    `plugin/`, `after/plugin/`, `after/ftplugin/` and `after/lsp/`
+    the five augroups in |noethervim-user-autocmds|
     `vim.g.mapleader`, `vim.g.maplocalleader`, `vim.g.mapsearchleader`,
     `vim.g.noethervim_auto_install`, `vim.g.noethervim_dev`,
     `vim.g.noethervim_no_user` and `NOETHERVIM_NO_USER`
-    `:NoetherVim` and its subcommands, `:checkhealth noethervim`
+    `:NoetherVim` with `bundles`, `diff`, `files`, `grep`,
+    `keymap-guide`, `override`, `snippets`, `status`, `templates` and
+    `where`, `:checkhealth noethervim`, and the commands in
+    |noethervim-commands|
 
 Provisional: ~
     require("noethervim.run")
@@ -918,15 +944,25 @@ Provisional: ~
     `replaces(link, snippet)` in your snippet files, as copies write it
     (|noethervim-snippet-edit|); `require("noethervim.snippets").replaces`
     stays for copies made before
-    the shape of a statusline segment and of a `busy` entry
+    the shape of a statusline segment, and the `busy` section of
+    NoetherVim's spec with the shape of its entries
     (|noethervim-statusline-segments|, |noethervim-statusline-busy|)
     the shape of a picker engine, and the picker verbs `headings`,
     `labels` and `citations` (|noethervim-pick|)
-    `vim.b.noethervim_conservative`
+    the other names of `palette()`
+    require("noethervim.util").icons
+    require("noethervim.util.case").minor_words (|noethervim-case|)
+    require("noethervim.lib.statusline.context").colors
+    require("noethervim.lib.statusline.context").mode_colors
+    `vim.b.noethervim_conservative`, `vim.g.heirline_recovery_ms`
+    the subcommands of `:NoetherVim` not named above
 
 Contributor: ~
     require("noethervim.keymaps.rows").contribute(owner, rows)
-    `o`, `command` and `setlocal` of require("noethervim.default")
+    require("noethervim.default").o(name, value)
+    require("noethervim.default").command(name, fn, opts)
+    require("noethervim.default").setlocal(buf, name, value)
+    require("noethervim.default").claimed(kind, name, mode)
     require("noethervim.util.mason_install").ensure(tools)
     require("noethervim.util").labels(spec)
     require("noethervim.util").opts_of(plugin)
@@ -934,8 +970,7 @@ Contributor: ~
     require("noethervim.pick").row(lhs, verb, fields)
     require("noethervim.pick").served(engine)
     the sections of `{ "NoetherVim", optional = true }` fragments:
-    `rows`, `g`, `startup`, `gutter`, `segments`, `busy`, `engines`,
-    `route`
+    `rows`, `g`, `startup`, `gutter`, `segments`, `engines`, `route`
     the bundle header tags (`---@bundle`, `---@desc`, `---@about`,
     `---@requires`, `---@recommended`)
 
@@ -2354,10 +2389,16 @@ switched off it has no effect. >lua
       },
     }
 <
-    Available color keys (from `theme/palette.lua`): ~
-    `mode_n`, `mode_i`, `mode_v`, `mode_c`, `mode_t`, `mode_R`,
+                                             *noethervim-statusline-colors*
+    Colors by role: ~
     `green`, `blue`, `orange`, `red`, `purple`, `default_gray`,
     `lazy_updates`, `text_gray`, `profile_writing`, `profile_code`
+
+    Colors by mode: ~
+    `mode_n`, `mode_i`, `mode_v`, `mode_c`, `mode_t`, `mode_R`
+
+    `colors` takes both. `require("noethervim.theme").palette()` returns
+    the roles, without what you set here.
 
     A `mode_` key names one mode and moves only that indicator. The mode
     variations are reachable the same way, by their short name:
