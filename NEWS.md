@@ -82,6 +82,10 @@ where they are listed.
   the next pick, whatever the file said.
 - **`go`: updating go.nvim no longer reinstalls its 21 tools.** It installs
   each when a command first needs it; `:GoInstallBinaries` fetches them all.
+- **`<CR>` in the keymap guide and in `:NoetherVim diff keymaps` opens the
+  line that defines the key**, at once, where it could take seconds or stop
+  at a file that only mentions it. A plugin's own key opens the spec that
+  installs the plugin; files of yours open to be edited.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27

@@ -1,53 +1,113 @@
 --- Keymap source attribution and navigation.
 ---
---- Answers two questions about a `(mode, resolved_lhs)` pair:
----   1. Where was it defined? (`M.owner_file`, `M.origin_of_file`)
+--- Answers two questions about a `(mode, lhs)` pair:
+---   1. Which file and line define it? (`M.locate`; `M.owner_file` for the
+---      file alone, cheap enough to ask for every key in a list)
 ---   2. Take me there. (`M.jump`)
 ---
---- Attribution is driven by four data sources, in priority order:
+--- `M.locate` asks, in order:
 ---
----   1. `M.lookup`: the record noethervim.default keeps for every row and
----      every write it made, and the script id Neovim keeps for a mapping
----      made while a NoetherVim file or one of yours was being sourced.
----   2. `keymap_sources()`: maps lazy.nvim handler keys to the plugin
----      spec file that owns them. Used for `keys = { ... }` entries that
----      bypass the wrapper.
----   3. Callback introspection via `debug.getinfo(callback, "S")`: for
----      any keymap whose callback is a Lua function, its defining file
----      is usually a good hint. This is the only source that covers
----      keymaps registered after setup() returned -- plugin `config`
----      bodies, ftplugins, and anything loaded at VeryLazy.
----   4. A project-wide text scan, as a last resort.
+---   1. The record of a row or of a write NoetherVim made, which names its
+---      line. A row whose right-hand side is a string has no line of its
+---      own: it is looked for in the spec files of the plugin it belongs to.
+---   2. The script id Neovim keeps for a mapping made while a NoetherVim
+---      file or one of yours was being sourced.
+---   3. The spec file whose lazy.nvim `keys` declare it (`keymap_sources`).
+---   4. The file of its Lua callback.
+---   5. For a plugin's own mapping, the spec file that installs the plugin.
+---   6. The files under your config's lua/, read for the key.
 ---
---- Once the file is known, `find_lhs_line` does a canon-aware plain-text
---- search for the lhs to position the cursor.
+--- `find_lhs_line` finds the line in a file by its text, in any of the ways
+--- a key can be written.
 
 local M = {}
 
 local forms = require("noethervim.inspect.forms")
 
---- Where a global mapping was made, when that is known exactly: a row or
---- a write through noethervim.default records its source; a mapping made
---- while a NoetherVim file or one of yours was being sourced carries that
---- file's script id.
+--- The modes to ask about for `mode`: `v` is Visual and Select together.
+---@param mode string
+---@return string[]
+local function modes_of(mode)
+  return mode == "v" and { "x", "s" } or { mode }
+end
+
+--- The line in one of `plugin`'s spec files that declares `lhs`; without
+--- one, the line of the first of them that names the plugin.
+---@param plugin string lazy.nvim name
+---@param lhs string
+---@param mode? string
+---@param file_only? boolean
+---@return { file: string, line?: integer }?
+local function in_spec(plugin, lhs, mode, file_only)
+  local files = M.plugin_spec_files()[plugin] or {}
+  if file_only and #files == 1 then return { file = files[1] } end
+  for _, file in ipairs(files) do
+    local line = M.find_lhs_line(M.file_lines(file) or {}, lhs, mode, true)
+    if line > 0 then return { file = file, line = line } end
+  end
+  if not files[1] then return nil end
+  local quoted = "[\"'][^\"']*" .. vim.pesc(plugin) .. "[\"']"
+  for i, line in ipairs(M.file_lines(files[1]) or {}) do
+    if not line:match("^%s*%-%-") and line:find(quoted) then return { file = files[1], line = i } end
+  end
+  return { file = files[1] }
+end
+
+--- The file and line a recorded source stands for. A row with a string
+--- right-hand side has no line of its own, and is found by its text in the
+--- spec files of the plugin it belongs to.
+---@param source string a record's `source`, or `rows.buffer_source()`
+---@param plugin? string the plugin the row belongs to
+---@param lhs string
+---@param mode? string
+---@param file_only? boolean leave out `line`, which takes reading the file
+---@return { file: string, line?: integer }?
+function M.site(source, plugin, lhs, mode, file_only)
+  local file, line = source:match("^(.+):(%d+)$")
+  if file then
+    file = vim.fn.expand(file)
+    if file_only and vim.uv.fs_stat(file) then return { file = file } end
+    local lines, at = M.file_lines(file), tonumber(line)
+    if lines and at then
+      -- A row made by a helper records the helper's function: the line in the
+      -- same file that names the key says more, unless it is only the key's
+      -- which-key label.
+      if M.find_lhs_line({ lines[at] }, lhs, mode, true) == 0 then
+        local named = M.find_lhs_line(lines, lhs, mode, true)
+        if named > 0 and not lines[named]:find("icon%s*=%s*{") then at = named end
+      end
+      return { file = file, line = at }
+    end
+  end
+  return in_spec(plugin or source:match("^(.+)'s row$") or "NoetherVim", lhs, mode, file_only)
+end
+
+--- Where a global mapping was made, when that is known without reading a
+--- callback: a row or a write through noethervim.default records its source;
+--- a mapping made while a NoetherVim file or one of yours was being sourced
+--- carries that file's script id.
 ---@param mode string
 ---@param resolved_lhs string
+---@param file_only? boolean
 ---@return { file: string, line?: integer }?
-function M.lookup(mode, resolved_lhs)
+function M.lookup(mode, resolved_lhs, file_only)
   local default = require("noethervim.default")
-  local m = vim.fn.maparg(resolved_lhs, mode, false, true)
-  local live = not vim.tbl_isempty(m) and m.buffer == 0
-  -- NoetherVim's record describes the mapping only while it is still the
-  -- one in place: a mapping of yours made over it is what to show.
-  local rec = default.owned.map[mode .. " " .. vim.keycode(resolved_lhs)]
-  if rec and rec.source and (not live or default.class(m.sid) == "distro") then
-    local file, line = rec.source:match("^(.+):(%d+)$")
-    if file then return { file = vim.fn.expand(file), line = tonumber(line) } end
-  end
-  if not live or (m.sid or 0) <= 0 then return nil end
-  local info = vim.fn.getscriptinfo({ sid = m.sid })[1]
-  if info and (default.class(m.sid) == "distro" or require("noethervim.user_layer").is_yours(m.sid)) then
-    return { file = info.name, line = (m.lnum or 0) > 0 and m.lnum or nil }
+  for _, md in ipairs(modes_of(mode)) do
+    local m = vim.fn.maparg(resolved_lhs, md, false, true)
+    local live = not vim.tbl_isempty(m) and m.buffer == 0
+    -- NoetherVim's record describes the mapping only while it is still the
+    -- one in place: a mapping of yours made over it is what to show.
+    local rec = default.owned.map[md .. " " .. vim.keycode(resolved_lhs)]
+    if rec and rec.source and (not live or default.class(m.sid) == "distro") then
+      -- Its script id is that of the file that applies rows, never the answer.
+      return M.site(rec.source, rec.plugin, resolved_lhs, md, file_only)
+    end
+    if live and (m.sid or 0) > 0 then
+      local info = vim.fn.getscriptinfo({ sid = m.sid })[1]
+      if info and (default.class(m.sid) == "distro" or require("noethervim.user_layer").is_yours(m.sid)) then
+        return { file = info.name, line = (m.lnum or 0) > 0 and m.lnum or nil }
+      end
+    end
   end
 end
 
@@ -184,7 +244,7 @@ function M.plugin_from_rhs(rhs)
   if not ok or not lazy_cfg.plugins then return nil end
   local best
   for name in pairs(lazy_cfg.plugins) do
-    for _, stem in ipairs({ name, (name:gsub("%.nvim$", "")) }) do
+    for _, stem in ipairs({ name, (name:gsub("%.nvim$", "")), (name:gsub("^vim%-", "")) }) do
       if stem ~= "" and vim.startswith(payload, stem:lower())
          and (not best or #stem > #best.stem) then
         best = { name = name, stem = stem }
@@ -194,31 +254,17 @@ function M.plugin_from_rhs(rhs)
   return best and best.name or nil
 end
 
---- The NoetherVim or user spec file that declares `plugin_name`, or nil.
---- This is the file a user edits to change or disable one of the plugin's
---- keymaps, which makes it the useful destination for a key the distro
---- installs but does not itself define.
----@param plugin_name? string
----@return string? spec_file
-function M.spec_file_for_plugin(plugin_name)
-  if not plugin_name then return nil end
-  local by_plugin = M.plugin_spec_files()
-  local files = by_plugin[plugin_name]
-  return files and files[1] or nil
-end
-
 --- Best-effort owning file for a keymap, without opening any buffer.
---- Consults the registry, then the lazy spec hint, then the callback.
---- Deliberately does NOT run the project-wide scan: this is called once
---- per keymap while building a picker, and the scan is O(files).
+--- Consults `M.lookup`, then the lazy spec hint, then the callback. Called
+--- once per keymap while building a picker, so it asks for no line.
 ---@param mode string
 ---@param lhs string
 ---@param opts? { source?: string, callback?: function }
 ---@return string? path
 function M.owner_file(mode, lhs, opts)
   opts = opts or {}
-  local entry = M.lookup(mode, lhs)
-  if entry and entry.file and entry.file ~= "" then return entry.file end
+  local entry = M.lookup(mode, lhs, true)
+  if entry and entry.file ~= "" then return entry.file end
   if opts.source then return opts.source end
   local file = M.callback_file(opts.callback)
   -- A lazy loading stub points at lazy.nvim, which tells us nothing about
@@ -388,8 +434,8 @@ local function line_is_strong_context(line, in_keys_block)
       or line:find("vim%.api%.nvim_buf_set_keymap") ~= nil
       or line:find("keys%s*=%s*{") ~= nil
       or line:match("^%s*[vnxsoic]?n?o?r?e?map[!]?%s") ~= nil
-      or line:find("[%s^]toggle%s*%(") ~= nil
-      or line:find("[%s^]map%s*%(") ~= nil
+      or line:find("%f[%w]toggle%s*%(") ~= nil
+      or line:find("%f[%w]map%s*%(") ~= nil
 end
 
 --- Strip inline Lua comments (`-- ...`) from a line so brace-depth
@@ -475,8 +521,15 @@ end
 --- `mode` is optional: when provided, lines with conflicting mode
 --- evidence are skipped so an `n`-mode `<C-V>` does not land on the
 --- `i`-mode `<C-v>` definition in the same file.
+--- `declared` says the file is known to declare the key, so that a short lhs
+--- is also taken from the head of a row (`{ "ds", ...`).
 --- Side-effect-free. Returns the 1-based line number, or 0 on no match.
-function M.find_lhs_line(lines, lhs, mode)
+---@param lines string[]
+---@param lhs string
+---@param mode? string
+---@param declared? boolean
+---@return integer
+function M.find_lhs_line(lines, lhs, mode, declared)
   local registry = forms
   local primary_forms, tail_forms = registry.source_forms_split(lhs)
   local primary_canon, tail_canon = {}, {}
@@ -505,7 +558,8 @@ function M.find_lhs_line(lines, lhs, mode)
   for i, line in ipairs(lines) do
     if not is_comment(line) and line_mode_ok(line, mode, lhs) then
       local cline = registry.canon(line)
-      local opts = { short = short_lhs, in_keys_block = in_keys[i] }
+      local opts = { short = short_lhs,
+        in_keys_block = in_keys[i] or (declared and line:find("{%s*[\"']") ~= nil) }
       if line_has_quoted_match(line, cline, primary_canon, opts) then
         return i
       end
@@ -557,8 +611,8 @@ function M.find_lhs_line(lines, lhs, mode)
                   or line:find("vim%.api%.nvim_set_keymap")
                   or line:find("keys%s*=%s*{")
                   or line:match("^%s*[vnxsoic]?n?o?r?e?map[!]?%s")
-                  or line:find("[%s^]toggle%s*%(")
-                  or line:find("[%s^]map%s*%(")
+                  or line:find("%f[%w]toggle%s*%(")
+                  or line:find("%f[%w]map%s*%(")
       if strong then
         local cline = registry.canon(line)
         for idx, cf in ipairs(canon_forms) do
@@ -573,388 +627,165 @@ function M.find_lhs_line(lines, lhs, mode)
   return 0
 end
 
-local function locate_in_buffer(lhs, mode)
-  pcall(vim.api.nvim_win_set_cursor, 0, { 1, 0 })
-  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-  local line_no = M.find_lhs_line(lines, lhs, mode)
-  if line_no > 0 then
-    pcall(vim.api.nvim_win_set_cursor, 0, { line_no, 0 })
-    vim.cmd("norm! zzzv")
-  end
-  return line_no
-end
+-- ── Reading files ────────────────────────────────────────────────
 
--- ── Project-wide fallback scan ───────────────────────────────────
+--- Source files do not change under a session, so one read per file pays
+--- for every question about it; your own files are read again when they do.
+---@type table<string, { mtime: integer, lines: string[] }>
+local cached_lines = {}
 
---- Last-resort project-wide scan. Returns two ordered lists, lazily
---- populated and cached:
----
----   1. `project_files()`  -- distro + user trees only. The "owned"
----      surface; tried first so user/distro source always wins.
----   2. `plugin_files()`   -- third-party plugin sources under
----      `~/.local/share/<APPNAME>/lazy/*/lua/`. Tried last for keymaps
----      defined inside plugins themselves (e.g. `<Plug>` mappings,
----      nvim-surround's `cs`/`cr`/`ds`, vim-abolish, etc.). Ignored
----      `vim.fn.stdpath('data')` is appname-aware so dev configs
----      (`nvdn`) and the shipped config see distinct lazy roots.
----
---- Used as the final fallback in `M.jump` when registry, opts.source,
---- and callback introspection all come up empty.
-local _project_files_cache, _plugin_files_cache
-
-local function _walk(dir, files)
-  if not dir then return end
-  local handle = vim.uv.fs_scandir(dir)
-  if not handle then return end
-  while true do
-    local name, ftype = vim.uv.fs_scandir_next(handle)
-    if not name then break end
-    local p = dir .. "/" .. name
-    if ftype == "directory" then
-      _walk(p, files)
-    elseif (ftype == "file" or ftype == "link")
-       and (name:match("%.lua$") or name:match("%.vim$")) then
-      files[#files + 1] = p
-    end
-  end
-end
-
-local function project_files()
-  if _project_files_cache then return _project_files_cache end
-  local files = {}
-  local root = distro_root()
-  -- Walk user first so user overrides outrank distro-default matches when
-  -- both define the same keymap (overrides are the more useful landing).
-  _walk(vim.fn.stdpath("config") .. "/lua", files)
-  if root then _walk(root .. "/lua/noethervim", files) end
-  _project_files_cache = files
-  return files
-end
-
-local function plugin_files()
-  if _plugin_files_cache then return _plugin_files_cache end
-  local files = {}
-  local lazy_root = vim.fn.stdpath("data") .. "/lazy"
-  if vim.uv.fs_stat(lazy_root) then
-    local handle = vim.uv.fs_scandir(lazy_root)
-    if handle then
-      while true do
-        local name, ftype = vim.uv.fs_scandir_next(handle)
-        if not name then break end
-        if ftype == "directory" then
-          -- Restrict to lua/, plugin/, autoload/, ftplugin/ -- the
-          -- subdirs Vim/Lua keymaps are written in. Avoids scanning
-          -- vendored deps, doc/, test/, etc.
-          for _, sub in ipairs({ "lua", "plugin", "autoload", "ftplugin", "after" }) do
-            _walk(lazy_root .. "/" .. name .. "/" .. sub, files)
-          end
-        end
-      end
-    end
-  end
-  _plugin_files_cache = files
-  return files
-end
-
---- File-content cache for the project scan. Source files are read-only
---- within a session, so a single read per file pays for every jump
---- that needs to consult it.
-local _file_lines_cache = {}
-
---- Read a file's lines, cached for the session. Returns nil when the
---- file cannot be read.
+--- Read a file's lines. Returns nil when the file cannot be read.
 ---@param path string
 ---@return string[]?
 function M.file_lines(path)
-  local c = _file_lines_cache[path]
-  if c == nil then
+  local stat = vim.uv.fs_stat(path)
+  if not stat then return nil end
+  local c = cached_lines[path]
+  if not c or c.mtime ~= stat.mtime.sec then
     local ok, lines = pcall(vim.fn.readfile, path)
-    c = (ok and lines) or false
-    _file_lines_cache[path] = c
+    if not ok then return nil end
+    c = { mtime = stat.mtime.sec, lines = lines }
+    cached_lines[path] = c
   end
-  return c or nil
+  return c.lines
 end
 
---- Scan the distro, user, and (last) plugin trees for a file that looks
---- like it defines `lhs`. Returns the path, or nil.
+--- The line under your config's lua/ that defines `lhs`: a mapping made in a
+--- file another one requires carries no script id to find it by.
 ---@param lhs string
 ---@param mode? string
----@return string?
-function M.scan_project_for(lhs, mode)
-  local registry = forms
-  local primary_forms, tail_forms = registry.source_forms_split(lhs)
-  -- Bare needles for pass-2 (multi-char only, strong context).
-  local forms, canon_forms = {}, {}
-  for _, f in ipairs(primary_forms) do forms[#forms + 1] = f; canon_forms[#canon_forms + 1] = registry.canon(f) end
-  for _, f in ipairs(tail_forms)    do forms[#forms + 1] = f; canon_forms[#canon_forms + 1] = registry.canon(f) end
-
-  --- Strong context = a line that obviously hosts a keymap registration.
-  --- Used for bare (unquoted) matches so we do not pick up the lhs as
-  --- a substring of a docstring or unrelated string.
-  local function is_strong(line)
-    return line:find("vim%.keymap%.set")
-        or line:find("vim%.api%.nvim_set_keymap")
-        or line:find("keys%s*=%s*{")
-        or line:match("^%s*[vnxsoic]?n?o?r?e?map[!]?%s")
-        or line:find("[%s^]toggle%s*%(")
-        or line:find("[%s^]map%s*%(")
-  end
-
-  --- Pre-build canon-form lists. Primary forms match anywhere except
-  --- where structural filters reject (mode-arg, hash-key); SL-tail
-  --- forms additionally require a SearchLeader concatenation context.
-  --- Bare-multi-char fallback covers vimscript-map style lines where
-  --- the lhs is unquoted. Short lhs (≤2 chars) require strong context.
-  local primary_canon, tail_canon, bare_needles = {}, {}, {}
-  for _, f in ipairs(primary_forms) do
-    local cf = registry.canon(f)
-    if cf ~= "" then
-      primary_canon[#primary_canon + 1] = cf
-      if #f > 2 then bare_needles[#bare_needles + 1] = cf end
+---@return { file: string, line: integer }?
+local function in_your_files(lhs, mode)
+  local dir = vim.fn.stdpath("config") .. "/lua"
+  for name, kind in vim.fs.dir(dir, { depth = 10, follow = true }) do
+    if kind ~= "directory" and name:match("%.lua$") then
+      local file = dir .. "/" .. name
+      local line = M.find_lhs_line(M.file_lines(file) or {}, lhs, mode)
+      if line > 0 then return { file = file, line = line } end
     end
   end
-  for _, f in ipairs(tail_forms) do
-    local cf = registry.canon(f)
-    if cf ~= "" then tail_canon[#tail_canon + 1] = cf end
-  end
-  local short_lhs = #lhs <= 2
-
-  --- Try a single file. We walk lines so the mode filter and the
-  --- per-line context check can both apply. Lines with a clearly
-  --- conflicting mode (e.g. `vim.keymap.set("i", "<C-V>", ...)` when
-  --- searching for an `n`-mode keymap) are skipped.
-  local function try(path)
-    local lines = M.file_lines(path)
-    if not lines then return nil end
-    local is_vim = path:match("%.vim$") ~= nil
-    local function comment(line)
-      return line:match("^%s*%-%-") ~= nil
-          or (is_vim and line:match('^%s*"') ~= nil)
-    end
-    local in_keys = compute_keys_blocks(lines)
-    -- Pass 1: primary quoted needle (rejection-filtered);
-    -- SL-tail needle only on SearchLeader concatenation lines.
-    for i, line in ipairs(lines) do
-      if not comment(line) and line_mode_ok(line, mode, lhs) then
-        local cline = registry.canon(line)
-        local opts = { short = short_lhs, in_keys_block = in_keys[i] }
-        if line_has_quoted_match(line, cline, primary_canon, opts) then
-          return path
-        end
-        if #tail_canon > 0 and registry.line_has_sl_context(line)
-           and line_has_quoted_match(line, cline, tail_canon, opts) then
-          return path
-        end
-      end
-    end
-    -- Pass 2: bare multi-char needle in strong context (mode-checked).
-    for _, line in ipairs(lines) do
-      if not comment(line) and is_strong(line)
-         and line_mode_ok(line, mode, lhs) then
-        local cline = registry.canon(line)
-        for _, n in ipairs(bare_needles) do
-          if cline:find(n, 1, true) then return path end
-        end
-      end
-    end
-    -- Pass 3: 2-char bracket-prefixed bare match restricted to vimscript
-    -- :map-family lines (e.g. `nmap [e <Plug>(nv-move-up)`).
-    if #lhs == 2 and (lhs:sub(1,1) == "[" or lhs:sub(1,1) == "]") then
-      local cl = registry.canon(lhs)
-      for _, line in ipairs(lines) do
-        if not comment(line) and line_mode_ok(line, mode, lhs)
-           and line:match("^%s*[vnxsoic]?n?o?r?e?map[!]?%s") then
-          if registry.canon(line):find(cl, 1, true) then return path end
-        end
-      end
-    end
-    return nil
-  end
-
-  -- Project (distro + user) first; only fall through to third-party
-  -- plugin sources for keymaps we cannot find in the owned tree.
-  for _, path in ipairs(project_files()) do
-    local hit = try(path)
-    if hit then return hit end
-  end
-  for _, path in ipairs(plugin_files()) do
-    local hit = try(path)
-    if hit then return hit end
-  end
-  return nil
 end
 
--- ── Jump to source definition ────────────────────────────────────
+-- ── Locate and jump ──────────────────────────────────────────────
 
 ---@class noethervim.KeymapJumpOpts
----@field source? string  Lazy handler source hint (path to the spec file
----                       that registered the keymap), used as a fallback
----                       when M.lookup can't resolve the call site.
+---@field buf? integer    The buffer the key was seen in: its own mapping of
+---                       the key, when it has one, is the one to find.
+---@field source? string  The spec file whose lazy `keys` declare the key,
+---                       when the caller has it from `keymap_sources()`.
 ---@field origin? string  Ownership label from the diff picker. `"plugin"`
----                       suppresses the project-wide scan, which would
----                       otherwise land on a coincidental text match in
----                       distro source for a key the distro never defined.
+---                       keeps a plugin's key from being looked for in your
+---                       files, where a match would be a coincidence.
 
---- Jump to the source definition of a keymap.
---- Opens the file containing the definition (readonly in non-dev mode)
---- and positions the cursor on the defining line.
----
+---@class noethervim.KeymapSite
+---@field file? string
+---@field line? integer
+---@field plugin? string  the plugin whose own mapping this is; `file` is
+---                       then the spec that installs it
+---@field builtin? boolean Neovim's own default mapping
+
+--- The mapping `lhs` runs: `buf`'s own, else the global one.
+---@param mode string
+---@param lhs string
+---@param buf? integer
+---@return table? km, boolean? buflocal
+local function mapping(mode, lhs, buf)
+  if buf and vim.api.nvim_buf_is_valid(buf) then
+    for _, km in ipairs(vim.api.nvim_buf_get_keymap(buf, mode)) do
+      if km.lhs == lhs then return km, true end
+    end
+  end
+  for _, km in ipairs(vim.api.nvim_get_keymap(mode)) do
+    if km.lhs == lhs then return km, false end
+  end
+end
+
+--- Where a keymap is defined, or for a plugin's own mapping the spec that
+--- installs the plugin. Opens nothing.
 ---@param mode string   Keymap mode ("n", "i", "v", etc.)
----@param lhs  string   Resolved keymap lhs (from nvim_get_keymap)
+---@param lhs  string   lhs as nvim_get_keymap reports it
+---@param opts? noethervim.KeymapJumpOpts
+---@return noethervim.KeymapSite?
+function M.locate(mode, lhs, opts)
+  opts = opts or {}
+  local km, buflocal = mapping(mode, lhs, opts.buf)
+  local distro = km ~= nil and require("noethervim.default").class(km.sid) == "distro"
+
+  local files = {} ---@type string[] NoetherVim's or yours, line not known yet
+  if buflocal then
+    for _, md in ipairs(distro and modes_of(mode) or {}) do
+      local source = require("noethervim.keymaps.rows").buffer_source(opts.buf --[[@as integer]], md, lhs)
+      local site = source and M.site(source, nil, lhs, md)
+      if site then return site end
+    end
+  else
+    local entry = M.lookup(mode, lhs)
+    if entry and entry.line then return entry end
+    files[#files + 1] = entry and entry.file
+    local source = opts.source
+    if not source then
+      local sources = M.keymap_sources()
+      for _, md in ipairs({ mode, unpack(modes_of(mode)) }) do source = source or sources[md .. "|" .. lhs] end
+    end
+    files[#files + 1] = source
+  end
+
+  -- A lazy loading stub points at lazy.nvim, not at whoever declared the key.
+  local callback = km and not M.is_lazy_stub(km) and M.callback_file(km.callback) or nil
+  if callback and M.origin_of_file(callback) then files[#files + 1] = callback end
+  for _, file in ipairs(files) do
+    local line = M.find_lhs_line(M.file_lines(file) or {}, lhs, mode)
+    if line > 0 then return { file = file, line = line } end
+  end
+  if km and M.is_nvim_default(km) then return { builtin = true } end
+
+  -- A plugin's own source is not yours to edit and is overwritten on update;
+  -- its spec is where one of its keys is changed or switched off.
+  if not files[1] and km then
+    local script = (km.sid or 0) > 0 and vim.fn.getscriptinfo({ sid = km.sid })[1]
+    local plugin = M.plugin_of_file(callback) or M.plugin_of_file(script and script.name or nil)
+      or M.plugin_from_rhs(km.rhs)
+    if plugin then
+      return vim.tbl_extend("force", { plugin = plugin }, in_spec(plugin, lhs, mode) or {})
+    end
+  end
+  if km and not distro and opts.origin ~= "plugin" then
+    local site = in_your_files(lhs, mode)
+    if site then return site end
+  end
+  if km and callback and vim.uv.fs_stat(callback) then
+    return { file = callback, line = debug.getinfo(km.callback, "S").linedefined }
+  end
+  return files[1] and { file = files[1] } or nil
+end
+
+--- Jump to the source definition of a keymap: opens the file with the cursor
+--- on the defining line.
+---@param mode string   Keymap mode ("n", "i", "v", etc.)
+---@param lhs  string   lhs as nvim_get_keymap reports it
 ---@param opts? noethervim.KeymapJumpOpts
 function M.jump(mode, lhs, opts)
-  opts = opts or {}
-  local readonly_default = not vim.g.noethervim_dev
-  local dev = vim.g.noethervim_dev
-    and vim.fs.normalize(vim.fn.expand(vim.g.noethervim_dev))
+  local function say(msg, ...)
+    vim.notify(("NoetherVim: [%s] %s " .. msg):format(mode, lhs, ...), vim.log.levels.INFO)
+  end
+  local site = M.locate(mode, lhs, opts)
+  if not site then return say("has no source file that could be found.") end
+  if site.builtin then return say("is Neovim's own mapping (:help default-mappings).") end
+  if not site.file then return say("comes from %s, which no spec file claims.", site.plugin) end
 
-  local function open_file(path, line)
-    if not path or not vim.uv.fs_stat(path) then return false end
-    -- In dev mode, open NoetherVim source files editable; others readonly.
-    local make_readonly = readonly_default
-    if dev and vim.startswith(vim.fs.normalize(path), dev) then
-      make_readonly = false
-    end
-    vim.cmd((make_readonly and "view " or "edit ") .. vim.fn.fnameescape(path))
-    if make_readonly then vim.bo.readonly = true; vim.bo.modifiable = false end
-    if line and line > 0 then
-      pcall(vim.api.nvim_win_set_cursor, 0, { line, 0 })
-      vim.cmd("norm! zzzv")
-    end
-    return true
+  -- Your files open to be edited, and NoetherVim's in dev mode; an installed
+  -- copy is replaced on update, so it opens to be read.
+  local editable = vim.g.noethervim_dev or M.origin_of_file(site.file) == "user"
+  vim.cmd((editable and "edit " or "view ") .. vim.fn.fnameescape(site.file))
+  if not editable then vim.bo.readonly = true; vim.bo.modifiable = false end
+  if site.line then
+    pcall(vim.api.nvim_win_set_cursor, 0, { site.line, 0 })
+    vim.cmd("norm! zzzv")
   end
-
-  -- Assemble candidates in priority order. Registry entries carry an
-  -- authoritative line and short-circuit immediately; the others are
-  -- file hints that feed through `locate_in_buffer`. If a LAZY file
-  -- opens but the cascade can't pinpoint the line, we fall through to
-  -- the callback file before giving up -- `keymap_sources()` attribution
-  -- is first-repo-wins and occasionally points at a file that mentions
-  -- the plugin but does not define the specific keymap.
-  local candidates = {}
-
-  local entry = M.lookup(mode, lhs)
-  if entry then
-    candidates[#candidates + 1] = { file = entry.file, line = entry.line, hint = "registry" }
-  end
-  if opts.source then
-    candidates[#candidates + 1] = { file = opts.source, hint = "lazy spec" }
-  end
-  -- The normal-mode pass is a fallback for keys registered for several
-  -- modes in one `vim.keymap.set` call. It is marked `cross_mode` because
-  -- it can equally pick up an unrelated key that merely shares an lhs --
-  -- a `c`-mode `<Left>` from a completion plugin against an `n`-mode
-  -- `<Left>` of the distro's -- and ownership must not be inferred from
-  -- that. Good enough to open as a last resort, not to reason about.
-  for _, m in ipairs(mode == "n" and { "n" } or { mode, "n" }) do
-    for _, km in ipairs(vim.api.nvim_get_keymap(m)) do
-      if km.lhs == lhs then
-        -- A lazy loading stub points at lazy.nvim, not at whoever declared
-        -- the key. Taking it as a candidate would attribute every
-        -- not-yet-loaded plugin keymap to lazy.nvim itself.
-        local f = not M.is_lazy_stub(km) and M.callback_file(km.callback) or nil
-        if f then
-          candidates[#candidates + 1] =
-            { file = f, hint = "callback file", cross_mode = m ~= mode }
-          break
-        end
-      end
-    end
-  end
-
-  -- Third-party keymaps get redirected, not chased. The plugin's own
-  -- source is not the user's to edit and is overwritten on update; the
-  -- spec file that installs the plugin is where a key gets changed or
-  -- disabled, so that is where we land.
-  --
-  -- Skipping the project scan here matters as much as the redirect. The
-  -- scan walks the distro and user trees first and returns the first
-  -- textual match, which for a short lhs like `<C-E>` or `<Tab>` is
-  -- essentially always a coincidence in an unrelated file.
-  -- Only when nothing we own claims the key: a distro or user candidate,
-  -- even one that fails to pinpoint a line, outranks any plugin source.
-  local plugin, owned = nil, false
-  for _, c in ipairs(candidates) do
-    if not c.cross_mode then
-      if M.origin_of_file(c.file) then owned = true end
-      plugin = plugin or M.plugin_of_file(c.file)
-    end
-  end
-  if not plugin then
-    -- rhs-only plugin keymaps reach here with no candidates at all.
-    for _, m in ipairs(mode == "n" and { "n" } or { mode, "n" }) do
-      for _, km in ipairs(vim.api.nvim_get_keymap(m)) do
-        if km.lhs == lhs then
-          plugin = plugin or M.plugin_from_rhs(km.rhs)
-          break
-        end
-      end
-    end
-  end
-  if not owned and (plugin or opts.origin == "plugin") then
-    local spec = plugin and M.spec_file_for_plugin(plugin)
-    if spec and open_file(spec) then
-      -- The spec may itself declare the key (a lazy `keys = {...}` entry);
-      -- prefer that line, else park on the line that names the plugin.
-      -- Match the quoted repo string rather than the bare name: with
-      -- 'ignorecase' the bare name also hits prose like the "Blink.cmp"
-      -- in a file's header comment, which is a useless landing.
-      if locate_in_buffer(lhs, mode) == 0 then
-        ---@cast plugin string the spec file was found for it
-        local quoted = "[\"'][^\"']*" .. vim.fn.escape(plugin, "/\\.*$^~[]") .. "[\"']"
-        if pcall(vim.fn.search, quoted, "w") then vim.cmd("norm! zzzv") end
-      end
-      return vim.notify(string.format(
-        "NoetherVim: [%s] %s comes from %s; opened the spec that installs it.",
-        mode, lhs, plugin), vim.log.levels.INFO)
-    end
-    return vim.notify(plugin
-      and string.format("NoetherVim: [%s] %s comes from %s, which no spec file claims.",
-                        mode, lhs, plugin)
-      or string.format("NoetherVim: [%s] %s is defined by a plugin, not by NoetherVim or your config.",
-                       mode, lhs), vim.log.levels.INFO)
-  end
-
-  -- Final fallback: project-wide text scan. Catches lazy `keys = {...}`
-  -- entries in spec files whose plugin name we couldn't resolve and
-  -- rhs-only keymaps with no callback to introspect. Mode-aware so an
-  -- `n`-mode `<C-V>` does not land on the `i`-mode definition.
-  --
-  -- Suppressed for plugin-owned keys even when a distro candidate exists:
-  -- the spec that lazy-declares a key can legitimately fail to pinpoint
-  -- it, and the scan's consolation prize is a coincidence in an unrelated
-  -- file. "Opened X, could not pinpoint" beats a confident wrong answer.
-  if opts.origin ~= "plugin" then
-    local scanned = M.scan_project_for(lhs, mode)
-    if scanned then
-      candidates[#candidates + 1] = { file = scanned, hint = "project scan" }
-    end
-  end
-
-  -- Try each candidate. Registry hits win outright; for the others we
-  -- open the file and run the locate cascade. First hit returns.
-  -- Tracks the last candidate opened, not the first: when several open
-  -- without pinpointing, the buffer left on screen is the last one, and a
-  -- message naming a different file reads as a bug.
-  local last_opened
-  for _, c in ipairs(candidates) do
-    if c.line then
-      if open_file(c.file, c.line) then return end
-    elseif open_file(c.file) then
-      last_opened = { file = c.file, hint = c.hint }
-      if locate_in_buffer(lhs, mode) > 0 then return end
-    end
-  end
-
-  if last_opened then
-    vim.notify(string.format(
-      "NoetherVim: opened %s (%s) but could not pinpoint [%s] %s -- try /-searching.",
-      vim.fn.fnamemodify(last_opened.file, ":~:."), last_opened.hint, mode, lhs),
-      vim.log.levels.INFO)
-  else
-    vim.notify(
-      ("NoetherVim: could not locate a source file for [%s] %s"):format(mode, lhs),
-      vim.log.levels.INFO)
+  if site.plugin then
+    say("comes from %s; opened the spec that installs it.", site.plugin)
+  elseif not site.line then
+    say("is set in %s, on a line that could not be found.", vim.fn.fnamemodify(site.file, ":~:."))
   end
 end
 
@@ -1099,15 +930,13 @@ function M.keymap_sources()
       local keys = plugin._ and plugin._.handlers and plugin._.handlers.keys
       if keys then
         for id in pairs(keys) do
-          -- Handler ids are resolved terminal codes. Convert back to
-          -- the notation nvim_get_keymap uses (keytrans, but with
-          -- literal space instead of <Space>).
+          -- Handler ids are resolved terminal codes.
           local base, mode_suffix = id:match("^(.+) %(([^,)]+)%)$")
           if not base or not mode_suffix or #mode_suffix > 2 then
             base = id
             mode_suffix = "n"
           end
-          local lhs = vim.fn.keytrans(base):gsub("<Space>", " ")
+          local lhs = forms.resolve_lhs(vim.fn.keytrans(base))
           local key = mode_suffix .. "|" .. lhs
           managed[key] = true
           local file = pick_file_for_lhs(candidates, lhs)

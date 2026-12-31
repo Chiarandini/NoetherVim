@@ -116,7 +116,9 @@ local function source_of(row)
   local rhs = row[2]
   if type(rhs) == "function" then
     local info = debug.getinfo(rhs, "S")
-    if info.source:sub(1, 1) == "@" then
+    -- By its whole path: Neovim's own functions (`vim.lsp.buf.hover`) carry a
+    -- bare `vim/lsp/buf.lua`, which says nothing about the row.
+    if info.source:sub(1, 2) == "@/" then
       return tilde(info.source:sub(2)) .. ":" .. info.linedefined
     end
   end

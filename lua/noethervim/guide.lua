@@ -94,6 +94,9 @@ local function display_lhs(lhs)
   return vim.fn.keytrans(lhs):gsub("<lt>", "<")
 end
 
+-- A key as nvim_get_keymap reports it, to compare with what `collect` returns.
+local notation = require("noethervim.inspect.forms").resolve_lhs
+
 -- ── Keymap collection ───────────────────────────────────────────
 
 --- Collect all described keymaps (global + buffer-local for bufnr).
@@ -185,11 +188,6 @@ local function bracket_pairs(mode_kms)
   return nav, opt
 end
 
--- ── Source jumping ──────────────────────────────────────────────
--- Delegates to inspect.jump_to_keymap (inspect/source.lua),
--- which handles context-aware search patterns, mode-aware matching,
--- comment skipping, lazy handler resolution, and user file fallback.
-
 -- ── Render and display ──────────────────────────────────────────
 
 function M.open()
@@ -200,17 +198,16 @@ function M.open()
   local kms = collect(source_buf)
 
   -- Resolve prefix keys
-  local sl   = vim.api.nvim_replace_termcodes(
-    vim.g.mapsearchleader or "<Space>", true, true, true)
+  local sl   = notation(vim.g.mapsearchleader or "<Space>")
   local sl_d = vim.g.mapsearchleader or "<Space>"
-  local ldr  = vim.g.mapleader or "\\"
+  local ldr  = notation(vim.g.mapleader or "\\")
   local ldr_d = display_lhs(ldr)
-  local cw   = vim.api.nvim_replace_termcodes("<C-w>", true, true, true)
+  local cw   = notation("<C-w>")
 
   -- Extra lhs values to include in the window section
   local win_extras = {}
   for _, k in ipairs({ "<C-h>", "<C-j>", "<C-k>", "<C-l>" }) do
-    win_extras[#win_extras + 1] = vim.api.nvim_replace_termcodes(k, true, true, true)
+    win_extras[#win_extras + 1] = notation(k)
   end
 
   -- Track displayed keymaps so "General" section shows only remainders
@@ -353,7 +350,7 @@ function M.open()
     "<Up>",   "<Down>",   "<Left>",   "<Right>",
     "<S-Up>", "<S-Down>", "<S-Left>", "<S-Right>",
   }) do
-    local lhs = vim.api.nvim_replace_termcodes(k, true, true, true)
+    local lhs = notation(k)
     local d = kms.n[lhs]
     if d and not used[lhs] then
       B.keymap(display_lhs(lhs), d.desc, lhs)
@@ -550,7 +547,7 @@ function M.open()
     local row = vim.api.nvim_win_get_cursor(0)[1]
     local data = jump_data[row]
     if not data then return end
-    require("noethervim.inspect").jump_to_keymap(data.mode, data.lhs)
+    require("noethervim.inspect").jump_to_keymap(data.mode, data.lhs, { buf = source_buf })
   end, {
     buf = buf, silent = true, desc = "jump to keymap source",
   })

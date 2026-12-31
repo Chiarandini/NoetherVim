@@ -18,12 +18,12 @@ local M = {}
 ---      byte representation.
 ---   3. `keytrans` reverses (2) back into notation, normalising case
 ---      (`<C-a>` → `<C-A>`, `<A-x>` → `<M-x>`, etc.).
----   4. `<Space>` is substituted back to a literal space, because
----      `nvim_get_keymap` leaves printable chars (including space) as
----      themselves rather than re-escaping them.
+---   4. `<Space>`, `<Bslash>` and `<Bar>` are substituted back, because
+---      `nvim_get_keymap` leaves printable chars as themselves rather than
+---      re-escaping them, and so is `<C-J>`, which it does not call `<NL>`.
 ---@param lhs string
 ---@return string
-local function resolve_lhs(lhs)
+function M.resolve_lhs(lhs)
   local leader      = vim.g.mapleader or "\\"
   local localleader = vim.g.maplocalleader or "\\"
   local s = lhs
@@ -31,13 +31,9 @@ local function resolve_lhs(lhs)
   s = s:gsub("<[Ll][Oo][Cc][Aa][Ll][Ll]eader>", function() return localleader end)
   s = vim.api.nvim_replace_termcodes(s, true, true, true)
   s = vim.fn.keytrans(s)
-  s = s:gsub("<Space>", " ")
+  s = s:gsub("<Space>", " "):gsub("<Bslash>", "\\"):gsub("<Bar>", "|"):gsub("<NL>", "<C-J>")
   return s
 end
-
---- The canonical notation `nvim_get_keymap` reports for `lhs`.
----@type fun(lhs: string): string
-M.resolve_lhs = resolve_lhs
 
 --- Canonicalise a string by upper-casing letters between `<` and `>`.
 --- The inner class excludes `<`, `>`, and newlines so that:

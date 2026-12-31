@@ -9,10 +9,6 @@ local snapshots = ui.snapshots
 local hint_footer = ui.hint_footer
 local keymap_source = require("noethervim.inspect.source")
 local same_mapping = keymap_source.same_mapping
-local callback_file = keymap_source.callback_file
-local find_lhs_line = keymap_source.find_lhs_line
-local scan_project_for = keymap_source.scan_project_for
-local _file_lines = keymap_source.file_lines
 
 local M = {}
 
@@ -36,7 +32,8 @@ local M = {}
 ---@param lhs string resolved lhs
 ---@return string? file, integer? line
 local function deletion_site(lhs)
-  local forms = require("noethervim.inspect.forms").source_forms(lhs)
+  local written = require("noethervim.inspect.forms")
+  local forms = vim.tbl_map(written.canon, written.source_forms(lhs))
   local cfg = vim.fn.stdpath("config")
   local files = {}
   for _, glob in ipairs({ "lua/**/*.lua", "plugin/**/*.lua", "after/**/*.lua" }) do
@@ -45,6 +42,7 @@ local function deletion_site(lhs)
   for _, file in ipairs(files) do
     for n, line in ipairs(vim.fn.readfile(file)) do
       if line:find("keymap.del", 1, true) then
+        line = written.canon(line)
         for _, f in ipairs(forms) do
           if line:find('"' .. f .. '"', 1, true) or line:find("'" .. f .. "'", 1, true) then
             return file, n
@@ -175,15 +173,14 @@ function M.diff_keymaps(opts)
   end
 
   -- Refine [CORE] → [USER]: a key is user-owned if either its recorded
-  -- source (util.keymap_source.lookup) or the lazy-handler attribution
+  -- source (`lookup`) or the lazy-handler attribution
   -- (lazy `keys = {...}` spec file) places its definition under
   -- your config directory.
   local udir_norm = vim.fs.normalize(user_dir())
-  local registry = require("noethervim.inspect.source")
   for _, item in ipairs(items) do
     if item.tag == "[CORE]" then
       local owner_file
-      local entry = registry.lookup(item.mode, item.lhs)
+      local entry = keymap_source.lookup(item.mode, item.lhs, true)
       if entry and entry.file
          and vim.startswith(vim.fs.normalize(entry.file), udir_norm) then
         owner_file = entry.file
@@ -295,10 +292,16 @@ function M.diff_keymaps(opts)
     return a.lhs < b.lhs
   end)
 
-  -- Build a quickfix entry for one item using the same candidate
-  -- cascade as `keymap_source.jump`, but resolving file+line from cached
-  -- file content instead of opening the buffer. Returns nil if no
-  -- candidate file can be found. Closes over the outer-scope `registry`.
+  -- The picker runs over the buffer it was opened from, whose own mappings
+  -- are in the list.
+  local source_buf = vim.api.nvim_get_current_buf()
+  ---@return noethervim.KeymapJumpOpts
+  local function jump_opts(item)
+    return { source = item.source, origin = item.origin, buf = item.buflocal and source_buf or nil }
+  end
+  local function locate(item) return keymap_source.locate(item.mode, item.lhs, jump_opts(item)) end
+
+  -- A quickfix entry for one item, or nil when no file defines it.
   local function resolve_qf_entry(item)
     local display_lhs = item.lhs:gsub(" ", "␣"):gsub("<lt>", "<")
     local text = string.format("%-11s [%s] %s %s%s",
@@ -311,41 +314,10 @@ function M.diff_keymaps(opts)
       if file then return { filename = file, lnum = line, col = 1, text = text } end
     end
 
-    local entry = registry.lookup(item.mode, item.lhs)
-    if entry and entry.file and entry.line then
-      return { filename = entry.file, lnum = entry.line, col = 1, text = text }
-    end
-
-    local candidates = {}
-    if entry and entry.file then candidates[#candidates + 1] = entry.file end
-    if item.source then candidates[#candidates + 1] = item.source end
-    for _, m in ipairs(item.mode == "n" and { "n" } or { item.mode, "n" }) do
-      for _, km in ipairs(vim.api.nvim_get_keymap(m)) do
-        if km.lhs == item.lhs then
-          local f = callback_file(km.callback)
-          if f then candidates[#candidates + 1] = f; break end
-        end
-      end
-    end
-    local scanned = scan_project_for(item.lhs, item.mode)
-    if scanned then candidates[#candidates + 1] = scanned end
-
-    for _, file in ipairs(candidates) do
-      local lines = _file_lines(file)
-      if lines then
-        local line_no = find_lhs_line(lines, item.lhs, item.mode)
-        if line_no > 0 then
-          return { filename = file, lnum = line_no, col = 1, text = text }
-        end
-      end
-    end
-
-    -- File found but line not pinpointed; still emit so user lands in
-    -- the right file. `]q` will at least take them somewhere meaningful.
-    if candidates[1] then
-      return { filename = candidates[1], lnum = 1, col = 1, text = text .. "  (line not pinpointed)" }
-    end
-    return nil
+    local site = locate(item)
+    if not (site and site.file) then return nil end
+    return { filename = site.file, lnum = site.line or 1, col = 1,
+      text = text .. (site.line and "" or "  (line not found)") }
   end
 
   local function send_to_qf(picker)
@@ -407,9 +379,8 @@ function M.diff_keymaps(opts)
     end,
     actions = {
       -- Override snacks' default qflist action (bound to <C-q>) to
-      -- resolve each keymap's file+line via the same candidate cascade
-      -- the picker's confirm uses, rather than the default which only
-      -- reads `item.file`/`item.pos` (these items have neither).
+      -- find each keymap's file and line as confirm does, rather than the
+      -- default, which only reads `item.file`/`item.pos` (these items have neither).
       qflist = send_to_qf,
       -- Reopen rather than re-filter: the third-party set changes which
       -- items exist, not just which are shown, and rebuilding is cheap.
@@ -430,11 +401,7 @@ function M.diff_keymaps(opts)
           return
         end
       end
-      -- jump_to_keymap consults the registry first, so USER/OVERRIDE
-      -- items land in the exact user file+line that registered them --
-      -- not just lua/keymaps.lua.
-      keymap_source.jump(item.mode, item.lhs,
-        { source = item.source, origin = item.origin })
+      keymap_source.jump(item.mode, item.lhs, jump_opts(item))
     end,
   })
 end
