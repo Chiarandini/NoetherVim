@@ -185,9 +185,6 @@ return {
 			{ "<F4>",  function() vim.lsp.buf.code_action() end, lsp = "textDocument/codeAction", set = "lsp", silent = true, desc = "code action" },
 			{ "<F1>",  function() vim.lsp.buf.code_action() end, mode = "x", lsp = "textDocument/codeAction", set = "lsp", silent = true, desc = "range code action" },
 			{ "<F2>",  LspRename, lsp = "textDocument/rename", set = "lsp", silent = true, desc = "rename (with count)" },
-			-- <Leader>ff: format via conform (falls back to LSP if no formatter configured)
-			{ "<Leader>ff", function() require("conform").format({ lsp_format = "fallback", bufnr = 0 }) end,
-				mode = { "n", "x" }, lsp = true, set = "lsp", silent = true, desc = "format buffer" },
 			{ "go",    "<cmd>Outline<cr>", lsp = "textDocument/documentSymbol", set = "lsp", silent = true, desc = "symbols [o]utline", owner = "outline.nvim" },
 			{ SearchLeader .. "li", function() vim.lsp.buf.incoming_calls() end, lsp = "callHierarchy/incomingCalls", set = "lsp", silent = true, desc = "[l]sp [i]ncoming calls" },
 			{ SearchLeader .. "lO", function() vim.lsp.buf.outgoing_calls() end, lsp = "callHierarchy/outgoingCalls", set = "lsp", silent = true, desc = "[l]sp [O]utgoing calls" },
@@ -258,6 +255,14 @@ return {
 						ensure_installed = opts.ensure_installed,
 						automatic_enable = false,
 					})
+					-- A file opened before its server was installed asked for it,
+					-- did not find it and does not ask again: enabling a server
+					-- asks once more for every open file. Not one you disabled.
+					require("mason-registry"):on("package:install:success", vim.schedule_wrap(function(pkg)
+						local servers = require("mason-lspconfig").get_mappings().package_to_lspconfig
+						local name = servers[pkg.name]
+						if name and vim.lsp.is_enabled(name) then vim.lsp.enable(name) end
+					end))
 				end,
 			})
 
