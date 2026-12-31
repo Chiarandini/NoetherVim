@@ -146,6 +146,7 @@ local function report(res)
       no_file = "your config is off (NOETHERVIM_NO_USER), so there is no file to remember it in",
       not_writable = "the config directory is read-only",
       damaged = "snippet-policy.json is damaged; fix it first",
+      stood_down = "the snippet manager is off this session (:checkhealth noethervim says why)",
       newer = "snippet-policy.json was written by a newer NoetherVim",
       unreadable = "snippet-policy.json cannot be read",
     })[res.refused] or res.refused

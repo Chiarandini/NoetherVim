@@ -17,6 +17,13 @@ local M = {}
 --- The collections NoetherVim ships and curates.
 M.CURATED = { "NoetherVim-tex", "NoetherVim-tex/*" }
 
+--- The snipdex this file is written against (:help snipdex.api).
+M.API = 1
+
+--- Whether the installed snipdex is older than that.
+---@return boolean
+function M.outdated() return (require("snipdex").api or 0) < M.API end
+
 --- `<LocalLeader>` as you would press it.
 local function localleader()
   return vim.fn.keytrans(vim.g.maplocalleader or "\\")
@@ -139,7 +146,7 @@ function M.notice(data)
     vim.notify(("%s is no longer read: your choices live in snippet-policy.json now. It can be deleted.")
       :format(data.what or "snippets_disabled"), info)
   elseif kind == "stood_down" then
-    vim.notify(("NoetherVim's snippet manager is off: %s. Every snippet loads; none can be switched.\n:checkhealth noethervim says more.")
+    vim.notify(("NoetherVim's snippet manager is off: %s.\nWhat you switched off as a whole stays off; every other snippet loads, and none can be switched.\n:checkhealth noethervim says more.")
       :format(data.reason or "?"), warn)
   end
 end
@@ -350,7 +357,7 @@ function M.filter(items)
       at[i] = #ids
     end
   end
-  local visible = sd.visible_ids and sd.visible_ids(ids) or vim.tbl_map(sd.visible_id, ids)
+  local visible = sd.visible_ids(ids)
   local out = {}
   for i, item in ipairs(items) do
     local k = at[i]
@@ -366,6 +373,10 @@ end
 function M.setup()
   local ok, sd = pcall(require, "snipdex")
   if not ok then return end
+  if M.outdated() then
+    vim.notify("The installed snipdex.nvim, which manages your snippets, is older than this NoetherVim needs.\n"
+      .. "Run :Lazy update snipdex.nvim and restart.", vim.log.levels.WARN)
+  end
   local config = require("noethervim.config")
   local dir = config.user_dir()
   sd.setup({

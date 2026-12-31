@@ -328,7 +328,7 @@ Every snippet in the fixture corpus has the same identity in 20 consecutive fres
 
 ### 8.2 The intake hook (verified, S1)
 
-**Attach checks.** If any of these fails, snipdex **stands down**: it registers collections with plain `lazy_load`, applies no state ("show too much"), and health says why. A miss in `originals` at run time also makes it stand down.
+**Attach checks.** If any of these fails, snipdex **stands down**: it registers collections with plain `lazy_load`, except those off as a whole (§8.3), which need nothing of LuaSnip's to stay off; it applies no other state ("show too much"), refuses `set()` with `stood_down`, and health says why. A check that raises counts as one that fails. A miss in `originals` at run time also makes it stand down.
 - `require("luasnip.session.snippet_collection").add_snippets` is a function taking two parameters;
 - a plain probe snippet's `resolveExpandParams` closes over upvalues named `condition` and `user_resolve`;
 - `require("luasnip.nodes.duplicate").duplicate_expandable(probe)` yields an object with `rawget(d, "_expandable") == probe`;

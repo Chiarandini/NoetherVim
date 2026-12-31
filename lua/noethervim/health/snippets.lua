@@ -97,11 +97,15 @@ local function snippets()
   end
   local a = sd.audit()
 
-  -- The stand-down reason, first: when snipdex cannot attach, every snippet
-  -- loads and none can be switched, and everything below is moot.
+  if require("noethervim.snippets.host").outdated() then
+    h.warn("snipdex.nvim is older than this NoetherVim needs", { ":Lazy update snipdex.nvim, then restart." })
+  end
+
+  -- The stand-down reason, first: when snipdex cannot attach, no snippet can
+  -- be switched, and everything below is moot.
   if a.checks.stood_down then
     h.error("snipdex stood down: " .. a.checks.stood_down, {
-      "Every snippet still loads and expands; none can be switched off, and copies do not replace.",
+      "Collections you switched off as a whole stay off. Every other snippet loads, none can be switched, and copies do not replace.",
       "This follows a LuaSnip change snipdex does not know yet; update snipdex.",
     })
   else

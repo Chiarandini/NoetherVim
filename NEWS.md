@@ -95,6 +95,9 @@ where they are listed.
   answer it) and `snippets off` (`snippets changed`).
 - **`web-dev`: project-wide TypeScript diagnostics come with this bundle.**
   With `ts_ls` installed some other way, they no longer appear on their own.
+- **Snippets need snipdex.nvim's current version**: run `:Lazy update` if a
+  message at startup says so. When LuaSnip changes under it and the snippet
+  manager turns itself off, the collections you switched off now stay off.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27
