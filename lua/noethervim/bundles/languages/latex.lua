@@ -25,7 +25,10 @@
 --   • snacks-bibtex:             BibTeX citation picker (<c-s-c> in insert mode)
 --   • noethervim-tex:            LuaSnip snippets, blink.cmp sources, structure
 --                                motions, theorem-tag colouring,
---                                PDF-follows-cursor (<LocalLeader>lf)
+--                                PDF-follows-cursor (<LocalLeader>lf),
+--                                document templates (<LocalLeader>pn new
+--                                document, pt edit or start a template, ps
+--                                save this document as one, pf fragment)
 --   • snacks-latex-labels:       label/heading jump (<localleader>w, <localleader>vul/vuh)
 --   • smart-enter.nvim:          <S-CR> continues environments (\\ rows, &= in align, \item)
 --   the PDF as a file:          yP copies it, Oil's gP opens one from a
@@ -643,7 +646,15 @@ return {
       -- :VimtexFollowToggle; this only gives it a key.
       { "<localleader>lf", "<cmd>VimtexFollowToggle<cr>", ft = { "tex", "plaintex" },
         desc = "[l]atex PDF [f]ollow toggle" },
-    }) } },
+      -- Preambles: a document from a template, a fragment at the cursor, and
+      -- the templates themselves. The commands work anywhere; the keys are
+      -- LaTeX's. The hint in an empty .tex buffer names `<localleader>pn`.
+      { "<localleader>pn", "<cmd>NoetherTexNew<cr>", ft = "tex", desc = "[n]ew document from a template" },
+      { "<localleader>pf", "<cmd>NoetherTexFragment<cr>", ft = "tex", desc = "insert a [f]ragment" },
+      { "<localleader>pt", "<cmd>NoetherTexTemplate<cr>", ft = "tex", desc = "edit or start a [t]emplate" },
+      { "<localleader>ps", "<cmd>NoetherTexSaveTemplate<cr>", ft = "tex", desc = "[s]ave document as a template" },
+    }) }, { "which-key.nvim", optional = true, opts = require("noethervim.util").labels({
+      { "<localleader>p", group = "Preamble" } }) } },
     opts = {
       -- Snippet sets beyond the ones that work in any LaTeX document start
       -- off: `conventions` is the theorem family in the two-argument
@@ -657,11 +668,12 @@ return {
       -- into snippet-policy.json once.
       -- See https://nathanaelsrawley.com/noethervim/guides/latex-setup/
       --
-      -- Preamble fragments and templates (`@`, :NoetherTexFragment,
-      -- :NoetherTexNew). A relative folder is the project's, found by walking
-      -- up from the document and referenced with \input; an absolute one is
-      -- your library, whose fragments are copied into the project ("vendor")
-      -- or pasted between marker lines ("inline").
+      -- Preamble fragments and templates (`@`, <localleader>p). `vars` fills
+      -- the templates' placeholders, so set your name there. A few templates
+      -- ship; `builtin_templates = false` hides them. A relative folder is the
+      -- project's, found by walking up from the document and referenced with
+      -- \input; an absolute one is your library, whose fragments are copied
+      -- into the project ("vendor") or pasted between marker lines ("inline").
       -- preamble            = { folders = { "preamble", vim.fn.stdpath("config") .. "/preamble/" },
       --                         mode = "vendor", vars = { author = "A. Name" } },
       -- extra_snippet_paths = {},
@@ -696,6 +708,15 @@ return {
           preambles = {
             name   = "preambles",
             module = "noethervim-tex.sources.preambles",
+          },
+          -- The `@` menu is the fragments', and texlab has nothing to add to
+          -- it. blink holds a menu back until every source has answered or
+          -- 2 s are up, and starts over at each key, so a texlab still
+          -- indexing kept the menu from showing at all.
+          lsp = {
+            async = function(ctx)
+              return vim.bo.filetype == "tex" and ctx.line:sub(1, ctx.cursor[2]):match("^@") ~= nil
+            end,
           },
           -- Completes figure filenames inside \incfig{}, \includegraphics{}
           -- and \import{}{}. The list previously named a provider "images"

@@ -1561,7 +1561,9 @@ Prefixes: ~
                       a(i)  z(en)  H(arpoon add)
                                                         *noethervim-localleader*
     `<LocalLeader>` (,) Filetype-specific actions
-                      LaTeX: vimtex commands, image paste
+                      LaTeX: vimtex commands, image paste,
+                      p(reamble): pn new document from a template,
+                      pf fragment, pt edit templates, ps save as one
                       Neorg: wiki navigation
                                                         *noethervim-ctrl-w*
     `<C-w>`             Windows & panels

@@ -5,6 +5,20 @@ During the alpha, changes land without deprecation periods; this file is
 where they are listed. Entries before 2026-12-19 write `lua/user/<file>`:
 read that as `lua/<file>`.
 
+## 2026-12-31
+
+- **LaTeX documents start from templates with `<localleader>pn`.** Five ship
+  with NoetherVim-tex (`paper`, `homework`, `notes`, `book`, `slides`), so an
+  empty `.tex` file now shows a line naming the key even if you have no
+  templates. `<localleader>ps` makes a template of the current document,
+  `<localleader>pt` edits or starts one, and `<localleader>pf` inserts a
+  preamble fragment. To see only your own templates, set
+  `preamble = { builtin_templates = false }` in NoetherVim-tex's `opts`; to
+  drop the line, `hint = false`. If you mapped `<localleader>p` yourself in
+  `.tex` buffers, it now waits for a second key.
+- **The `@` menu of preamble fragments no longer waits for texlab.** While
+  texlab was busy the menu came two seconds late, or never if you kept typing.
+
 ## 2026-12-30
 
 - **The statusline toggles moved from `<C-w>s` to `<C-w>B`** (B for bar):

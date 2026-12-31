@@ -151,7 +151,7 @@ fire where they make sense.
 
 A preamble is built from fragments: `.tex` files in a preamble folder, each
 holding one piece. At the start of a line in a preamble, type `@` for a menu
-of the fragments it can find, or run `:NoetherTexFragment`. Nothing ships. A
+of the fragments it can find, or press `,pf`. No fragments ship. A
 fragment is any `.tex` file in one of the preamble folders, and its first
 comment line becomes the description shown in the menu:
 
@@ -173,13 +173,36 @@ accepting copies the fragment into the project's `preamble/` and writes
 `\input{preamble/packages}`. `:NoetherTexFragment!` pastes it inline instead,
 between two `% preamble:` marker lines, for a single self-contained file.
 
-A template puts fragments together into the start of a whole document. Save
-one in `preamble/templates/`, with an `\input{name}` line per fragment and
-`<<title>>`-style placeholders, and `:NoetherTexNew` fills an empty buffer
-from it. `:checkhealth noethervim-tex` reports what each folder holds, and
+### Templates
+
+`,pn` starts a document from a template, with a preview of each. Five ship:
+`paper`, `homework`, `notes`, `book` and `slides`. In an empty `.tex` file it
+fills the file; in one with text it asks for a new file's name. `<Tab>` then
+moves through the fields.
+
+To make your own, open a document you like and press `,ps`: its title and
+author become fields, its text is taken out, and the result opens as a new
+template. `:w` keeps it. `,pt` edits a template or starts one from a short
+example. `<C-e>` on a built-in one opens your own copy, to replace it: say
+your homework is an `enumerate`, or its fields should have other names.
+`<C-y>` copies a template to a new name and leaves the first alone. They live in
+`preamble/templates/` in your config directory, and an `\input{name}` line in
+one pulls in a fragment.
+
+Set your name once and every template fills it in:
+
+```lua
+-- ~/.config/nvim/lua/plugins/noethervim-tex.lua
+return {
+    { "Chiarandini/NoetherVim-tex",
+      opts = { preamble = { vars = { author = "A. Name" } } } },
+}
+```
+
+`:checkhealth noethervim-tex` reports what each folder holds, and
 `:h noethervim-tex-templates` has the format.
 
-Point the library elsewhere, or paste inline by default, with an `opts`
+Point the fragment and template library elsewhere, or paste inline by default, with an `opts`
 override:
 
 ```lua
