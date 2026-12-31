@@ -17,6 +17,13 @@ read that as `lua/<file>`.
     vim.keymap.set("n", "<C-w>s" .. k, "<C-w>B" .. k, { remap = true })
   end
   ```
+- **A bar at the top of a window says what you can do there.** It is over a
+  bundle's source (enable, disable, override), NoetherVim's other files and
+  templates, a file that changed or went missing on disk, and a diff. `<CR>`
+  in one of NoetherVim's own files opens the same choices as a menu, and
+  clicking the padlock says why a buffer is locked. To have no bar, set
+  `statusline = { bars = { winbar = false } }` in `lua/config.lua`. See
+  `:help noethervim-winbar`.
 - **Tabs that do not fit are a click away.** `‹2`, `3›` and a button with the
   number of tabs each open a menu of them. SearchLeader+`fT` is a picker over
   every tab.

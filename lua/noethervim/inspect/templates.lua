@@ -81,6 +81,15 @@ local function dest_relative(rel)
   return (rel:gsub("%.example%.lua$", ".lua"))
 end
 
+--- Where the template at `rel`, relative to the distribution root, goes in
+--- your config. Nil for any other file.
+---@param rel string
+---@return string?
+function M.dest(rel)
+  local template = rel:match("^templates/(.+%.lua)$")
+  return template and (vim.fn.stdpath("config") .. "/lua/" .. dest_relative(template)) or nil
+end
+
 ---List every template under `<root>/templates/`, with metadata.
 ---@param root string  NoetherVim install (or dev) root
 ---@return { name: string, rel: string, src: string, dest: string, exists: boolean, desc: string }[]

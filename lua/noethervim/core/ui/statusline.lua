@@ -137,13 +137,13 @@ return {
       local heirline = require("heirline")
       heirline.setup({
         statusline = bar("statusline", StatusLines),
-        winbar = bar("winbar", winbar.DiffLabel),
+        winbar = bar("winbar", { fallthrough = false, winbar.DiffLabel, winbar.Notice }),
         tabline = bar("tabline", tabline.TabPages),
         opts = {
-          -- The DiffLabel winbar is meaningful only on diff windows (its
-          -- `condition` is `vim.wo.diff`), which are normal splits. Heirline
+          -- The winbar has something to say only over a diff or a file,
+          -- which are normal splits. Heirline
           -- still sets the winbar option on every window; on a normal window
-          -- an empty (non-diff) winbar collapses, but a floating window keeps
+          -- an empty winbar collapses, but a floating window keeps
           -- the reserved row as a blank slot (the gap above blink.cmp's
           -- completion menu), and a one-row window has no row to give at all
           -- and fails with "Not enough room" (the message windows of

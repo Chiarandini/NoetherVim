@@ -5,6 +5,7 @@ local sl = require("noethervim.statusline")
 local icons = require("noethervim.util.icons")
 local nv = require("noethervim.util")
 local utils = require("heirline.utils")
+local flag_popup = require("noethervim.util.popup").open
 
 local M = {}
 
@@ -49,46 +50,6 @@ local function cwd_state()
 
   local prefix = cwd == "/" and "/" or (cwd .. "/")
   return vim.startswith(dir .. "/", prefix) and "inside" or "outside"
-end
-
---- A small float anchored at the mouse, for the popups the flag markers open
---- when clicked. Every one of them is the same shape: a few lines ending in
---- a `[K]ey action` line, a key per action, and `c` / `q` / `<Esc>` to
---- dismiss -- which is the active-discoverability rule applied to a window
---- that has no other place to advertise itself.
----
----@param lines string[]  body, last line conventionally the action legend
----@param actions table<string, fun()>  key -> action; each closes first
-local function flag_popup(lines, actions)
-  local width = 0
-  for _, l in ipairs(lines) do
-    if #l > width then width = #l end
-  end
-
-  local mouse_pos = vim.fn.getmousepos()
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.api.nvim_set_option_value("modifiable", false, { scope = "local", buf = buf })
-  vim.api.nvim_set_option_value("bufhidden",  "wipe",  { scope = "local", buf = buf })
-
-  local win = vim.api.nvim_open_win(buf, true, {
-    relative = "editor",
-    row      = math.max(0, mouse_pos.screenrow - #lines - 2),
-    col      = mouse_pos.screencol,
-    width    = width,
-    height   = #lines,
-    style    = "minimal",
-    border   = "rounded",
-  })
-
-  local function close() pcall(vim.api.nvim_win_close, win, true) end
-  local km = { buf = buf, noremap = true, silent = true, nowait = true }
-  for key, action in pairs(actions) do
-    vim.keymap.set("n", key, function() close(); action() end, km)
-  end
-  for _, key in ipairs({ "c", "q", "<Esc>" }) do
-    if not actions[key] then vim.keymap.set("n", key, close, km) end
-  end
 end
 
 ---Explain the divergence and offer the window-local fix.
@@ -322,6 +283,10 @@ M.ReadOnlyFlag = {
     return not vim.bo.modifiable or vim.bo.readonly
   end,
   hl = function() return { force = true, fg = ctx.colors.light_red, bg = ctx.flag_bg() } end,
+  on_click = {
+    callback = function() require("noethervim.inspect.locked").menu() end,
+    name = "heirline_read_only",
+  },
   provider = icons.lock .. " ",
 }
 

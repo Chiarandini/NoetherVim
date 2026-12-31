@@ -35,6 +35,12 @@ if not vim.g.noethervim_dev then
         if file and vim.startswith(file, root .. "/") then
           vim.bo[ev.buf].readonly = true
           vim.bo[ev.buf].modifiable = false
+          -- What can be done about the file is in the winbar, and on <CR>.
+          local locked = require("noethervim.inspect.locked")
+          if locked.mark(ev.buf, file) then
+            vim.keymap.set("n", "<CR>", function() locked.menu({ at = "cursor" }) end,
+              { buf = ev.buf, desc = "what to do with this file" })
+          end
         end
       end,
     })

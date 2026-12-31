@@ -1013,7 +1013,10 @@ by hand. Open `:NoetherVim bundles` (or SearchLeader+cb) and:
               file is written, with [y]es / [n]o confirmation.
     <C-x>     Disable bundle. Re-comments the active `import` line,
               again behind a diff prompt.
-    <CR>      Open the bundle source file (unchanged).
+    <CR>      Open the bundle's source, read-only. A bar at the top says
+              whether it is on, with buttons to enable or disable it and to
+              override it; <CR> there has the same in a menu. See
+              |noethervim-winbar|.
     <C-o>     Seed a user override for this bundle in
               `lua/plugins/<name>.lua`, listing the upstream spec's repo
               strings as commented stubs. Same as opening the source and
@@ -2264,6 +2267,7 @@ Clickable components: ~
     Deleted-file flag   Offer to write the buffer back (see below)
     New-file flag       Report that nothing is at that path yet (see below)
     Outdated flag       Offer to reload the buffer, or diff it (see below)
+    Read-only padlock   Say why the buffer is locked, and what to do instead
     Scratch flag        Offer to save the buffer under a name
     Directory indicator Explain the cwd mismatch, offer `:lcd` (see below)
     LSP indicator       Open `:LspInfo`
@@ -2633,6 +2637,27 @@ Tab management keymaps: ~
     `[t` / `]t`         Previous / next tab
     SearchLeader+fT   Pick a tab from a list, with a preview
     `>t` / `<t`         Move current tab right / left
+
+                                                        *noethervim-winbar*
+The bar at the top of a window ~
+
+Most windows have none. One appears where the next step may not be plain,
+says what you are looking at, and offers that step as a button:
+
+    A bundle's source     whether the bundle is on; enable or disable it,
+                          override it
+    Another file of       change it in your config, which is what
+    NoetherVim's          `:NoetherVim override` does
+    A config template     write it into `lua/`, or open the one you have
+    A file changed on     compare the two (|:DiffOrig|), or reload when the
+    disk                  buffer has no edits
+    A deleted file        write it back
+    A diff                which side is which; for |:DiffOrig|, close it
+
+In NoetherVim's own files, which open read-only, <CR> has the same choices
+in a menu. With `vim.g.noethervim_dev` set they are yours to edit, and have
+neither. To have no bar, set `statusline = { bars = { winbar = false } }`
+in `lua/config.lua`; see |noethervim-user-config|.
 
                                               *noethervim-tabline-bufferline*
 Switching to a bufferline ~

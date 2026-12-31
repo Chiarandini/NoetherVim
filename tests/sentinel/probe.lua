@@ -73,9 +73,15 @@ function cases.start()
   local list = unexpected()
   check("START", #list == 0, "a start with no user files says nothing", list)
 
-  -- The tab bar, as the first draw has it.
+  -- The bars, as the first draw has them.
+  local source = vim.api.nvim_get_runtime_file("lua/noethervim/bundles/languages/rust.lua", false)[1]
+  vim.cmd.edit(source)
+  require("noethervim.inspect.locked").mark(0, source)
+  local bar = vim.api.nvim_eval_statusline(vim.wo.winbar, { use_winbar = true, maxwidth = 200 }).str
+  check("BAR-BUNDLE", bar:find("rust: off", 1, true) and bar:find("Enable", 1, true) and bar:find("Override", 1, true),
+    "a bundle's source says what can be done with it", bar)
   for i = 1, 12 do vim.cmd.tabnew("some-file-" .. i .. ".txt") end
-  local bar = vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true, maxwidth = 200 }).str
+  bar = vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true, maxwidth = 200 }).str
   check("BAR-TABS", bar:find("‹", 1, true) and bar:find("13 tabs", 1, true), "tabs that do not fit are counted", bar)
   vim.cmd("silent! tabonly!")
 end
