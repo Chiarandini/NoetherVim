@@ -111,7 +111,7 @@ function M.bundles()
     },
     win = {
       input = {
-        footer     = hint_footer({ { "<cr>", "open" }, { "<c-o>", "override" }, { "<c-y>", "enable" } }),
+        footer     = hint_footer({ { "<cr>", "open" }, { "<c-o>", "override" }, { "<c-x>", "disable" }, { "<c-y>", "enable" } }),
         footer_pos = "center",
         keys = {
           ["<CR>"]  = { "confirm",         mode = { "i", "n" }, desc = "open bundle source (readonly)" },

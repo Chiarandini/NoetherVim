@@ -145,22 +145,25 @@ end
 ---@return snacks.picker.Highlight[]
 local function hint_footer(hints)
   local budget = math.max(20, math.floor(vim.o.columns * 0.45))
-  local width = 2 -- the leading and trailing pad below
+  local width = 2 -- the space at either end
   local kept = {}
   for i = #hints, 1, -1 do
-    local cost = #hints[i][1] + 1 + #hints[i][2] + (#kept > 0 and 2 or 0)
+    local cost = #hints[i][1] + 1 + #hints[i][2] + (#kept > 0 and 3 or 0)
     if width + cost > budget then break end
     width = width + cost
     table.insert(kept, 1, hints[i])
   end
 
-  local footer = { { " ", "SnacksFooter" } }
+  -- The border goes on between the hints. The layouts give the input window
+  -- `─` for a bottom edge.
+  local border = "SnacksPickerInputBorder"
+  local footer = { { " ", border } }
   for i, hint in ipairs(kept) do
-    if i > 1 then footer[#footer + 1] = { "  ", "SnacksFooter" } end
+    if i > 1 then footer[#footer + 1] = { " ─ ", border } end
     footer[#footer + 1] = { hint[1], "SnacksFooterKey" }
     footer[#footer + 1] = { " " .. hint[2], "SnacksFooterDesc" }
   end
-  footer[#footer + 1] = { " ", "SnacksFooter" }
+  footer[#footer + 1] = { " ", border }
   return footer
 end
 
