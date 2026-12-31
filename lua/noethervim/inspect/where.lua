@@ -21,6 +21,8 @@ local roots = {
 ---@param path string
 ---@return string who, string shown
 local function owner_of(path)
+  -- Neovim's own modules are compiled in, under a name that is no path.
+  if vim.startswith(path, "vim/") then return "Neovim", path end
   local p = real(path)
   -- Your config directory through its symlinked entries too: a config that
   -- links `lua/` in from elsewhere keeps its files there.
@@ -38,6 +40,22 @@ local function owner_of(path)
   return "another source", vim.fn.fnamemodify(p, ":~")
 end
 
+local function is_init(path)
+  return real(path) == real(vim.fn.stdpath("config") .. "/init.lua")
+end
+
+--- Where a NoetherVim row or write is, as `file:line`; with `plugin`'s name
+--- after it for a row that belongs to one.
+---@param rec noethervim.DefaultRecord
+---@param lhs string
+---@param mode string
+---@return string
+local function declared(rec, lhs, mode)
+  local site = require("noethervim.inspect.source").site(rec.source, rec.plugin, lhs, mode)
+  local where = site and site.line and (vim.fn.fnamemodify(site.file, ":~") .. ":" .. site.line) or rec.source
+  return where .. (rec.plugin and (", " .. rec.plugin) or "")
+end
+
 --- Where a mapping was made: the file of its Lua callback, else its script.
 ---@param m table maparg() dict
 ---@return string who, string where
@@ -51,7 +69,12 @@ local function origin(m)
   end
   if m.sid and m.sid > 0 then
     local script = vim.fn.getscriptinfo({ sid = m.sid })[1]
-    if script then return owner_of(script.name) end
+    if script then
+      local who, shown = owner_of(script.name)
+      -- lazy.nvim configures plugins while init.lua runs, under its id.
+      if is_init(script.name) then shown = shown .. ", or a plugin lazy.nvim set up from it" end
+      return who, shown
+    end
   end
   if m.sid == -8 then return "Neovim or Lua", "no file recorded" end
   return "unknown", "sid " .. tostring(m.sid)
@@ -84,22 +107,21 @@ function M.key(lhs)
     local owned = default.owned.map[mode .. " " .. id]
     local specs = lazy_keys(lhs, mode)
     local ts = require("noethervim.keymaps.rows").ts_rows_on(lhs, mode, vim.api.nvim_get_current_buf())
-    if not vim.tbl_isempty(m) or #yielded > 0 or #specs > 0 or #ts > 0 then
+    if not vim.tbl_isempty(m) or owned or #yielded > 0 or #specs > 0 or #ts > 0 then
       local active = "(nothing)"
       local who = nil
       -- A NoetherVim mapping carries NoetherVim's script id; one made over
       -- it later (yours) does not.
-      local ours = owned and not vim.tbl_isempty(m) and default.class(m.sid) == "distro"
+      local ours = owned and m.buffer == 0 and default.class(m.sid) == "distro"
       if not vim.tbl_isempty(m) then
         local where
         who, where = origin(m)
         if ours then
           who = "NoetherVim"
-          where = owned.source .. (owned.plugin and (", " .. owned.plugin) or "")
+          where = declared(owned, lhs, mode)
         elseif m.buffer == 1 and default.class(m.sid) == "distro" then
-          -- A buffer row: its line, which a string right-hand side cannot give.
           local source = require("noethervim.keymaps.rows").buffer_source(vim.api.nvim_get_current_buf(), mode, lhs)
-          if source then who, where = "NoetherVim", source end
+          if source then who, where = "NoetherVim", declared({ source = source }, lhs, mode) end
         end
         active = ("%s: %s%s%s"):format(who, where,
           m.desc and m.desc ~= "" and (' "' .. m.desc .. '"') or "",
@@ -124,14 +146,21 @@ function M.key(lhs)
         table.insert(lines, ("     verb     %s, served by %s (route: %s; see :NoetherVim where %s)")
           :format(owned.verb, engine, from, owned.verb))
       end
-      if owned and not ours then
-        table.insert(lines, ("     replaced NoetherVim, %s%s%s, by a mapping made later"):format(
-          owned.plugin and (owned.plugin .. ", ") or "", owned.source, owned.desc and (' "' .. owned.desc .. '"') or ""))
+      if owned and m.buffer == 1 then
+        table.insert(lines, ("     global   NoetherVim, %s%s, in every other buffer"):format(
+          declared(owned, lhs, mode), owned.desc and (' "' .. owned.desc .. '"') or ""))
+      elseif owned and not ours then
+        table.insert(lines, ("     %s NoetherVim, %s%s, %s"):format(who and "replaced" or "deleted ",
+          declared(owned, lhs, mode), owned.desc and (' "' .. owned.desc .. '"') or "",
+          who and "by a mapping made later" or "by a `keymap.del` or `:unmap` that ran later"))
+        if not who then
+          table.insert(lines, "     undo     remove that line and restart, and NoetherVim's comes back")
+        end
       end
       for _, r in ipairs(yielded) do
-        table.insert(lines, ("     %s  NoetherVim, %s%s: %s%s"):format(
+        table.insert(lines, ("     %s  NoetherVim, %s%s%s: %s"):format(
           r.off and "off    " or "yielded",
-          r.plugin and (r.plugin .. ", ") or "", r.source, r.desc and ('"' .. r.desc .. '" ') or "",
+          "", declared(r, lhs, mode), r.desc and (' "' .. r.desc .. '"') or "",
           r.off and ("skipped: " .. r.by)
             or ("skipped because yours was there first" .. (r.by and (" (" .. r.by .. ")") or ""))))
         if r.off and r.by:find("false } on", 1, true) then
@@ -171,8 +200,7 @@ local function setter(sid)
   if class == "runtime" then return "Neovim: " .. default.describe(sid) end
   local info = sid > 0 and vim.fn.getscriptinfo({ sid = sid })[1]
   if not info then return default.describe(sid) end
-  if real(info.name) == real(vim.fn.stdpath("config") .. "/init.lua") then
-    -- lazy.nvim configures plugins while init.lua runs, under its id.
+  if is_init(info.name) then
     return "init.lua: yours, or a plugin lazy.nvim set up from it"
   end
   local who, shown = owner_of(info.name)
@@ -503,6 +531,13 @@ function M.run(name)
       if #out > 0 then table.insert(out, "") end
       vim.list_extend(out, section)
     end
+  end
+  -- Said when only an option answered: `gd` is also 'gdefault', and typed
+  -- after a key it means the key.
+  if #out > 0 and #name > 1 and not M.key(name) and vim.fn.exists("&" .. name) == 1
+      and vim.api.nvim_get_option_info2(name, {}).name ~= name then
+    table.insert(out, 1, "")
+    table.insert(out, 1, name .. "\n  as a key, not mapped here, in any mode")
   end
   if #out == 0 then
     out = { name, "  not a key, option, command, plugin, statusline segment or picker verb anything set up" }

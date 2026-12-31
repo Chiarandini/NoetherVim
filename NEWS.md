@@ -86,6 +86,8 @@ where they are listed.
   line that defines the key**, at once, where it could take seconds or stop
   at a file that only mentions it. A plugin's own key opens the spec that
   installs the plugin; files of yours open to be edited.
+- **`:NoetherVim where` names the line of every NoetherVim key**, says when a
+  key of NoetherVim's was deleted, and names Neovim's own mappings as such.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27
