@@ -88,6 +88,9 @@ where they are listed.
   installs the plugin; files of yours open to be edited.
 - **`:NoetherVim where` names the line of every NoetherVim key**, says when a
   key of NoetherVim's was deleted, and names Neovim's own mappings as such.
+- **`:NoetherVim bundles` finds a bundle whose name has a hyphen**
+  (`web-dev`, `c-cpp`): it added a second import line for one that was only
+  commented out, and could not switch one off.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27

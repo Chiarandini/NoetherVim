@@ -31,15 +31,12 @@ local function write_file(path, content)
   return true
 end
 
--- Escape a module path for use inside a Lua pattern (only `.` is special here).
-local function pat_escape(s) return (s:gsub("%.", "%%.")) end
-
 ---Find a *commented* `{ import = "<module_path>" }` line.
 ---@param lines string[]
 ---@param module_path string
 ---@return { idx: integer, line: string } | nil
 function M.find_commented_import(lines, module_path)
-  local needle = '{%s*import%s*=%s*"' .. pat_escape(module_path) .. '"%s*}'
+  local needle = '{%s*import%s*=%s*"' .. vim.pesc(module_path) .. '"%s*}'
   for i, line in ipairs(lines) do
     if line:match("^%s*%-%-") and line:find(needle) then
       return { idx = i, line = line }
@@ -53,7 +50,7 @@ end
 ---@param module_path string
 ---@return { idx: integer, line: string } | nil
 function M.find_active_import(lines, module_path)
-  local needle = '{%s*import%s*=%s*"' .. pat_escape(module_path) .. '"%s*}'
+  local needle = '{%s*import%s*=%s*"' .. vim.pesc(module_path) .. '"%s*}'
   for i, line in ipairs(lines) do
     if not line:match("^%s*%-%-") and line:find(needle) then
       return { idx = i, line = line }
@@ -192,8 +189,15 @@ function M.enable(category, name)
   end
   local lines, trailing_nl = split_lines(content)
 
-  local new_lines, op
+  -- init.lua first: a bundle switched off there a moment ago still runs in
+  -- this session, and its line is only commented.
   local hit = M.find_commented_import(lines, module_path)
+  if M.find_active_import(lines, module_path)
+      or not hit and require("noethervim.catalog.meta").enabled()[category .. "." .. name] then
+    return vim.notify(("NoetherVim: bundle %q is already enabled"):format(name), vim.log.levels.INFO)
+  end
+
+  local new_lines, op
   if hit then
     new_lines = M.uncomment_line(lines, hit.idx)
     op = "uncomment"
@@ -258,7 +262,7 @@ function M.disable(category, name)
     local dir = vim.fn.stdpath("config") .. "/lua/plugins"
     for _, file in ipairs(vim.fn.glob(dir .. "/**/*.lua", false, true)) do
       local text = read_file(file) or ""
-      if text:find('import%s*=%s*"' .. pat_escape(module_path) .. '"') then
+      if text:find('import%s*=%s*"' .. vim.pesc(module_path) .. '"') then
         return vim.notify(("NoetherVim: bundle %q is imported from %s, not init.lua; remove the import there")
           :format(name, vim.fn.fnamemodify(file, ":~")), vim.log.levels.WARN)
       end
