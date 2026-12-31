@@ -228,9 +228,12 @@ vim.api.nvim_create_autocmd("TermOpen", {
       vim.wo[win].relativenumber = false
       vim.wo[win].scrolloff      = 0
     end
-    if vim.api.nvim_get_current_buf() == ev.buf then
-      vim.cmd.startinsert()
-    end
+    -- Once the event is over: a plugin may fill a terminal nobody sees
+    -- (neotest's output), and its buffer is current only while it does.
+    -- Starting Insert there would leave it on in the file being edited.
+    vim.schedule(function()
+      if vim.api.nvim_get_current_buf() == ev.buf and vim.fn.mode() == "n" then vim.cmd.startinsert() end
+    end)
   end,
 })
 
