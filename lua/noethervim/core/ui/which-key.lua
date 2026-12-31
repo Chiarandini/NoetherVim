@@ -147,8 +147,17 @@ end
 
 return {
 	{
+		-- A fork, for two things upstream lacks: a callback that hands the open
+		-- panel to a picker (<C-f>, wk_picker above), and a panel that stays
+		-- clear of the cursor with its border counted. Merged upstream, both
+		-- retire it.
+		--
+		-- A commit in full rather than a branch: a spec of yours that names
+		-- "folke/which-key.nvim" changes the URL and keeps the rest, and the
+		-- branch exists only here. The commit resolves under either owner;
+		-- `commit = false` in that spec gets upstream's own.
 		"Chiarandini/which-key.nvim",
-		branch = "feat/picker-integration",
+		commit = "dfc367daf1fa2ddbc60756749c54a692fdde8fd1",
 		event = "VeryLazy",
 		dependencies = {
 			'echasnovski/mini.icons'

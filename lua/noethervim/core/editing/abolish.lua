@@ -9,6 +9,11 @@
 --
 -- The fork is upstream-compatible: with neither -expr= nor
 -- g:abolish_default_expr set, behaviour is identical to tpope/vim-abolish.
+-- Upstream PR: tpope/vim-abolish#126; once it is merged, the fork can go.
+--
+-- The commit is written in full because a short one resolves only where the
+-- fork's branch was fetched. It applies under any owner: a spec of yours for
+-- "tpope/vim-abolish" gets this commit too, unless it says `commit = false`.
 --
 -- Abolish provides:
 --
@@ -54,11 +59,11 @@
 --     cr.  →  dot.case
 --     cr<space> → space case
 --
--- Override via: { "Chiarandini/vim-abolish", opts = { ... } }
+-- Override via: { "vim-abolish", opts = { ... } }
 
 return {
   "Chiarandini/vim-abolish",
-  commit = "e79c5b2",
+  commit = "e79c5b2f5041bf458849af8cfd2968681bcb55bf",
   event = "VeryLazy",
   -- So `:Abolish` works before VeryLazy too: an ftplugin of yours can run
   -- `Abolish -buffer ...` for the session's first buffer.

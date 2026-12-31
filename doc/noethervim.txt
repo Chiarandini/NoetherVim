@@ -743,7 +743,9 @@ To add a new plugin, write a normal lazy.nvim spec: >lua
     }
 <
 To override a plugin the distro already loads, use the EXACT same
-repository string, and lazy.nvim deep-merges `opts` tables automatically: >lua
+repository string, and lazy.nvim deep-merges `opts` tables automatically.
+For `which-key.nvim` and `vim-abolish`, which NoetherVim ships as forks,
+write that bare name instead: >lua
     -- lua/plugins/snacks.lua
     return {
       { "folke/snacks.nvim",
@@ -755,6 +757,13 @@ repository string, and lazy.nvim deep-merges `opts` tables automatically: >lua
 <
 You only need to specify the fields you want to change. Core defaults
 fill in everything else.
+
+What lazy.nvim merges on is the name, the part after the slash. So
+another owner in front of the same name replaces where the plugin comes
+from and keeps the rest of its spec: `{ "yourname/snacks-zotero.nvim" }`
+installs your fork with NoetherVim's settings. If NoetherVim pins a
+`branch`, `commit` or `version` for the plugin, set yours as well, or
+`commit = false` for the newest.
 
 To add extra keymaps to an existing plugin: >lua
     { "folke/snacks.nvim",
@@ -2719,9 +2728,10 @@ the session.
 
                               For a plugin or bundle, the seeded file lists
                               every repo string the upstream spec declares, as
-                              commented-out stubs. lazy.nvim merges by repo
-                              string, so those are the keys an override
-                              attaches to; uncomment the one you want. For
+                              commented-out stubs. lazy.nvim merges by the
+                              part after the slash, so those are what an
+                              override attaches to; uncomment the one you
+                              want. For
                               `options.lua` it adds NoetherVim's values,
                               commented; for the keymaps, a commented
                               `vim.keymap.del` line per key; for a profile,

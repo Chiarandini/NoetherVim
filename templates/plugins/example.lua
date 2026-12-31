@@ -18,7 +18,8 @@
 --
 -- ── Overriding existing plugin configuration ─────────────────────────────────
 --
--- Use the EXACT same plugin repo string as NoetherVim uses. Your spec is
+-- Use the EXACT same plugin repo string as NoetherVim uses (for which-key.nvim
+-- and vim-abolish, which it ships as forks, that bare name). Your spec is
 -- merged with the distro's and applied last. Three rules cover every case:
 --
 --   1. `opts` tables merge key by key. Name only the keys you want to
@@ -101,8 +102,10 @@
 -- lazy's disabled list (visible in :Lazy); `enabled = false` removes it
 -- entirely.
 --
--- Replace a plugin with your own fork:
---   { "Chiarandini/snacks-zotero.nvim", cond = false },
+-- Replace a plugin with your own fork: name it with your account. The part
+-- after the slash is what specs merge on, so this changes only where the
+-- plugin comes from. If NoetherVim pins a branch, commit or version for it,
+-- set yours as well (`commit = false` for the newest).
 --   { "yourname/snacks-zotero.nvim" },
 --
 -- To fully remove a bundle, just comment out the import in init.lua.

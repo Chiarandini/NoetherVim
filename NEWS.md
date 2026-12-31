@@ -51,6 +51,10 @@ where they are listed.
 - **A misspelled key set is reported.** `keymaps = { remap = false }` in
   `lua/config.lua` (it is `remaps`) was ignored without a word; startup and
   `:checkhealth noethervim` now name it.
+- **which-key.nvim and vim-abolish, which NoetherVim ships as forks, are held
+  at one commit.** A spec of yours that names `folke/which-key.nvim` used to
+  break the install. It now works and keeps the fork's code; add
+  `commit = false` to it for upstream's.
 - **`nvim file` starts the file's language server.** One that Mason installed
   was found only by files opened later, or after `:edit`, and never with
   `vim.g.noethervim_auto_install = false`.

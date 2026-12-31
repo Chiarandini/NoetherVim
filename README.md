@@ -306,7 +306,7 @@ All bundles are opt-in - the core is fully functional with none enabled. See [Bu
 
 ### Adding your own plugins
 
-Drop plugin specs in `~/.config/nvim/lua/plugins/`. Any `.lua` file there is auto-imported by lazy.nvim. To override an existing plugin's settings, use the same repository string - lazy.nvim deep-merges `opts` automatically:
+Drop plugin specs in `~/.config/nvim/lua/plugins/`. Any `.lua` file there is auto-imported by lazy.nvim. To override an existing plugin's settings, use the same repository string (for `which-key.nvim` and `vim-abolish`, which NoetherVim ships as forks, that bare name) - lazy.nvim deep-merges `opts` automatically:
 
 ```lua
 -- ~/.config/nvim/lua/plugins/snacks.lua

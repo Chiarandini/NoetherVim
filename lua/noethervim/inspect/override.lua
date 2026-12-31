@@ -101,7 +101,7 @@ local function seed_lines(rel, category, upstream, existing, ft)
   if category == "plugin" or category == "bundle" then
     if #existing > 0 then return {} end
     lines = { "-- Override: " .. rel,
-      "-- Specs merge with the upstream file by repo string.",
+      "-- Specs merge with the upstream file by plugin name (after the slash).",
       "-- See :help noethervim-user-plugins", "return {" }
     local repos = spec_repos(upstream)
     if #repos == 0 then
