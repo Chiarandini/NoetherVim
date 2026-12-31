@@ -73,7 +73,7 @@ Four commands, in the order worth running them: ~
                     See |noethervim-health|.
     SearchLeader+cb   Enable bundles. See |noethervim-bundle-toggle|.
     SearchLeader+ct   Write config templates into `lua/`. Start with
-                    `config.example.lua`, which is an annotated list
+                    `lua/config.lua`, which is an annotated list
                     of everything the distribution lets you change about
                     its own behavior. See |noethervim-templates|.
 
@@ -563,7 +563,7 @@ Which surface to reach for: ~
       profiles = {
         classes       = { vimwiki = "writing", csv = false },
         spell_in_code = true,
-        conservative  = { latex = false, markdown = true, size_kb = 500 },
+        conservative  = { tex = false, markdown = true, size_kb = 500 },
       },
       q_close = { oil = true },
       keymaps = { remaps = false },
@@ -1217,7 +1217,8 @@ from its language bundle, and only when both bundles are enabled:
 
     `languages/python`   pytest / unittest, via neotest-python
     `languages/go`       go test, via neotest-golang
-    `languages/rust`     cargo test, via rustaceanvim's own adapter
+    `languages/rust`     cargo-nextest, via neotest-rust
+    `languages/c-cpp`    CTest, via neotest-ctest
     `languages/java`     JUnit, via neotest-java
     `languages/web-dev`  Jest and Vitest
 
@@ -1525,9 +1526,11 @@ NoetherVim groups keymaps by prefix. Press any prefix and wait for
 which-key to show available actions, or use SearchLeader+fk to search
 all keymaps interactively.
 
-This section is the complete list. The bindings that replaced a Vim
-default are argued for individually, with a standalone snippet for
-each, at:
+This section covers the scheme and the keys that need explaining.
+SearchLeader+? lists the keys with a description that are active in the
+buffer you are in, read from the running editor, and SearchLeader+fk
+searches every active mapping. Most bindings that replaced a Vim default
+are argued for individually, with a standalone snippet, at:
     https://nathanaelsrawley.com/noethervim/guides/notable-keybindings/
 
 The which-key popup appears 1500 ms after a prefix key. That wait is
@@ -1704,13 +1707,6 @@ Other notable keymaps: ~
     `<C-/>`           Toggle comment (builtin gc/gcc, all modes)
     `<C-S-r>`         Comment lines and paste uncommented copy below
     `gz` / `gZ`         Capitalize (see |noethervim-case|)
-
-    Visual: ~
-    `gC`              Invert comment per-line. Unlike `gc` (which picks
-                      one direction for the whole range based on the
-                      majority state), `gC` toggles each selected line
-                      independently: so a mixed selection ends up with
-                      every line in the *opposite* state.
     `s`               Substitute without polluting register
     `S`               Global search/replace (:%s/)
     `;`               Command-line (replaces :)
@@ -1722,8 +1718,16 @@ Other notable keymaps: ~
     `g[<Space>`       split it where the cursor's screen line ends
                       (starts) and put [count] blank lines between
                       (|noethervim-display-blank|)
+    `<F1>` / `<F4>`   Code actions, where a language server attached
+    `<C-n>`           Multiple cursors (vim-visual-multi): on the word
+                      under the cursor, again for its next occurrence
 
     Visual: ~
+    `gC`              Invert comment per-line. Unlike `gc` (which picks
+                      one direction for the whole range based on the
+                      majority state), `gC` toggles each selected line
+                      independently: so a mixed selection ends up with
+                      every line in the *opposite* state.
     `Y`               Yank selection to clipboard
     `P`               Paste clipboard (keep registers)
     `p`               Paste over (keep register)
@@ -1737,7 +1741,7 @@ Other notable keymaps: ~
     `<C-=>`           Expression register
 
     Command-line: ~
-    `<C-l>`           Insert cwd
+    `<C-l>`           Insert the current file's directory
     `<C-y>`           Yank cmdline to clipboard
     `<C-o>`           Redirect output to buffer
 
@@ -1931,7 +1935,17 @@ Shadowed defaults: ~
                                                 *noethervim-shadowed*
     These core keymaps replace standard Vim behavior. The original
     functionality is available through the alternatives listed.
+    `keymaps = { remaps = false }` in `lua/config.lua` gives all of them
+    back to Vim at once (|noethervim-user-config-data|).
 
+    Normal mode: ~
+
+    `j` / `k`       By screen line up to a count of 5; above that, by line,
+                    with a mark to jump back to
+                    (default: always by line)
+    `zv` / `zx`     Center the cursor line, then scroll ten lines down / up
+                    (default: open the folds around the cursor / apply
+                    'foldlevel' again: use `zO` / `zX`)
     `s`             Substitute without register
                     (default: same as `cl`)
     `S`             Global `:%s/` replace
@@ -1971,6 +1985,33 @@ Shadowed defaults: ~
                     arrow direction (shrink). No-op when no neighbor
                     exists on the moving edge.
                     (default: same one-cell / one-line motion)
+
+    Visual mode: ~
+
+    `p`             Paste over the selection, register kept
+                    (default: the replaced text goes to the register)
+    `P`             Paste the system clipboard over the selection
+                    (default: what `p` does here)
+    `Y`             Yank to the system clipboard
+                    (default: yank the lines: use `Vy`)
+    `K`             Join the selected lines and reflow them
+                    (default: look up the selection)
+    `<` / `>`       Indent and keep the selection
+                    (default: the selection ends)
+
+    Insert mode: ~
+
+    `<C-w>`         Nothing: pressed for a window key, it deletes text
+                    (default: delete the word before the cursor: use
+                    `<M-BS>`)
+    `<C-a>`         Select the whole buffer
+                    (default: insert the last inserted text: use `<C-r>.`)
+    `<C-v>`         Paste the system clipboard
+                    (default: insert the next key literally: use `<C-q>`)
+    `<C-p>`         Previous completion item, else nothing
+                    (default: complete the word backward: use `<C-x><C-p>`)
+    `<C-s>`         Nothing
+                    (default: signature help: use `gs` in Normal mode)
 
                                                     *noethervim-semicolon*
     Note on `;`: If you lean on `f{char}` / `t{char}` motions with `;` / `,`
@@ -2354,8 +2395,8 @@ VimTeX compile indicator (latex bundle): ~
     The compile indicator follows the relevant project automatically.
     For \input children, it walks vimtex's state list to find the
     parent project so the status surfaces even when the buffer is
-    a fragment. For subfile projects (`subfiles.cls`) it compiler
-    statusline component marks `[parent]` / `[subfile]` / `[parent+sub]`
+    a fragment. For subfile projects (`subfiles.cls`) it marks
+    `[parent]` / `[subfile]` / `[parent+sub]`
     so it's clear which side is compiling. While compiling it appends a rough
     percent against the last successful PDF size (cached at
     `stdpath('state')/noethervim/vimtex_baseline.json`). On success the
@@ -3104,7 +3145,7 @@ collection: >lua
     snippets = {
       -- A plugin's collection treated as NoetherVim's own: not off in tex,
       -- its autosnippets not held back, and above other plugins on Tab.
-      tiers = { ["luasnip-latex-snippets"] = "curated" },
+      tiers = { ["luasnip-latex-snippets.nvim"] = "curated" },
       third_party = {
         autosnippets = true,           -- plugins' autosnippets fire too
         on_curated_filetypes = true,   -- plugins' snippets stay on in tex
@@ -3409,16 +3450,10 @@ A: Both are managed by Mason, the same as LSP servers. Use `:Mason`
 
                                               *noethervim-formatting-core*
 Q: Which filetypes can I format without enabling anything?~
-A: Thirteen, out of the box and with no bundle: `lua`, `python`, `bib`,
+A: Twelve, out of the box and with no bundle: `lua`, `bib`,
    `javascript`, `javascriptreact`, `typescript`, `typescriptreact`,
-   `css`, `html`, `json`, `yaml`, `markdown` and `sh`.
-
-   This is deliberate rather than an oversight about where language
-   configuration belongs. Formatting a Python file is something you are
-   entitled to expect from an editor you just installed, so it is core's
-   to provide; a bundle deepens a subject rather than making a common
-   file type work at all. The formatter binaries still come from Mason on
-   first use, so nothing is downloaded for a language you never open.
+   `css`, `html`, `json`, `yaml`, `markdown` and `sh`. A language bundle
+   adds its own: `languages.python` formats Python with black.
 
    To change one, or to add a filetype, override conform in
    `lua/plugins/`. `formatters_by_ft` is a table of arrays, so naming a
@@ -3427,7 +3462,7 @@ A: Thirteen, out of the box and with no bundle: `lua`, `python`, `bib`,
     return {
       { "stevearc/conform.nvim",
         opts = { formatters_by_ft = {
-          python = { "ruff_format" },   -- replaces black
+          python = { "ruff_format" },   -- replaces the bundle's black
           rust   = { "rustfmt" },       -- adds a filetype core does not claim
         } } },
     }
@@ -3507,16 +3542,15 @@ A: Set `colorscheme` in `lua/config.lua`:
     -- lua/config.lua
     return { colorscheme = "tokyonight" }
 <
-   When the `colorscheme` bundle is enabled, your SearchLeader+C pick
-   is persisted and takes priority over the configured default on
-   subsequent launches. To reset the saved pick, delete
-   `stdpath("state") .. "/noethervim/colorscheme"`.
+   A scheme you pick with SearchLeader+C is remembered and takes
+   priority on later launches, until you change `colorscheme` here.
+   `colorscheme_persistence = false` in the same file turns that off.
 
 Q: Why is spell check on in markdown / tex / gitcommit files?~
-A: Writing filetypes (tex, markdown, norg, text, gitcommit, rst, typst)
-   get a "writing profile" that enables wrap, linebreak, spell, and
-   `conceallevel = 2`. See |noethervim-filetype-profiles| for the
-   full picture. Toggle spell per buffer with `[os` / `]os`, turn it
+A: Writing filetypes get a "writing profile" that enables wrap,
+   linebreak, spell, and `conceallevel = 2`. See
+   |noethervim-filetype-profiles| for which they are and the full
+   picture. Toggle spell per buffer with `[os` / `]os`, turn it
    off everywhere with `vim.o.spell = false` in `lua/options.lua`,
    or turn the profiles off in `lua/config.lua`:
 >lua
@@ -3535,7 +3569,7 @@ A: Sessions auto-save per working directory via persistence.nvim.
 Q: I typed `:NeotherVim` and it worked?~
 A: Yes. Years of typing `neo-` will do that. The alias is there so you
    don't have to think about it. `:help neothervim` works too. I did
-   consider naming the distribution `NeotherVim`, but this felt it
+   consider naming the distribution `NeotherVim`, but felt it
    would inadvertently induce the Mandela-effect forevermore on the
    reading of the name `Noether`.
 

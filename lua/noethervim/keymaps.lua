@@ -575,7 +575,7 @@ map("s", "<c-a>", "<esc>`>a",  { desc = "jump past selection" })
 --  Command-line mode
 -- ──────────────────────────────────────────────────────────────
 
-map("c", "<C-l>",   '<C-r>=expand("%:p:h")<CR>', { set = "remaps", desc = "insert cwd" })
+map("c", "<C-l>",   '<C-r>=expand("%:p:h")<CR>', { set = "remaps", desc = "insert the current file's directory" })
 map("c", "<c-y>", function()
   local text = vim.fn.getcmdline()
   vim.fn.setreg("+", text)

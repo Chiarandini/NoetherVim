@@ -249,6 +249,35 @@ if hits ~= 1 then
 end
 write(vimdoc_path, vimdoc_new .. '\n')
 
+-- The bundle list under *noethervim-bundles* is written by hand, since its
+-- notes are more than a description. Only its entries are checked: every
+-- bundle once, under the directory it is in, because a reader builds the
+-- import path from the two.
+local listed, category = {}, nil
+for _, line in ipairs(vim.split(vimdoc_new, '\n')) do
+  category = line:match('^    ([%w-]+)/ ~$') or category
+  if line:find('^[^%s<]') then category = nil end
+  local name = category and line:match('^    `([%w-]+)`')
+  if name then
+    local id = category .. '/' .. name
+    listed[id] = (listed[id] or 0) + 1
+  end
+end
+local wrong = {}
+for _, b in ipairs(bundles) do
+  local id = b.category .. '/' .. b.name
+  if listed[id] ~= 1 then
+    wrong[#wrong + 1] = ('%s is listed %d times'):format(id, listed[id] or 0)
+  end
+  listed[id] = nil
+end
+for id in pairs(listed) do wrong[#wrong + 1] = id .. ' is listed, and is no bundle' end
+if #wrong > 0 then
+  table.sort(wrong)
+  io.stderr:write('doc/noethervim.txt, the bundle list:\n  ' .. table.concat(wrong, '\n  ') .. '\n')
+  os.exit(1)
+end
+
 io.write(('wrote docs-site bundle reference (%d bundles, %d requirements)\n'):format(
   #bundles, (function()
     local n = 0

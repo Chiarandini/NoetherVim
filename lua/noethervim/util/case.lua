@@ -1,4 +1,4 @@
---- Capitalization operators: `gz` (sentence case) and `gZ` (Title Case).
+--- Capitalization operators: `gz` (Title Case) and `gZ` (sentence case).
 ---
 --- Vim ships three case operators -- `gu`, `gU`, `g~` -- and no way to raise
 --- only the leading letter. The usual workaround, `guiw~`, leans on the fact
