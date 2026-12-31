@@ -9,6 +9,7 @@ public/assets/
 src/content/docs/start/
 src/content/docs/guides/configuration.md
 src/content/docs/guides/keybindings.md
+src/content/docs/guides/latex-setup.md
 src/content/docs/guides/managing.md
 src/content/docs/guides/notable-keybindings.md
 src/content/docs/guides/recipes.md

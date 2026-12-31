@@ -57,6 +57,7 @@ export default defineConfig({
             { label: 'Keybinding philosophy', link: '/guides/keybindings/' },
             { label: 'Notable keybindings', link: '/guides/notable-keybindings/' },
             { label: 'Recipes', link: '/guides/recipes/' },
+            { label: 'One LaTeX setup', link: '/guides/latex-setup/' },
             { label: 'Managing your install', link: '/guides/managing/' },
           ],
         },
