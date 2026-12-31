@@ -1,8 +1,6 @@
 #!/bin/bash
-# tests/capability.sh -- Level-C language capability matrix (Phase 1).
-#
-# Plan: dev-docs/language-matrix-test-plan.md
-# Contract being tested: dev-docs/language-bundle-contract.md
+# tests/capability.sh -- what a language bundle promises, checked for real.
+# The checkpoints are listed at the top of tests/capability_assert.lua.
 #
 # Spins an ISOLATED Neovim (own NVIM_APPNAME + XDG dirs under $TMPDIR), loads
 # NoetherVim core from THIS checkout plus one language bundle AND the tool
@@ -23,7 +21,7 @@
 #   NVCAP_FRESH=1 tests/capability.sh go
 #
 # Exit code: non-zero if any checkpoint FAILs. UNCOVERED (toolchain absent on
-# this machine) and N/A (declared in the plan) never gate.
+# this machine) and N/A (declared in the language's row) never gate.
 
 set -uo pipefail
 

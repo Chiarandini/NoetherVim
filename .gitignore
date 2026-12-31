@@ -2,9 +2,9 @@ lazy-lock.json
 
 # tests/ is private, EXCEPT the language capability harness. That is maintainer
 # infrastructure rather than the user-facing suite the rest of tests/ holds: it
-# grades every language bundle against the eight checkpoints in
-# dev-docs/language-bundle-contract.md, and the nightly workflow has to be able
-# to check it out and run it.
+# grades every language bundle against the checkpoints listed at the top of
+# tests/capability_assert.lua, and the weekly workflow has to be able to check
+# it out and run it.
 #
 # The exclusion is on tests/* rather than tests/, because git does not descend
 # into an excluded directory and a negation inside one never applies.
@@ -53,10 +53,6 @@ tests/fixtures/lang/java/.settings/
 .cache
 .claude/
 dev-docs/
-# Ship at the beta cut, not in alpha: drop these lines then. CONTRIBUTING.md
-# carries the Documentation Style section that doc/noethervim.txt is written
-# against; CLAUDE.md is the arbiter that routes to it.
-CONTRIBUTING.md
 CLAUDE.md
 .keys
 README_backup.md

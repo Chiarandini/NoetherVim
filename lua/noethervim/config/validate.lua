@@ -12,7 +12,7 @@ local M = {}
 --- The shape of `lua/config.lua`. A string is the `vim.validate`
 --- type of a value, and a list of them its permitted types; any other
 --- table is the schema of a nested table. Add a key here
---- when adding a user-facing option per `dev-docs/bundle-development.md` §5.
+--- when adding a user-facing option (CONTRIBUTING.md, "Adding an option").
 local SCHEMA = {
   colorscheme             = "string",
   colorscheme_persistence = "boolean",

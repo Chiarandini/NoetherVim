@@ -1,8 +1,16 @@
--- tests/capability_assert.lua -- Level-C language capability matrix.
+-- tests/capability_assert.lua -- what a language bundle promises.
 --
--- Phase 1 of dev-docs/language-matrix-test-plan.md: checkpoints 1 (LSP),
--- 2 (treesitter), 7 (run file) and 8 (run project) from
--- dev-docs/language-bundle-contract.md.
+-- With the bundle on, and the tool bundles beside it, in a real project:
+--   1   its language server attaches
+--   2   its treesitter parser is installed and parses
+--   3   <Leader>ff reformats the file
+--   4   an error in the code shows up as a diagnostic
+--   5   neotest finds and runs the tests (5b from another directory, 5c by
+--       its key)
+--   6   the debugger stops on a breakpoint and reads a variable (6a: its
+--       adapter is there as soon as nvim-dap loads)
+--   7   the file runs
+--   8   the project runs
 --
 -- Run by tests/capability.sh inside an isolated NVIM_APPNAME with the language
 -- bundle plus tools/{test,debug,task-runner} enabled. CAP_LANG names the row.
@@ -116,20 +124,17 @@ local SPECS = {
 	latex = {
 		bundle = "languages.latex", dir = "latex", main = "main.tex", ft = "tex",
 		tool = "latexmk", lsp = { "texlab" }, parser = "latex", node = "section",
-		-- A document is compiled, not run. That capability is real and is
-		-- covered end to end by tests/behave_latex.lua, which asserts a PDF
-		-- appears; repeating it here would duplicate, not add.
+		-- A document is compiled, not run. No test covers the compile.
 		run_file = false, run_project = false,
 		fmt = { file = "messy.tex", bin = "latexindent", expect = "\\item one", smoke = true },
 		test = { na = "a LaTeX document has no test suite to run" },
 		debug = { na = "a LaTeX document is not stepped through" },
 		-- texlab reports LaTeX diagnostics from the build, not from parsing, so
 		-- a document that compiles cleanly has none and a broken one needs a
-		-- latexmk run to produce any. That compile path is already asserted end
-		-- to end by tests/behave_latex.lua. chktex would cover the parse-time
-		-- half, but declaring it produced no diagnostics through nvim-lint even
+		-- latexmk run to produce any, which no test does. chktex would cover
+		-- the parse-time half, but declaring it produced no diagnostics through nvim-lint even
 		-- with the binary present and try_lint clean, so it is not claimed.
-		lint = { na = "texlab reports diagnostics from the build; see behave_latex" },
+		lint = { na = "texlab reports diagnostics from the build, which this does not run" },
 	},
 	web = {
 		bundle = "languages.web-dev", dir = "web", main = "main.ts", ft = "typescript",

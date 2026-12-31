@@ -1,6 +1,6 @@
 # Snippet management: design spec
 
-Status: v11, ready for implementation, 2026-12-15. Six review rounds and two freeze passes applied; format version 1 is defined in §9.7, pinned by tests from Phase 1, and frozen at the Phase 9 gate. All owner decisions agreed. The review history is in snippets-review-ledger.md (§24). Spikes S1, S2, S10, S11 and S13's core were verified on 2026-12-15 (§22).
+Status: v11, built (Phases 0-7, 2026-12); daily use (Phase 8) and the Phase 9 gate, which freezes format version 1, are open. Six review rounds and two freeze passes applied; format version 1 is defined in §9.7, pinned by tests from Phase 1, and frozen at the Phase 9 gate. All owner decisions agreed. The review history is in snippets-review-ledger.md (§24). Spikes S1, S2, S10, S11 and S13's core were verified on 2026-12-15 (§22).
 The new plugin: **snipdex.nvim** (D1), Lua module `snipdex`.
 
 This document is the source of truth for how NoetherVim manages snippets. Where the code and this document disagree, one of them is a bug. Items marked **(spike S#)** are claims about other software still to be verified in Phase 0, before code depends on them (§22).

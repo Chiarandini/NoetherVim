@@ -120,7 +120,7 @@ jobs:
       # switch.
       #
       # AFTER THE CUTOVER: drop `cs-ghi/website-nate` from this list. That is
-      # the only change needed here; see DOMAIN-CUTOVER.md.
+      # the only change needed here.
       TARGETS: cs-ghi/website-nate Chiarandini/website-nate
 
       # workflow_dispatch, not repository_dispatch. The latter only runs

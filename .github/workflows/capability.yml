@@ -116,8 +116,8 @@ jobs:
         #
         # No TeX distribution is installed: it is gigabytes for one bundle, and
         # the harness gates every row on its toolchain, so latex reports
-        # UNCOVERED here rather than failing. Its one real capability, the
-        # compile, is covered by tests/behave_latex.lua.
+        # UNCOVERED here rather than failing. Nothing tests that a document
+        # compiles.
         #
         # `pipefail` so a crash in the harness fails the step even though the
         # output is piped through tee.
