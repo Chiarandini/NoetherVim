@@ -48,7 +48,8 @@ finish() { if [ "$keep" -eq 1 ]; then echo "kept: $root"; else rm -rf "$root"; f
 trap finish EXIT
 
 export NVIM_APPNAME=sentinel XDG_DATA_HOME="$cache/data"
-unset NOETHERVIM_NO_USER VIMINIT NVIM
+# VIMRUNTIME too: one of another version's would run --nvim on its files.
+unset NOETHERVIM_NO_USER VIMINIT NVIM VIMRUNTIME
 
 # Each start has config, state and cache directories of its own, so that they
 # can run side by side; the installed plugins are shared.
@@ -115,6 +116,8 @@ wait
 results="$root/results"
 for set in "${sets[@]}"; do cat "$root/$set/results"; done | grep -v '^done ' > "$results"
 cat "$results"
+# An install that failed quietly shows up above as a plugin's complaint.
+grep -q 'BUNDLES .*FAIL' "$results" && grep -iE 'error|failed' "$root/install.log" | head -20
 count() { grep -cE "^[A-Za-z0-9-]+ +$1 " "$results"; }
 bad=$(( $(count FAIL) + $(count XPASS) ))
 echo "summary: $version: $(count pass) pass, $(count xfail) known, $bad failing"

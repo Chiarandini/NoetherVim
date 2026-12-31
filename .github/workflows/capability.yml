@@ -129,7 +129,7 @@ jobs:
       # Without it, a tool that failed to install looks like a broken bundle.
       - name: Show the install logs
         if: failure()
-        run: tail -n 400 "${TMPDIR:-/tmp}/noethervim-capability-harness/install.log" || true
+        run: tail -n 3000 "${TMPDIR:-/tmp}/noethervim-capability-harness/install.log" || true
 
       # The matrix is the artifact worth keeping: it is the record of what the
       # distribution could actually do on a given day.

@@ -8,9 +8,9 @@
 -- coverage-honesty rule from full-toolchain-sweep-plan.md: a failure must never
 -- be a hidden missing tool.
 --
--- Mason 2 exposes no "what is installing" query, so rather than guess at an
--- API, wait for the installed-package set to stop growing: the queue is drained
--- when nothing new has landed for QUIET_MS.
+-- Then wait for Mason: until no package is installing, and the installed set
+-- has stopped growing for QUIET_MS. Quiet alone is not enough: gopls is
+-- compiled for longer than that, with nothing landing meanwhile.
 
 local BUDGET_MS = tonumber(vim.env.CAP_PROVISION_BUDGET or "") or 600000
 local QUIET_MS  = 15000
@@ -73,13 +73,20 @@ local function installed()
 	return names
 end
 
+local function installing()
+	for _, name in ipairs(registry.get_all_package_names()) do
+		if registry.get_package(name):is_installing() then return true end
+	end
+	return false
+end
+
 local last, last_change, waited = table.concat(installed(), ","), 0, 0
 while waited < BUDGET_MS do
 	vim.wait(1000, function() return false end, 100)
 	waited = waited + 1000
 
 	local now = table.concat(installed(), ",")
-	if now ~= last then
+	if now ~= last or installing() then
 		last, last_change = now, waited
 	elseif waited - last_change >= QUIET_MS then
 		break
@@ -91,8 +98,12 @@ end
 -- the first run finds no tests and the bundle takes the blame.
 local lang = vim.treesitter.language.get_lang(vim.bo.filetype)
 if lang and vim.tbl_contains(require("nvim-treesitter").get_available(), lang) then
-	if not vim.wait(300000, function() return vim.treesitter.language.add(lang) == true end, 500) then
-		io.stderr:write(("provision: no %s parser after 300s\n"):format(lang))
+	local function there() return vim.treesitter.language.add(lang) == true end
+	if not vim.wait(60000, there, 500) then
+		-- Said, since a user's first session would have been without it too.
+		io.stderr:write(("provision: opening a file fetched no %s parser in 60s; asking for it\n"):format(lang))
+		pcall(function() require("nvim-treesitter").install({ lang }, { summary = true }):wait(240000) end)
+		if not there() then io.stderr:write(("provision: still no %s parser\n"):format(lang)) end
 	end
 end
 

@@ -13,7 +13,8 @@
 ---          install="kitty, WezTerm, or Ghostty" optional=true
 ---@requires note="luarocks, or python3 for lazy.nvim to build its own"
 ---          why="neorg's .norg parsers are rocks, built with a C compiler"
----          install="nothing, where python3 and a compiler are installed" optional=true
+---          install="nothing on macOS with python3; on Linux also readline's headers (Debian, Ubuntu: libreadline-dev)"
+---          optional=true
 -- NoetherVim bundle: Neorg (wiki / note-taking)
 -- Enable with: { import = "noethervim.bundles.writing.neorg" }
 --

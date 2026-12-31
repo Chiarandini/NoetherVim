@@ -36,8 +36,14 @@ typecheck() {
 
 	# --check_format=pretty matches the CI invocation exactly, so what you
 	# read here is what the workflow log will say.
-	local output
-	output="$(lua-language-server \
+	#
+	# .luarc.json reads Neovim's types from $VIMRUNTIME, which a shell outside
+	# Neovim does not have. CI takes them from the oldest supported version;
+	# NOETHERVIM_TYPES_NVIM names a binary of it.
+	local output runtime
+	runtime="${VIMRUNTIME:-$("${NOETHERVIM_TYPES_NVIM:-nvim}" --clean --headless \
+		-c 'lua io.write(vim.env.VIMRUNTIME)' -c q 2>/dev/null || true)}"
+	output="$(VIMRUNTIME="$runtime" lua-language-server \
 		--check_format=pretty \
 		--check "$repo/." \
 		--configpath="$repo/.luarc.json" \

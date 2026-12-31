@@ -194,7 +194,9 @@ run_one() {
     echo "--- phase 1: lazy install + Mason (shared root; first run slow) ---"
     local t0 t1
     t0=$(date +%s)
-    $NVTIMEOUT nvim --headless "+Lazy! install" "+qa" >"$HARNESS_ROOT/install.log" 2>&1
+    # One log for every language of a run, so that a failure's own is still there.
+    echo "=== $lang ===" >>"$HARNESS_ROOT/install.log"
+    $NVTIMEOUT nvim --headless "+Lazy! install" "+qa" >>"$HARNESS_ROOT/install.log" 2>&1
 
     # `Lazy! install` clones plugins but reads no buffer, and nvim-lspconfig is
     # lazy-loaded on BufReadPre. Without opening a real file of the language,
@@ -308,6 +310,11 @@ run_one() {
         CAP_CWD_RESULT="$cwd_result" $NVTIMEOUT nvim --headless \
         +"luafile $script" +"qa!" )
     local rc=$?
+    # prettierd leaves a daemon behind for the directory it formatted in. A
+    # later run from another harness root would be answered by it, and by files
+    # that may be gone.
+    [ "$lang" = web ] && ( cd "$FIXTURES/$lang" \
+        && "$XDG_DATA_HOME/$APPNAME/mason/bin/prettierd" stop ) >/dev/null 2>&1
     echo "--- $lang: exit $rc ---"
     return $rc
 }
