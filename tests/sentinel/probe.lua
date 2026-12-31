@@ -84,6 +84,15 @@ function cases.start()
   bar = vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true, maxwidth = 200 }).str
   check("BAR-TABS", bar:find("‹", 1, true) and bar:find("13 tabs", 1, true), "tabs that do not fit are counted", bar)
   vim.cmd("silent! tabonly!")
+
+  local path, seen = vim.fn.tempname(), 0
+  vim.fn.writefile({ "one" }, path)
+  vim.cmd.edit(path)
+  vim.api.nvim_create_autocmd("FileChangedShell", { callback = function() seen = seen + 1 end })
+  vim.fn.delete(path)
+  vim.cmd.checktime()
+  vim.wait(1000, function() return false end)
+  check("CHECKTIME", seen >= 1 and seen <= 2, "a file deleted from disk is not checked over and over", seen)
 end
 
 --- Every global mapping, by mode and key.

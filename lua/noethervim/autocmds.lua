@@ -48,6 +48,17 @@ if not vim.g.noethervim_dev then
 end
 
 -- ──────────────────────────────────────────────────────────────
+--  Mouse movement does not answer a y/n question
+--  With 'mousemoveevent' on, Neovim takes each movement as a wrong answer
+--  and asks again, as in "The file has been changed since reading it".
+-- ──────────────────────────────────────────────────────────────
+
+local mouse_move = vim.keycode("<MouseMove>")
+vim.on_key(function(key, typed)
+  if ((typed or "") .. key):find(mouse_move, 1, true) and vim.api.nvim_get_mode().mode == "r?" then return "" end
+end, vim.api.nvim_create_namespace("noethervim_prompt_mouse"))
+
+-- ──────────────────────────────────────────────────────────────
 --  Auto-disable diff mode when a diff buffer is no longer visible.
 --  Closing one half of a `:diffthis` pair (or `:Gdiff`, gitsigns'
 --  diffthis, `:DiffOrig`, etc.) leaves the surviving window with
@@ -119,7 +130,9 @@ vim.api.nvim_create_autocmd({ "BufHidden", "BufWipeout" }, {
 do
   local pending = false
   vim.api.nvim_create_autocmd(
-    { "FocusGained", "BufEnter", "InsertEnter", "InsertLeave", "CursorHold", "FileChangedShell" },
+    -- Not FileChangedShell: `:checktime` fires it each time for a deleted
+    -- file, so one check would set off the next for as long as it is open.
+    { "FocusGained", "BufEnter", "InsertEnter", "InsertLeave", "CursorHold" },
     {
       group   = vim.api.nvim_create_augroup("noethervim_autoread", { clear = true }),
       pattern = "*",

@@ -24,6 +24,10 @@ read that as `lua/<file>`.
   clicking the padlock says why a buffer is locked. To have no bar, set
   `statusline = { bars = { winbar = false } }` in `lua/config.lua`. See
   `:help noethervim-winbar`.
+- **A file deleted from disk no longer keeps Neovim busy.** While one was open,
+  every file was checked again ten times a second, and a y/n question, such
+  as `:w` over a file that changed on disk, repeated down the screen. Moving
+  the mouse repeated it too.
 - **Tabs that do not fit are a click away.** `‹2`, `3›` and a button with the
   number of tabs each open a menu of them. SearchLeader+`fT` is a picker over
   every tab.
