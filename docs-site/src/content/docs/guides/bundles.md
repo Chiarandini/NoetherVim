@@ -381,7 +381,7 @@ Requires:
 - **a terminal with the kitty graphics protocol** *(optional)*: displaying those images
   <br />kitty, WezTerm, or Ghostty
 - **luarocks, or python3 for lazy.nvim to build its own** *(optional)*: neorg's .norg parsers are rocks, built with a C compiler
-  <br />nothing on macOS with python3; on Linux also readline's headers (Debian, Ubuntu: libreadline-dev)
+  <br />nothing more on macOS; on Linux, readline's headers (libreadline-dev)
 
 ### `obsidian`
 
