@@ -93,6 +93,8 @@ where they are listed.
   commented out, and could not switch one off.
 - **Gone from `:NoetherVim`:** `debug-keymaps` (`where` and `diff keymaps`
   answer it) and `snippets off` (`snippets changed`).
+- **`web-dev`: project-wide TypeScript diagnostics come with this bundle.**
+  With `ts_ls` installed some other way, they no longer appear on their own.
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27

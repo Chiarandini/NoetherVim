@@ -3,7 +3,8 @@
 ---@about Installs the ts_ls, cssls and eslint language servers on demand, and
 ---       adds two editing aids: strings convert to template literals as soon
 ---       as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors
----       preview inline. With the test bundle also enabled, registers the
+---       preview inline. TypeScript diagnostics cover the whole project, not
+---       only the files you have open. With the test bundle also enabled, registers the
 ---       Jest and Vitest adapters.
 ---@requires exe=node label="Node.js"
 ---          ft=javascript,typescript,javascriptreact,typescriptreact,vue,svelte,css,scss,less
@@ -19,6 +20,7 @@
 -- Provides:
 --   • template-string.nvim:    auto-convert string → template literal on interpolation
 --   • nvim-highlight-colors:   inline color preview for CSS/hex/rgb/hsl/tailwind
+--   • workspace-diagnostics:   ts_ls diagnostics for files not opened yet
 --   • ts_ls, cssls, eslint:    TypeScript / CSS / ESLint LSPs (Mason-installed
 --                              only when this bundle is enabled)
 --
@@ -35,6 +37,24 @@ return {
 			opts.ensure_installed = opts.ensure_installed or {}
 			vim.list_extend(opts.ensure_installed, { "ts_ls", "cssls", "eslint" })
 		end,
+	},
+
+	-- ts_ls reports on open files only; this hands it the rest of the project.
+	{ "artemave/workspace-diagnostics.nvim",
+		lazy = true,
+		opts = {},
+		specs = { { "NoetherVim", optional = true, opts = { startup = {
+			["web-dev.workspace-diagnostics"] = function()
+				vim.api.nvim_create_autocmd("LspAttach", {
+					callback = function(ev)
+						local client = vim.lsp.get_client_by_id(ev.data.client_id)
+						if client and client.name == "ts_ls" then
+							require("workspace-diagnostics").populate_workspace_diagnostics(client, ev.buf)
+						end
+					end,
+				})
+			end,
+		} } } },
 	},
 
 	-- The parsers arrived via core's `auto_install` before, which works but

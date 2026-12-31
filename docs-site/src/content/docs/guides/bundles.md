@@ -122,7 +122,7 @@ Requires:
 
 ### `web-dev`
 
-Installs the ts_ls, cssls and eslint language servers on demand, and adds two editing aids: strings convert to template literals as soon as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors preview inline. With the test bundle also enabled, registers the Jest and Vitest adapters.
+Installs the ts_ls, cssls and eslint language servers on demand, and adds two editing aids: strings convert to template literals as soon as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors preview inline. TypeScript diagnostics cover the whole project, not only the files you have open. With the test bundle also enabled, registers the Jest and Vitest adapters.
 
 ```lua
 { import = "noethervim.bundles.languages.web-dev" }

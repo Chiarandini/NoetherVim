@@ -236,23 +236,6 @@ return {
 
 			require('noethervim.default').command('LspRename', LspRename, {})
 
-			vim.api.nvim_create_autocmd('LspAttach', {
-				callback = function(args)
-					local bufnr  = args.buf
-					local client = vim.lsp.get_client_by_id(args.data.client_id)
-					if not client then return end
-
-					if client.name == 'ts_ls' then
-						local ok, wd = pcall(require, 'workspace-diagnostics')
-						if ok then wd.populate_workspace_diagnostics(client, bufnr) end
-					end
-					if client.name == 'cssls' then
-						client.server_capabilities.definitionProvider = false
-					end
-
-				end,
-			})
-
 			-- Loads mason.nvim, which puts the servers it installed on PATH.
 			-- Any later, and a file named on the command line has asked for
 			-- its server, not found it, and does not ask again.
@@ -345,8 +328,6 @@ return {
 				desc = require("noethervim.util.icons").mason .. " Mason" },
 		}) } },
 	},
-	-- Loaded by the first ts_ls attach (lspconfig's LspAttach handler).
-	{ "artemave/workspace-diagnostics.nvim", lazy = true, opts = {} },
 	-- Loaded at VeryLazy by lspconfig's config to install `ensure_installed`.
 	{ "williamboman/mason-lspconfig.nvim", lazy = true, dependencies = { "williamboman/mason.nvim" } },
 
