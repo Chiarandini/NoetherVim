@@ -31,8 +31,9 @@ CONTENTS                                                  *noethervim-contents*
        9.4 Pickers ......................... |noethervim-pick|
    10. Commands ............................ |noethervim-commands|
    11. Completion sources .................. |noethervim-completion|
-   12. Health check ........................ |noethervim-health|
-   13. FAQ ................................. |noethervim-faq|
+   12. Snippets ............................ |noethervim-snippets|
+   13. Health check ........................ |noethervim-health|
+   14. FAQ ................................. |noethervim-faq|
 
 ==============================================================================
 1. INTRODUCTION                                    *noethervim* *neothervim*
@@ -385,6 +386,24 @@ To turn both profiles off, or to move or drop one filetype, use
     return { profiles = false }
     return { profiles = { classes = { tex = false, vimwiki = "writing" } } }
 <
+
+                                                    *noethervim-spell-add*
+Adding a word: ~
+
+`zg` adds the word under the cursor to your spellfile, and with it the
+possessive, which Vim does not derive for a lowercase entry and which you
+would otherwise come back and add by hand. `zG` does the same for this
+session only. Both report what they wrote, and adding a word twice does
+nothing. With `keymaps = { remaps = false }` in `lua/config.lua`
+they are Vim's own `zg` and `zG`.
+
+Vim already accepts the capitalised and all-caps forms of a lowercase
+entry, so those are never written. Nor is the lowercase form of a
+capitalised one: that would stop a proper noun being flagged in lowercase,
+and names are most of what gets added by hand.
+
+`<C-l>` in insert mode replaces the nearest misspelling behind the cursor
+with the first suggestion, leaving the cursor where you were typing.
 
                                                     *noethervim-hard-wrap*
 The writing profile hard wraps: `formatoptions+t` breaks a line at
@@ -1211,361 +1230,6 @@ tfae), start off; switch them on in the snippet picker's collections view
 you set is moved into `snippet-policy.json` once. An `extra_snippet_paths`
 folder is one of your own collections (`@user/<folder>`).
 See `:help noethervim-tex` for the full option list.
-                                                   *noethervim-snippet-stop*
-                                                    *noethervim-spell-add*
-Adding a word: ~
-
-`zg` adds the word under the cursor to your spellfile, and with it the
-possessive, which Vim does not derive for a lowercase entry and which you
-would otherwise come back and add by hand. `zG` does the same for this
-session only. Both report what they wrote, and adding a word twice does
-nothing. With `keymaps = { remaps = false }` in `lua/config.lua`
-they are Vim's own `zg` and `zG`.
-
-Vim already accepts the capitalised and all-caps forms of a lowercase
-entry, so those are never written. Nor is the lowercase form of a
-capitalised one: that would stop a proper noun being flagged in lowercase,
-and names are most of what gets added by hand.
-
-`<C-l>` in insert mode replaces the nearest misspelling behind the cursor
-with the first suggestion, leaving the cursor where you were typing.
-
-Getting out of a snippet: ~
-
-    `<C-u>`             Stop every snippet in the buffer (insert, select)
-    `<Leader>U`         Same, from normal mode
-    `:LuaSnipStop`      Same, as a command
-    `<Leader>u`         Unlink only the snippet you are in
-
-`<C-u>` only stops snippets when there are snippets to stop. With none
-active and no marks left behind, it is Vim's own "delete what you have
-typed on this line", untouched.
-
-Stopping is not the same as unlinking. Unlinking drops one snippet and
-hands the cursor to its neighbor; LuaSnip's extmarks stay behind, so the
-buffer can end up with no active snippet but still carry marks that
-highlight text and interfere with later expansions. Stopping unlinks
-everything and clears those marks. Reach for it when a buffer still
-behaves as though a snippet were active. Buffer text is never touched,
-and snippets expand normally afterwards.
-
-                                                  *noethervim-snippet-reenter*
-Getting back into one: ~
-
-    `<Leader>j`         Jump back into the snippet under the cursor
-
-Tabbing past the last placeholder finishes a snippet, and normally that is
-the end of it. `<Leader>j` reopens one you have already left, so a
-placeholder you filled in wrongly can be filled in again without expanding
-the snippet a second time. Put the cursor anywhere in the snippet's text
-and press it; `<Tab>` and `<S-Tab>` then move between its placeholders as
-they did the first time. A snippet nested inside another is reached the
-same way.
-
-Snippets stay reachable for as long as the buffer is open. If the cursor
-is not in one, `<Leader>j` says so and does nothing.
-
-                                                       *noethervim-snippets*
-Writing custom snippets: ~
-
-Your snippets live in `stdpath("config")/LuaSnip/`, next to `spell/` and
-`preamble/`, and not under `lua/`: they are not modules, and LuaSnip loads
-and reloads them itself. A filetype takes either form:
-
-    `LuaSnip/tex.lua`          one file, which is what a new one starts as
-    `LuaSnip/tex/<name>.lua`   a folder, once you want to split them up
-
-LuaSnip loads both, so you can start with one file and add a folder later.
-Each file returns a list of snippets. A file is also a group: the snippet
-picker switches a whole file off or on at once (|noethervim-snippet-disable|).
-
-Saving a snippet file puts it to work straight away. That holds for a file
-you have just created for a filetype you had no snippets for before, and it
-holds in every other Neovim you have open at the time. Nothing needs
-restarting.
-
-SearchLeader+es (`:LuaSnipEdit`) opens a snippet file for the current
-filetype. Your files come first, then the ones plugins ship, which are
-listed too, so the picker doubles as a way to read how a bundled snippet
-is built: >
-    ~/.config/nvim · tex.lua
-    NoetherVim-tex · tex/environments.lua  (read-only)
-    NoetherVim-tex · tex/math.lua  (read-only)
-<
-The owner is the snippet collection the file belongs to, or the tree the
-file came from when it is one of yours.
-
-                                                *noethervim-snippet-files*
-How a snippet file opens depends on who owns it, however you open it
-(this picker, the snippet picker, `:e`, `gf`):
-
-    yours                       editable
-    a plugin's installed copy   read-only and not modifiable: lazy.nvim
-                                manages it, and a change there is lost
-                                at the next |:Lazy| update
-    a plugin's checkout         'readonly', which `:w!` still writes: a
-                                `dev = true` plugin you maintain
-
-The first installed copy you open explains this once, with what to do
-instead. In any snippet file:
-
-    `<LocalLeader>cs`   the snippet picker, showing only this file, with
-                      the cursor on the snippet you were reading
-    `<LocalLeader>ce`   a plugin's file only: copy the snippet under the
-                      cursor into a file of yours (|noethervim-snippet-edit|)
-
-A filetype you have no snippets of your own for says so in the first
-prompt: >
-    rust   (creates a new file)
-    all
-<
-Where a plugin already ships snippets for that filetype, the second prompt
-lists a new file of yours first, marked `(new)`: >
-    ~/.config/nvim · rust.lua  (new)
-<
-Where nothing else offers that filetype there is no second prompt, so the
-path is put to you before anything is written. Either way a new file gets
-a skeleton and opens. Do not empty it: a Lua file that returns nil cannot
-load, and `:checkhealth noethervim` names it until it returns a table.
-
-In a buffer with no 'filetype' there is nothing filetype-specific to edit,
-so the prompt offers only `all` and warns. Neovim maps `.rs` to `rust`,
-not `.rust`, so a scratch file named `tmp.rust` has no filetype at all;
-`:setfiletype` fixes it.
-
-For LaTeX snippets, `noethervim-tex` exposes helper functions: >lua
-    local helper = require("noethervim-tex").luasnip_helper
-    local tex_utils = helper.tex_utils   -- in_mathzone, in_text, etc.
-    local get_visual = helper.get_visual_node
-<
-                                                  *noethervim-snippet-model*
-Which snippets are on: ~
-
-NoetherVim's snippet manager, snipdex, knows every snippet LuaSnip loads,
-and where it came from: your own, NoetherVim's (NoetherVim-tex's), and any
-plugin's, such as friendly-snippets. Snippets come in collections:
-
-    `@user`                    your `LuaSnip/` folder
-    `NoetherVim-tex`           the LaTeX snippets the latex bundle ships
-    `NoetherVim-tex/acronyms`  its optional sets, each a collection of its
-    `NoetherVim-tex/conventions`  own, off until you switch them on
-    `friendly-snippets`        a plugin: found on its own, nothing to set
-                               up beyond installing it
-
-What decides whether one is on comes down to six rules:
-
-1. Everything is on unless a choice says off.
-2. The most specific choice wins: one about a snippet beats one about its
-   file, which beats one about its collection. At the same level, a choice
-   for one filetype beats one for every filetype.
-3. Your choices beat NoetherVim's defaults. Those are two: a plugin's
-   snippets are off in the filetypes NoetherVim curates (tex, where
-   NoetherVim-tex's are), and a plugin's autosnippets are held back
-   everywhere.
-4. A switch reaches as far as the reason it overrides. Switching on a
-   snippet whose reason reads `default·tex` switches it on for tex only;
-   switching off one with no filetype in its reason switches it off
-   everywhere. Switching a file or a collection looks past your choices on
-   single snippets in it, and names them. Every switch says how far it
-   reached.
-5. A plugin's autosnippets fire as you type, with no Tab, so they start
-   held back even where the plugin is on. A collection with autosnippets
-   is `off`, `on` (Tab snippets only), or `on+auto`. Switching one of its
-   autosnippets on yourself is enough for that one.
-6. On Tab, when triggers collide, your snippets win over NoetherVim's,
-   which win over plugins', whatever priority a plugin sets. A snippet
-   that can never win leaves the completion menu.
-
-The first InsertEnter after a new plugin brings snippets that start off or
-held back says so once, naming the collection, and how to change it.
-
-Two settings in `lua/config.lua` change the defaults rather than one
-collection: >lua
-    snippets = {
-      -- A plugin's collection treated as NoetherVim's own: not off in tex,
-      -- its autosnippets not held back, and above other plugins on Tab.
-      tiers = { ["luasnip-latex-snippets"] = "curated" },
-      third_party = {
-        autosnippets = true,           -- plugins' autosnippets fire too
-        on_curated_filetypes = true,   -- plugins' snippets stay on in tex
-      },
-    },
-<
-                                                *noethervim-snippet-disable*
-The snippet picker: ~
-
-    SearchLeader+cs  `:NoetherVim snippets`
-
-Lists every snippet loaded so far, one row per snippet and filetype. The
-rows that apply in this buffer (its filetypes, and `all`) come first. Rows
-of the other filetypes you have opened this session follow, with their
-state and filetype dimmed: their state is what they do in their own
-buffers. The title counts both: `Snippets (tex) · 72 here, 20 elsewhere`.
-Two columns say what a row does and why:
-
-    state     what Tab and the menu do with it:
-              `on`        offered and expands
-              `off`       switched off
-              `hidden`    expands, but its author keeps it out of the menu
-              `shadowed`  a snippet of yours (or NoetherVim's) with the
-                        same trigger always wins, so it leaves the menu;
-                        the reason says which: `by b (@user)`
-              `replaced`  a copy of yours stands in for it
-                        (|noethervim-snippet-edit|)
-    reason    who decided, and for which filetype:
-              `you`       your choice on this snippet
-              `file`      your choice on its file
-              `coll`      your choice on its collection
-              `default`   NoetherVim's default, or its author's
-              `held`      an autosnippet held back (rule 5)
-              `unnamed`   cannot be switched on its own; switch its file
-              `may lose`  a conditional snippet of yours takes its trigger
-                        where your condition holds
-              A reason decided for one filetype carries it: `default·tex`.
-              No reason: on because nothing says otherwise.
-
-    `<CR>`      open where it is defined (|noethervim-snippet-files|)
-    `<C-x>`     switch off (as far as its reason reaches, rule 4)
-    `<C-y>`     switch on
-    `<A-x>`     switch off every snippet in its file
-    `<A-y>`     switch every snippet in its file back on
-    `<C-e>`     edit: yours opens, a plugin's is copied into yours
-    `<A-r>`     restore the original of a copy
-    `<A-d>`     a copy against its original as it is now, side by side
-    `<A-a>`     acknowledge an out-of-date copy; unlink an orphaned one
-    `<A-o>`     only the rows a choice of yours or a copy changed
-    `<A-c>`     the collections view
-    `<Tab>`     add to the selection, so one key acts on several
-    `<C-q>`     send the selection to the quickfix list
-
-A multi-prefix snippet (friendly's `bold`/`b`) is one row: one switch
-covers every trigger. Where one of its triggers is shadowed and another is
-not, it reads `on` and names the shadowed one.
-
-The collections view (`<A-c>` in the picker, or SearchLeader+cS and
-`:NoetherVim snippets collections` directly) is the overview: one row per
-collection, yours first, then NoetherVim's, then plugins', with a
-manifest's sets drawn under their plugin: >
-    ● on+auto @user                  20 yours
-    ● on+auto NoetherVim-tex         72 NoetherVim
-    ● on+auto ├ acronyms             26 NoetherVim coll·tex
-    ● on      └ conventions           8 NoetherVim coll·tex
-    ○ off     friendly-snippets     200 plugin     default·tex
-<
-`●` on, `◐` on with its autosnippets held back, `○` off, `◌` serving no
-filetype of this buffer; the number is how many of its snippets apply
-here. The title says how many are on. The preview is the collection's
-card: its value here and why, the other filetypes it serves, its
-autosnippets, what of it is in this buffer by file with example
-triggers, the filetypes it has loaded for so far, your choices on it
-(with their line in `snippet-policy.json`), copies (of its snippets, or,
-for yours, the copies it holds), anything health would say (shadowed
-snippets, ones that may lose, unnamed ones, files that cannot load), and
-where it comes from.
-
-    `<CR>`      its snippets, loading it first if needed: how you look at
-              `acronyms` before switching it on
-    `<C-x>`     switch the collection off
-    `<C-y>`     switch it on (its autosnippets as they were)
-    `<C-a>`     step between `on` and `on+auto`; from `off`, to `on+auto`
-    `<A-f>`     off, on or on+auto for one filetype
-    `<A-d>`     delete an orphaned choice (the last rows)
-
-A collection of autosnippets only (`acronyms`) is offered `off` and
-`on+auto` alone: `on` would switch on nothing.
-
-                                                *noethervim-snippet-policy*
-Where choices are kept: ~
-
-Every switch is written to `snippet-policy.json` in your config directory,
-next to `lua/`, one line per choice: >json
-    {"collection":"NoetherVim-tex/acronyms","state":"on"},
-    {"collection":"friendly-snippets","file":"snippets/markdown.json","name":"header 1","state":"off"},
-<
-It travels with your config, so a choice holds on every machine your
-config reaches, and its diff reads as a list of choices. Only the picker
-writes it. Each write reads the file first and merges, so two Neovims, or
-a sync that brought another machine's choices, lose nothing. Another
-running Neovim picks a change up when it gets focus.
-
-A choice that names a plugin you have not installed here waits for it. One
-whose snippet, file or collection is gone is kept in case it comes back,
-said once a session, and listed at the end of the collections view, where
-`<A-d>` deletes it.
-
-If the file cannot be read (a merge left conflict markers in it, say), the
-last good copy applies, every switch is refused until it is fixed, and a
-warning says where. Under `NOETHERVIM_NO_USER` the file is neither read nor
-written: NoetherVim's defaults apply, none of your choices do, and
-switches are refused.
-
-The first start after updating moves the old ways of keeping a choice into
-this file, once: `snippets_disabled` in `lua/config.lua`, the choices
-the picker kept per machine in `stdpath("state")`, and NoetherVim-tex's
-`snippets = { conventions, acronyms }` option. A notice says what moved
-and what can be deleted. None of the three is read after that.
-
-                                                   *noethervim-snippet-edit*
-Changing a plugin's snippet: ~
-
-    `<C-e>`             in the snippet picker (SearchLeader+cs)
-    `<LocalLeader>ce`   on the snippet, in a plugin's snippet file
-
-A plugin's snippet file is read-only, so a snippet is changed by copying it
-into a file of yours. Either key does that in one go. The copy goes into
-`LuaSnip/<filetype>/<plugin>.lua`, one file per plugin it came from
-(`LuaSnip/tex/noethervim-tex.lua`, `LuaSnip/markdown/friendly-snippets.lua`),
-wrapped in `replaces(...)`, with the helpers it uses from the top of its
-file: >lua
-    replaces(
-      { collection = "NoetherVim-tex", file = "tex/environments.lua",
-        name = "enumerate", hash = "snipdex1:sha256:…" },
-      s({ trig = "EEN", name = "enumerate" }, fmta(...))
-    ),
-<
-A VS Code snippet (friendly-snippets) is copied as its body, parsed the way
-LuaSnip parses it, so it expands as it did.
-
-The copy goes into the buffer, not onto disk: `u` takes it back, and it
-takes effect when you save. From then on the original reads `replaced` in
-the picker, in the filetypes the copy serves: a copy in `LuaSnip/markdown/`
-stands in for friendly's snippet in markdown, and friendly's stays as it
-was in rmd. The link is in your file, so it holds on every machine your
-config reaches; deleting the copy brings the original back. One file per
-plugin means that removing the plugin breaks only that file, if a copy
-needs the plugin's helpers: `:checkhealth noethervim` names it.
-
-The `hash` records the original as it was when you copied it, so an update
-to the plugin is noticed. The copy's reason then says how it stands:
-
-    `expired`     the original changed since you copied it. Said once a
-                session. `<A-d>` shows both side by side; `<A-a>`
-                records the original's current version, once you have
-                taken what you want from it.
-    `orphaned`    the original is gone from its plugin (renamed, or
-                removed); your copy still works. `<A-a>` unlinks it:
-                it becomes a plain snippet of yours.
-    `identical`   the copy is still the original, word for word: nothing
-                is gained by keeping it.
-    `untracked`   a copy made before this system, with no hash yet;
-                `<A-a>` records one.
-
-`<A-r>` on a copy takes it out of your file (unsaved: `u` keeps it), and
-the save brings the original back.
-
-On a snippet that is already yours, `<C-e>` opens it, as `<CR>` does; on
-one you already replaced, it opens your copy. A snippet built in a loop or
-a helper, rather than written out as one entry, cannot be copied on its
-own; its file opens instead, to copy what you need by hand.
-
-Health: ~
-
-`:checkhealth noethervim` has a section on snippets: each collection with
-its counts (on, off, shadowed, unnamed), choices that no longer find
-their snippet, out-of-date and orphaned copies, snippet files of yours
-that cannot load, collisions a priority does not settle, snippets that may
-lose to a conditional one of yours, and whether `snippet-policy.json` is
-readable and writable.
 
 ==============================================================================
 6. INSPECTION                                            *noethervim-inspect*
@@ -3227,7 +2891,352 @@ user_config ~
     what you are offered is what the distribution will accept.
 
 ==============================================================================
-12. HEALTH CHECK                                         *noethervim-health*
+12. SNIPPETS                                             *noethervim-snippets*
+
+LuaSnip expands the snippets and snipdex decides which are on. Both are
+core. Which snippets you have, and what each one does, is in the snippet
+picker (SearchLeader+cs, |noethervim-snippet-model|); lesson eleven,
+`:Tutor noethervim-11-snippets`, walks through using them.
+
+                                                   *noethervim-snippet-stop*
+Getting out of a snippet: ~
+
+    `<C-u>`             Stop every snippet in the buffer (insert, select)
+    `<Leader>U`         Same, from normal mode
+    `:LuaSnipStop`      Same, as a command
+    `<Leader>u`         Unlink only the snippet you are in
+
+`<C-u>` only stops snippets when there are snippets to stop. With none
+active and no marks left behind, it is Vim's own "delete what you have
+typed on this line", untouched.
+
+Stopping is not the same as unlinking. Unlinking drops one snippet and
+hands the cursor to its neighbor; LuaSnip's extmarks stay behind, so the
+buffer can end up with no active snippet but still carry marks that
+highlight text and interfere with later expansions. Stopping unlinks
+everything and clears those marks. Reach for it when a buffer still
+behaves as though a snippet were active. Buffer text is never touched,
+and snippets expand normally afterwards.
+
+                                                  *noethervim-snippet-reenter*
+Getting back into one: ~
+
+    `<Leader>j`         Jump back into the snippet under the cursor
+
+Tabbing past the last placeholder finishes a snippet, and normally that is
+the end of it. `<Leader>j` reopens one you have already left, so a
+placeholder you filled in wrongly can be filled in again without expanding
+the snippet a second time. Put the cursor anywhere in the snippet's text
+and press it; `<Tab>` and `<S-Tab>` then move between its placeholders as
+they did the first time. A snippet nested inside another is reached the
+same way.
+
+Snippets stay reachable for as long as the buffer is open. If the cursor
+is not in one, `<Leader>j` says so and does nothing.
+
+Writing custom snippets: ~
+
+Your snippets live in `stdpath("config")/LuaSnip/`, next to `spell/` and
+`preamble/`, and not under `lua/`: they are not modules, and LuaSnip loads
+and reloads them itself. A filetype takes either form:
+
+    `LuaSnip/tex.lua`          one file, which is what a new one starts as
+    `LuaSnip/tex/<name>.lua`   a folder, once you want to split them up
+
+LuaSnip loads both, so you can start with one file and add a folder later.
+Each file returns a list of snippets. A file is also a group: the snippet
+picker switches a whole file off or on at once (|noethervim-snippet-disable|).
+
+Saving a snippet file puts it to work straight away. That holds for a file
+you have just created for a filetype you had no snippets for before, and it
+holds in every other Neovim you have open at the time. Nothing needs
+restarting.
+
+SearchLeader+es (`:LuaSnipEdit`) opens a snippet file for the current
+filetype. Your files come first, then the ones plugins ship, which are
+listed too, so the picker doubles as a way to read how a bundled snippet
+is built: >
+    ~/.config/nvim · tex.lua
+    NoetherVim-tex · tex/environments.lua  (read-only)
+    NoetherVim-tex · tex/math.lua  (read-only)
+<
+The owner is the snippet collection the file belongs to, or the tree the
+file came from when it is one of yours.
+
+                                                *noethervim-snippet-files*
+How a snippet file opens depends on who owns it, however you open it
+(this picker, the snippet picker, `:e`, `gf`):
+
+    yours                       editable
+    a plugin's installed copy   read-only and not modifiable: lazy.nvim
+                                manages it, and a change there is lost
+                                at the next |:Lazy| update
+    a plugin's checkout         'readonly', which `:w!` still writes: a
+                                `dev = true` plugin you maintain
+
+The first installed copy you open explains this once, with what to do
+instead. In any snippet file:
+
+    `<LocalLeader>cs`   the snippet picker, showing only this file, with
+                      the cursor on the snippet you were reading
+    `<LocalLeader>ce`   a plugin's file only: copy the snippet under the
+                      cursor into a file of yours (|noethervim-snippet-edit|)
+
+A filetype you have no snippets of your own for says so in the first
+prompt: >
+    rust   (creates a new file)
+    all
+<
+Where a plugin already ships snippets for that filetype, the second prompt
+lists a new file of yours first, marked `(new)`: >
+    ~/.config/nvim · rust.lua  (new)
+<
+Where nothing else offers that filetype there is no second prompt, so the
+path is put to you before anything is written. Either way a new file gets
+a skeleton and opens. Do not empty it: a Lua file that returns nil cannot
+load, and `:checkhealth noethervim` names it until it returns a table.
+
+In a buffer with no 'filetype' there is nothing filetype-specific to edit,
+so the prompt offers only `all` and warns. Neovim maps `.rs` to `rust`,
+not `.rust`, so a scratch file named `tmp.rust` has no filetype at all;
+`:setfiletype` fixes it.
+
+For LaTeX snippets, `noethervim-tex` exposes helper functions: >lua
+    local helper = require("noethervim-tex").luasnip_helper
+    local tex_utils = helper.tex_utils   -- in_mathzone, in_text, etc.
+    local get_visual = helper.get_visual_node
+<
+                                                  *noethervim-snippet-model*
+Which snippets are on: ~
+
+NoetherVim's snippet manager, snipdex, knows every snippet LuaSnip loads,
+and where it came from: your own, NoetherVim's (NoetherVim-tex's), and any
+plugin's, such as friendly-snippets. Snippets come in collections:
+
+    `@user`                    your `LuaSnip/` folder
+    `NoetherVim-tex`           the LaTeX snippets the latex bundle ships
+    `NoetherVim-tex/acronyms`  its optional sets, each a collection of its
+    `NoetherVim-tex/conventions`  own, off until you switch them on
+    `friendly-snippets`        a plugin: found on its own, nothing to set
+                               up beyond installing it
+
+What decides whether one is on comes down to six rules:
+
+1. Everything is on unless a choice says off.
+2. The most specific choice wins: one about a snippet beats one about its
+   file, which beats one about its collection. At the same level, a choice
+   for one filetype beats one for every filetype.
+3. Your choices beat NoetherVim's defaults. Those are two: a plugin's
+   snippets are off in the filetypes NoetherVim curates (tex, where
+   NoetherVim-tex's are), and a plugin's autosnippets are held back
+   everywhere.
+4. A switch reaches as far as the reason it overrides. Switching on a
+   snippet whose reason reads `default·tex` switches it on for tex only;
+   switching off one with no filetype in its reason switches it off
+   everywhere. Switching a file or a collection looks past your choices on
+   single snippets in it, and names them. Every switch says how far it
+   reached.
+5. A plugin's autosnippets fire as you type, with no Tab, so they start
+   held back even where the plugin is on. A collection with autosnippets
+   is `off`, `on` (Tab snippets only), or `on+auto`. Switching one of its
+   autosnippets on yourself is enough for that one.
+6. On Tab, when triggers collide, your snippets win over NoetherVim's,
+   which win over plugins', whatever priority a plugin sets. A snippet
+   that can never win leaves the completion menu.
+
+The first InsertEnter after a new plugin brings snippets that start off or
+held back says so once, naming the collection, and how to change it.
+
+Two settings in `lua/config.lua` change the defaults rather than one
+collection: >lua
+    snippets = {
+      -- A plugin's collection treated as NoetherVim's own: not off in tex,
+      -- its autosnippets not held back, and above other plugins on Tab.
+      tiers = { ["luasnip-latex-snippets"] = "curated" },
+      third_party = {
+        autosnippets = true,           -- plugins' autosnippets fire too
+        on_curated_filetypes = true,   -- plugins' snippets stay on in tex
+      },
+    },
+<
+                                                *noethervim-snippet-disable*
+The snippet picker: ~
+
+    SearchLeader+cs  `:NoetherVim snippets`
+
+Lists every snippet loaded so far, one row per snippet and filetype. The
+rows that apply in this buffer (its filetypes, and `all`) come first. Rows
+of the other filetypes you have opened this session follow, with their
+state and filetype dimmed: their state is what they do in their own
+buffers. The title counts both: `Snippets (tex) · 72 here, 20 elsewhere`.
+Two columns say what a row does and why:
+
+    state     what Tab and the menu do with it:
+              `on`        offered and expands
+              `off`       switched off
+              `hidden`    expands, but its author keeps it out of the menu
+              `shadowed`  a snippet of yours (or NoetherVim's) with the
+                        same trigger always wins, so it leaves the menu;
+                        the reason says which: `by b (@user)`
+              `replaced`  a copy of yours stands in for it
+                        (|noethervim-snippet-edit|)
+    reason    who decided, and for which filetype:
+              `you`       your choice on this snippet
+              `file`      your choice on its file
+              `coll`      your choice on its collection
+              `default`   NoetherVim's default, or its author's
+              `held`      an autosnippet held back (rule 5)
+              `unnamed`   cannot be switched on its own; switch its file
+              `may lose`  a conditional snippet of yours takes its trigger
+                        where your condition holds
+              A reason decided for one filetype carries it: `default·tex`.
+              No reason: on because nothing says otherwise.
+
+    `<CR>`      open where it is defined (|noethervim-snippet-files|)
+    `<C-x>`     switch off (as far as its reason reaches, rule 4)
+    `<C-y>`     switch on
+    `<A-x>`     switch off every snippet in its file
+    `<A-y>`     switch every snippet in its file back on
+    `<C-e>`     edit: yours opens, a plugin's is copied into yours
+    `<A-r>`     restore the original of a copy
+    `<A-d>`     a copy against its original as it is now, side by side
+    `<A-a>`     acknowledge an out-of-date copy; unlink an orphaned one
+    `<A-o>`     only the rows a choice of yours or a copy changed
+    `<A-c>`     the collections view
+    `<Tab>`     add to the selection, so one key acts on several
+    `<C-q>`     send the selection to the quickfix list
+
+A multi-prefix snippet (friendly's `bold`/`b`) is one row: one switch
+covers every trigger. Where one of its triggers is shadowed and another is
+not, it reads `on` and names the shadowed one.
+
+The collections view (`<A-c>` in the picker, or SearchLeader+cS and
+`:NoetherVim snippets collections` directly) is the overview: one row per
+collection, yours first, then NoetherVim's, then plugins', with a
+manifest's sets drawn under their plugin: >
+    ● on+auto @user                  20 yours
+    ● on+auto NoetherVim-tex         72 NoetherVim
+    ● on+auto ├ acronyms             26 NoetherVim coll·tex
+    ● on      └ conventions           8 NoetherVim coll·tex
+    ○ off     friendly-snippets     200 plugin     default·tex
+<
+`●` on, `◐` on with its autosnippets held back, `○` off, `◌` serving no
+filetype of this buffer; the number is how many of its snippets apply
+here. The title says how many are on. The preview is the collection's
+card: its value here and why, the other filetypes it serves, its
+autosnippets, what of it is in this buffer by file with example
+triggers, the filetypes it has loaded for so far, your choices on it
+(with their line in `snippet-policy.json`), copies (of its snippets, or,
+for yours, the copies it holds), anything health would say (shadowed
+snippets, ones that may lose, unnamed ones, files that cannot load), and
+where it comes from.
+
+    `<CR>`      its snippets, loading it first if needed: how you look at
+              `acronyms` before switching it on
+    `<C-x>`     switch the collection off
+    `<C-y>`     switch it on (its autosnippets as they were)
+    `<C-a>`     step between `on` and `on+auto`; from `off`, to `on+auto`
+    `<A-f>`     off, on or on+auto for one filetype
+    `<A-d>`     delete an orphaned choice (the last rows)
+
+A collection of autosnippets only (`acronyms`) is offered `off` and
+`on+auto` alone: `on` would switch on nothing.
+
+                                                *noethervim-snippet-policy*
+Where choices are kept: ~
+
+Every switch is written to `snippet-policy.json` in your config directory,
+next to `lua/`, one line per choice: >json
+    {"collection":"NoetherVim-tex/acronyms","state":"on"},
+    {"collection":"friendly-snippets","file":"snippets/markdown.json","name":"header 1","state":"off"},
+<
+It travels with your config, so a choice holds on every machine your
+config reaches, and its diff reads as a list of choices. Only the picker
+writes it. Each write reads the file first and merges, so two Neovims, or
+a sync that brought another machine's choices, lose nothing. Another
+running Neovim picks a change up when it gets focus.
+
+A choice that names a plugin you have not installed here waits for it. One
+whose snippet, file or collection is gone is kept in case it comes back,
+said once a session, and listed at the end of the collections view, where
+`<A-d>` deletes it.
+
+If the file cannot be read (a merge left conflict markers in it, say), the
+last good copy applies, every switch is refused until it is fixed, and a
+warning says where. Under `NOETHERVIM_NO_USER` the file is neither read nor
+written: NoetherVim's defaults apply, none of your choices do, and
+switches are refused.
+
+The first start after updating moves the old ways of keeping a choice into
+this file, once: `snippets_disabled` in `lua/config.lua`, the choices
+the picker kept per machine in `stdpath("state")`, and NoetherVim-tex's
+`snippets = { conventions, acronyms }` option. A notice says what moved
+and what can be deleted. None of the three is read after that.
+
+                                                   *noethervim-snippet-edit*
+Changing a plugin's snippet: ~
+
+    `<C-e>`             in the snippet picker (SearchLeader+cs)
+    `<LocalLeader>ce`   on the snippet, in a plugin's snippet file
+
+A plugin's snippet file is read-only, so a snippet is changed by copying it
+into a file of yours. Either key does that in one go. The copy goes into
+`LuaSnip/<filetype>/<plugin>.lua`, one file per plugin it came from
+(`LuaSnip/tex/noethervim-tex.lua`, `LuaSnip/markdown/friendly-snippets.lua`),
+wrapped in `replaces(...)`, with the helpers it uses from the top of its
+file: >lua
+    replaces(
+      { collection = "NoetherVim-tex", file = "tex/environments.lua",
+        name = "enumerate", hash = "snipdex1:sha256:…" },
+      s({ trig = "EEN", name = "enumerate" }, fmta(...))
+    ),
+<
+A VS Code snippet (friendly-snippets) is copied as its body, parsed the way
+LuaSnip parses it, so it expands as it did.
+
+The copy goes into the buffer, not onto disk: `u` takes it back, and it
+takes effect when you save. From then on the original reads `replaced` in
+the picker, in the filetypes the copy serves: a copy in `LuaSnip/markdown/`
+stands in for friendly's snippet in markdown, and friendly's stays as it
+was in rmd. The link is in your file, so it holds on every machine your
+config reaches; deleting the copy brings the original back. One file per
+plugin means that removing the plugin breaks only that file, if a copy
+needs the plugin's helpers: `:checkhealth noethervim` names it.
+
+The `hash` records the original as it was when you copied it, so an update
+to the plugin is noticed. The copy's reason then says how it stands:
+
+    `expired`     the original changed since you copied it. Said once a
+                session. `<A-d>` shows both side by side; `<A-a>`
+                records the original's current version, once you have
+                taken what you want from it.
+    `orphaned`    the original is gone from its plugin (renamed, or
+                removed); your copy still works. `<A-a>` unlinks it:
+                it becomes a plain snippet of yours.
+    `identical`   the copy is still the original, word for word: nothing
+                is gained by keeping it.
+    `untracked`   a copy made before this system, with no hash yet;
+                `<A-a>` records one.
+
+`<A-r>` on a copy takes it out of your file (unsaved: `u` keeps it), and
+the save brings the original back.
+
+On a snippet that is already yours, `<C-e>` opens it, as `<CR>` does; on
+one you already replaced, it opens your copy. A snippet built in a loop or
+a helper, rather than written out as one entry, cannot be copied on its
+own; its file opens instead, to copy what you need by hand.
+
+Health: ~
+
+`:checkhealth noethervim` has a section on snippets: each collection with
+its counts (on, off, shadowed, unnamed), choices that no longer find
+their snippet, out-of-date and orphaned copies, snippet files of yours
+that cannot load, collisions a priority does not settle, snippets that may
+lose to a conditional one of yours, and whether `snippet-policy.json` is
+readable and writable.
+
+==============================================================================
+13. HEALTH CHECK                                         *noethervim-health*
 
 Run `:checkhealth noethervim` to verify your setup. The report has one
 group of sections per part of the setup:
@@ -3275,7 +3284,7 @@ Nerd Font presence cannot be detected at all. The check prints sample
 glyphs instead; if they render as boxes, the font is missing.
 
 ==============================================================================
-13. FAQ                                          *noethervim-faq* *neothervim-faq*
+14. FAQ                                          *noethervim-faq* *neothervim-faq*
 
 Q: How do I add a new LSP server?~
 A: Call `vim.lsp.config()` and `vim.lsp.enable()` in
