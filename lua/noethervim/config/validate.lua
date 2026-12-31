@@ -57,7 +57,11 @@ local SCHEMA = {
       on_curated_filetypes = "boolean",
     },
   },
-  keymaps           = "table",
+  keymaps = {
+    remaps      = "boolean",
+    lsp         = "boolean",
+    textobjects = "boolean",
+  },
   lsp               = "table",
   pick = {
     route   = "table",

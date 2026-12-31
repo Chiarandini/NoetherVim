@@ -48,6 +48,9 @@ where they are listed.
 - **`:help noethervim-api` says what an update may change**: which names keep
   working, which may move, and what holds for default keys.
   `require("noethervim.util").icons` is now among those that may move.
+- **A misspelled key set is reported.** `keymaps = { remap = false }` in
+  `lua/config.lua` (it is `remaps`) was ignored without a word; startup and
+  `:checkhealth noethervim` now name it.
 - **`nvim file` starts the file's language server.** One that Mason installed
   was found only by files opened later, or after `:edit`, and never with
   `vim.g.noethervim_auto_install = false`.

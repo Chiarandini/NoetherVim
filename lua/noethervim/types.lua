@@ -142,6 +142,6 @@
 ---@field snippets? noethervim.SnippetsConfig How NoetherVim's snippet defaults treat collections it does not ship. Single choices are made in the snippet picker (SearchLeader+cs) and kept in snippet-policy.json.
 ---@field snippets_disabled? noethervim.DisabledSnippet[] Deprecated. Converted into snippet-policy.json on the first start after upgrading, then no longer read; it can be deleted then.
 ---@field pick? noethervim.PickConfig Which engine opens each picker verb (files, grep, ...), and engines of your own. See |noethervim-pick|.
----@field keymaps? table<string, boolean> Key sets to switch off. `remaps = false` keeps every key whose Vim meaning NoetherVim changes (`;`, `s`, `n`, ... as Vim has it, while keeping NoetherVim's added keys; `lsp = false` skips the keys mapped when a language server attaches; `textobjects = false` skips the treesitter text objects, swaps and `]i` / `[i`.
+---@field keymaps? { remaps?: boolean, lsp?: boolean, textobjects?: boolean } Key sets to switch off. `remaps = false` keeps every key whose Vim meaning NoetherVim changes (`;`, `s`, `n`, ... as Vim has it, while keeping NoetherVim's added keys; `lsp = false` skips the keys mapped when a language server attaches; `textobjects = false` skips the treesitter text objects, swaps and `]i` / `[i`.
 
 return {}
