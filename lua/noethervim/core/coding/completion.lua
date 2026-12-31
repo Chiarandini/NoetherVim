@@ -45,7 +45,9 @@ return {
 					preset    = "none",
 					["<C-Space>"] = { "show", "show_documentation", "hide_documentation" },
 					["<C-e>"]     = { "hide", "fallback" },
-					["<C-y>"]     = { "accept", "fallback" },
+					-- With nothing selected, the first entry: "fallback" would be Vim's
+					-- <C-y>, which types the character above the cursor.
+					["<C-y>"]     = { "select_and_accept", "fallback" },
 					["<C-n>"]     = { "select_next", "fallback" },
 					["<C-p>"]     = { "select_prev", "fallback" },
 					["<C-b>"]     = { "scroll_documentation_up", "fallback" },
