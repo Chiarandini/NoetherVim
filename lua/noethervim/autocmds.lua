@@ -175,12 +175,14 @@ vim.api.nvim_create_autocmd("FileChangedShell", {
     local reason = vim.v.fcs_reason
     if reason == "deleted" then
       vim.b[ev.buf].noethervim_file_missing = true
+      vim.b[ev.buf].noethervim_out_of_sync = nil
       vim.cmd.redrawstatus()
     -- "conflict": the buffer has edits, so 'autoread' could not reload it.
     -- "changed": the buffer has none, but 'autoread' is off. Undoing the
     -- edits of a "conflict" lands in the same state by another road.
     elseif reason == "conflict" or reason == "changed" then
       vim.b[ev.buf].noethervim_out_of_sync = true
+      vim.b[ev.buf].noethervim_file_missing = nil -- it may have come back
       vim.cmd.redrawstatus()
     end
   end,

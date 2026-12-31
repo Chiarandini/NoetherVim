@@ -93,6 +93,11 @@ function cases.start()
   vim.cmd.checktime()
   vim.wait(1000, function() return false end)
   check("CHECKTIME", seen >= 1 and seen <= 2, "a file deleted from disk is not checked over and over", seen)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "mine" })
+  vim.fn.writefile({ "theirs" }, path)
+  vim.cmd.checktime()
+  check("FILE-BACK", vim.b.noethervim_out_of_sync and not vim.b.noethervim_file_missing,
+    "a deleted file that comes back is no longer called deleted", { vim.b.noethervim_out_of_sync, vim.b.noethervim_file_missing })
 end
 
 --- Every global mapping, by mode and key.
