@@ -165,9 +165,9 @@ you map in `after/ftplugin/<ft>.lua` is kept. A `FileType` or `LspAttach`
 autocmd in `lua/autocmds.lua` runs after NoetherVim's, so a key it maps
 replaces the distro's.
 
-Two kinds of key stay with their plugin: blink.cmp's completion keys in
-the command line and the terminal, changed through blink's
-`cmdline.keymap` and `term.keymap` opts, and keys a plugin maps in its own
+Two kinds of key stay with their plugin: blink.cmp's completion keys,
+changed through its `keymap`, `cmdline.keymap` and `term.keymap` opts
+(|noethervim-completion-custom|), and keys a plugin maps in its own
 buffers (Oil, the pickers, a merge conflict), changed through that
 plugin's opts.
 
@@ -2877,10 +2877,11 @@ Example: >lua
     return { completion = { style = "supertab" } }
 <
 The two philosophies people mostly go for are "supertab" and "snippet". The
-"navigate" is here mostly for users coming from older nvim-cmp configs. You
-can accept AI completion (Copilot/Codeium) using Tab in AI plugin's
-accept_word in your `lua/keymaps.lua` to shadow whichever preset you
-picked.
+"navigate" is here mostly for users coming from older nvim-cmp configs. To
+accept AI suggestions (Copilot, Codeium) with Tab under any of the three, put
+the AI plugin's accept first in blink's list for the key, as the Copilot
+recipe does:
+    https://nathanaelsrawley.com/noethervim/guides/recipes/
 
 Customizing individual keys: ~
                                            *noethervim-completion-custom*

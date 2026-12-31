@@ -1,9 +1,9 @@
 # Notable keybindings
 
 The [keybinding philosophy](../README.md#keybinding-philosophy) covers how the
-keyspace is organised, and `:help noethervim-keymaps` lists every binding the
-distribution sets. This page covers a handful of individual
-choices that are interesting to single out and make copiable.
+keyspace is organised, and `<Space>?` inside NoetherVim lists what is bound.
+This page covers a handful of individual choices that are interesting to single
+out and make copiable.
 
 Every snippet here is standalone. None of it depends on NoetherVim, and none of
 it depends on a plugin unless the entry says so.
@@ -22,19 +22,24 @@ because a movement that large is a jump, and jumps should be undoable.
 
 ```lua
 local function vline_move(key)
-  local n = vim.v.count
+  local n, keys = vim.v.count, nil
   if n > 5 then
-    return "m'" .. n .. key      -- set jump mark, then logical-line move
+    keys = "m'" .. n .. key      -- set jump mark, then logical-line move
   elseif n > 0 then
-    return n .. "g" .. key       -- counted visual-line move
+    keys = n .. "g" .. key       -- counted visual-line move
   else
-    return "g" .. key            -- single visual-line hop
+    keys = "g" .. key            -- single visual-line hop
   end
+  vim.api.nvim_feedkeys(keys, "ni", false)
 end
 
-vim.keymap.set("n", "j", function() return vline_move("j") end, { expr = true })
-vim.keymap.set("n", "k", function() return vline_move("k") end, { expr = true })
+vim.keymap.set("n", "j", function() vline_move("j") end)
+vim.keymap.set("n", "k", function() vline_move("k") end)
 ```
+
+This is a plain mapping that feeds the keys, rather than an `expr` mapping that
+returns them: Vim still applies the count you typed to what an `expr` mapping
+returns, so `3j` would run as `33gj`.
 
 The threshold of five is arbitrary and worth tuning. Set it to whatever number
 of lines you can cross without losing your place.
@@ -43,8 +48,8 @@ of lines you can cross without losing your place.
 
 After `/pattern`, `n` goes down. After `?pattern`, `n` goes up. This is
 consistent behaviour, but if you work on something else and then
-press `n` you often forget which key opened the search. This keymaps makes the direction
-of the key be a property of the key:
+press `n` you often forget which key opened the search. These two mappings make the
+direction a property of the key:
 
 ```lua
 vim.keymap.set({ "n", "x" }, "n",
@@ -142,7 +147,9 @@ own way out. This routes all of them through one key.
 
 ```lua
 vim.keymap.set({ "n", "x" }, "<Esc>", function()
-  vim.cmd.stopinsert()
+  -- What <Esc> does by itself: leave Visual mode, drop a pending count
+  local esc = vim.api.nvim_replace_termcodes("<Esc>", true, false, true)
+  vim.api.nvim_feedkeys(esc, "n", false)
   vim.cmd.noh()
 
   -- vim.lsp.util sets this on the source buffer to the float's winid
@@ -174,7 +181,7 @@ register:
 ```lua
 -- Transient edits should not cost you the register
 vim.keymap.set("n", "s", '"_s')     -- substitute char, keep the register
-vim.keymap.set("x", "p", '"_dP')    -- paste over a selection, keep the register
+vim.keymap.set("x", "p", "P")       -- paste over a selection, keep the register
 
 -- Explicit bridges, in both directions
 vim.keymap.set({ "n", "x" }, "<Leader>y", '"+y')
@@ -182,8 +189,11 @@ vim.keymap.set("n", "<Leader>Y", '"+yy')
 vim.keymap.set("n", "<Leader>p", '"+p')
 vim.keymap.set("n", "<Leader>P", '"+P')
 vim.keymap.set("x", "Y", '"+y')
-vim.keymap.set("x", "P", '"_d"+P')  -- clipboard in, both registers intact
+vim.keymap.set("x", "P", '"+P')     -- clipboard in, both registers intact
 ```
+
+Visual `P` is Neovim's own "paste and keep the register". The older idiom,
+`"_dP`, puts the text one column early when the selection ends the line.
 
 Visual `p` shows the difference most directly. Selecting a word and pasting
 over it normally moves the replaced text into the unnamed register, so pasting
@@ -200,8 +210,8 @@ vim.keymap.set({ "n", "x" }, ";", ":")
 
 The trade depends on how much you use `f{char}` with `;` to repeat: if you use
 it often, keep `;` and put `:` somewhere else. NoetherVim ships this mapping,
-since entering the commandline is one of the most common actions and making so making it as
-effortless as possible outweighs the default`;`. `:help noethervim-semicolon` gives the one-line revert.
+since entering the command line is one of the most common actions, and making it as
+effortless as possible outweighs the default `;`. `:help noethervim-semicolon` gives the one-line revert.
 
 ## The smaller ones
 
@@ -267,14 +277,16 @@ effortless as possible outweighs the default`;`. `:help noethervim-semicolon` gi
 - **Select mode**: letters replace the selection instead of running commands,
   `<Esc>` twice returns to normal, and `<C-a>` jumps past the end of what was
   selected. Select mode is where a snippet placeholder leaves you.
-- **J/K**: This one is probably the most controversial one on this list, but these bindings have
-  survived my config from the time they were added a few months into me getting into vim. In normal
-  mode, `J` maps to `j<c-e>` and `K` maps to `k<c-y>`. In normal-mode, `<c-e>` and `<c-y>` move the
-  buffer down/up while keeping your cursor position the same, so combining with `j` and `k` moves
-  both the cursor and the buffer. `K` is by default the hover key when inspecting code: I remapped it to `L` whose default behaviour is to go to the end of the line.
+- **`J` and `K`, not shipped**: these are from my own config, where they have survived since a few
+  months into my getting into vim. `J` is `gj<C-e>` and `K` is `gk<C-y>`: `<C-e>` and `<C-y>` scroll
+  the text under the cursor, so combined with `gj` and `gk` the cursor and the text move together.
+  They cost `J` (join lines) and `K` (hover, which I moved to `L`), so NoetherVim leaves all three as
+  Neovim has them.
+
 ## Everything else
 
-`:help noethervim-keymaps` is the full list, including the prefix namespaces
-and a table of every Vim default the distribution shadows. Inside a running
-Neovim, `<Space>?` shows the same thing read from live state, and `<CR>` on any
-line jumps to where that keymap is defined.
+`:help noethervim-keymaps` covers the prefix namespaces, and `:help
+noethervim-shadowed` lists the Vim defaults the distribution replaces, with how
+to get each one back. Inside a running Neovim, `<Space>?` lists the described
+keys active in the current buffer, and `<CR>` on any line jumps to where that
+keymap is defined.

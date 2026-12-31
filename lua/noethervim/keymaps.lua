@@ -46,6 +46,9 @@ map("i", "<C-=>",   "<C-r>=",     { desc = "expression register" })
 -- waiting (the rest of a macro, a `:normal` string, typing that outran a
 -- busy editor) belong after the motion; appended, they ran first, so a
 -- macro `jdd` deleted the line it started on and moved afterwards.
+--
+-- docs/notable-keybindings.md publishes a copy of this one, of Visual `p` and
+-- `P`, and of <Esc>: a fix here belongs there too.
 local function vline_move(key)
   return function()
     local n = vim.v.count

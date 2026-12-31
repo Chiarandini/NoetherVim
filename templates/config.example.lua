@@ -130,19 +130,10 @@ return {
     --
     -- AI completion (Copilot / Codeium / supermaven) is NOT bundled -- each
     -- needs an account or API key, so the distro does not pick one for you.
-    -- When you add one, bind its accept-word action to Tab inside
-    -- lua/keymaps.lua AFTER blink loads; it will shadow whatever the
-    -- chosen style does for Tab. Full spec + keymap in
-    -- docs/user-config-examples.md. Minimal sketch:
-    --
-    --     vim.keymap.set("i", "<Tab>", function()
-    --       if require("copilot.suggestion").is_visible() then
-    --         require("copilot.suggestion").accept_word()
-    --       else
-    --         -- fall through to blink / luasnip
-    --         vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "n", false)
-    --       end
-    --     end, { desc = "ai accept / completion" })
+    -- When you add one, put its accept action first in blink.cmp's list for
+    -- Tab, in lua/plugins/; a Tab mapping in lua/keymaps.lua loses to the menu
+    -- under "supertab" and "navigate". docs/user-config-examples.md has the
+    -- whole spec for Copilot.
     --
     -- Bracket insertion after accept is owned by blink (completion.accept.auto_brackets,
     -- already on); the standalone autopair plugin (nvim-autopairs) handles

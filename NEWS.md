@@ -55,6 +55,10 @@ where they are listed.
   at one commit.** A spec of yours that names `folke/which-key.nvim` used to
   break the install. It now works and keeps the fork's code; add
   `commit = false` to it for upstream's.
+- **The recipe that gives Tab to an AI plugin has changed.** The old one, a
+  mapping in `lua/keymaps.lua`, lost to the completion menu with
+  `completion.style` set to `"supertab"` or `"navigate"`. The new one works
+  with all three: see the Copilot entry in `docs/user-config-examples.md`.
 - **`nvim file` starts the file's language server.** One that Mason installed
   was found only by files opened later, or after `:edit`, and never with
   `vim.g.noethervim_auto_install = false`.

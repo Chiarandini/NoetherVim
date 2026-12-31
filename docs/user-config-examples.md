@@ -59,9 +59,9 @@ Inline AI suggestions. Not shipped as a bundle, and not planned as one:
 every option in this space needs an account, a subscription, or an API
 key, so the distribution would be picking a vendor on your behalf.
 
-The one thing worth getting right is the `<Tab>` handover. Bind it in
-`lua/keymaps.lua` rather than in the spec, so it runs after blink
-has installed whichever `completion.style` you chose and shadows it.
+The one thing worth getting right is the `<Tab>` handover. blink owns the key
+in Insert mode, so the suggestion goes first in blink's list for it; whatever
+your `completion.style` does with `<Tab>` follows when no suggestion shows.
 
 ```lua
 -- ~/.config/nvim/lua/plugins/copilot.lua
@@ -74,19 +74,18 @@ return {
             panel      = { enabled = false },
         },
     },
+    {
+        "saghen/blink.cmp",
+        opts = function(_, opts)
+            table.insert(opts.keymap["<Tab>"], 1, function()
+                local ok, suggestion = pcall(require, "copilot.suggestion")
+                if not (ok and suggestion.is_visible()) then return end
+                vim.schedule(suggestion.accept_word)
+                return true
+            end)
+        end,
+    },
 }
-```
-
-```lua
--- ~/.config/nvim/lua/keymaps.lua
-vim.keymap.set("i", "<Tab>", function()
-    local ok, suggestion = pcall(require, "copilot.suggestion")
-    if ok and suggestion.is_visible() then
-        suggestion.accept_word()
-    else
-        vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "n", false)
-    end
-end, { desc = "ai accept / completion" })
 ```
 
 Substitute `supermaven-inc/supermaven-nvim` or `Exafunction/codeium.nvim`
@@ -111,6 +110,9 @@ return {
     },
 }
 ```
+
+`<leader>j` takes the place of NoetherVim's "jump back into the snippet under
+the cursor"; pick another key if you use that one.
 
 Leave `noethervim.bundles.navigation.flash` commented out in `init.lua`
 if you use this, so the two do not both claim `f` / `t`.
@@ -171,7 +173,7 @@ The picker comes from oil-extras, which NoetherVim installs alongside Oil
 the override is a keymap and a call:
 
 ```lua
--- ~/.config/nvim/lua/plugins/oil-fuzzy.lua
+-- ~/.config/nvim/lua/autocmds.lua
 vim.api.nvim_create_autocmd("FileType", {
     pattern = "oil",
     callback = function(args)
