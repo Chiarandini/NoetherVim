@@ -72,6 +72,12 @@ function cases.start()
   ui_enter()
   local list = unexpected()
   check("START", #list == 0, "a start with no user files says nothing", list)
+
+  -- The tab bar, as the first draw has it.
+  for i = 1, 12 do vim.cmd.tabnew("some-file-" .. i .. ".txt") end
+  local bar = vim.api.nvim_eval_statusline(vim.o.tabline, { use_tabline = true, maxwidth = 200 }).str
+  check("BAR-TABS", bar:find("‹", 1, true) and bar:find("13 tabs", 1, true), "tabs that do not fit are counted", bar)
+  vim.cmd("silent! tabonly!")
 end
 
 --- Every global mapping, by mode and key.

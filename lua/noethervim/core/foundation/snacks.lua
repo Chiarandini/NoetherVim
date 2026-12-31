@@ -643,6 +643,36 @@ return {
 		{ "<c-s-f>",   function() Snacks.picker.command_history() end, mode = { "c" }, desc = "command history" },
 		-- find [b]uffer
 		pick(SearchLeader .. "fb", "buffers", { args = { title = "Buffers" }, desc = "[f]ind [b]uffer" }),
+		-- find [T]ab
+		{ SearchLeader .. "fT", function()
+			local items = {}
+			for i, tab in ipairs(require("noethervim.tabs").list()) do
+				local win = vim.api.nvim_tabpage_get_win(tab.tabpage)
+				items[i] = {
+					text = tab.nr .. " " .. tab.label,
+					tab = tab,
+					buf = vim.api.nvim_win_get_buf(win),
+					pos = vim.api.nvim_win_get_cursor(win),
+				}
+			end
+			Snacks.picker({
+				title = "Tabs",
+				items = items,
+				preview = "file",
+				format = function(item)
+					return {
+						{ item.tab.current and "▸ " or "  ", "SnacksPickerLabel" },
+						{ ("%2d  "):format(item.tab.nr), "SnacksPickerIdx" },
+						{ item.tab.label },
+						{ item.tab.modified and " ●" or "", "DiagnosticWarn" },
+					}
+				end,
+				confirm = function(picker, item)
+					picker:close()
+					if item then require("noethervim.tabs").go(item.tab.tabpage) end
+				end,
+			})
+		end, desc = "[f]ind [T]ab" },
 		-- find [m]ark
 		{ SearchLeader .. "fm", function() Snacks.picker.marks({ title = "Marks" })    end, desc = "[f]ind [m]ark" },
 		-- find [h]elp

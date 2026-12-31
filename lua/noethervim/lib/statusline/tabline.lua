@@ -2,6 +2,7 @@
 
 local ctx = require("noethervim.lib.statusline.context")
 local utils = require("heirline.utils")
+local tabs = require("noethervim.tabs")
 
 local M = {}
 
@@ -50,19 +51,9 @@ local TabLineOffset = {
   end,
 }
 
---- Check whether any buffer visible in a tabpage has unsaved changes.
-local function tab_modified(tabpage)
-  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tabpage)) do
-    if vim.bo[vim.api.nvim_win_get_buf(win)].modified then
-      return true
-    end
-  end
-  return false
-end
-
 local TablineModified = {
   condition = function(self)
-    return tab_modified(self.tabpage)
+    return tabs.modified(self.tabpage)
   end,
   provider = function()
     return require("noethervim.statusline").get_tab_modified_indicator()
@@ -89,30 +80,6 @@ local TablineCloseButton = {
   end,
 }
 
---- Resolve the display name for a tab's focused buffer.
---- Returns project_name, filename (project_name may be nil).
-local function tab_display_name(tabpage)
-  local filename = vim.api.nvim_buf_get_name(
-    vim.api.nvim_win_get_buf(vim.api.nvim_tabpage_get_win(tabpage)))
-
-  if filename == "" then
-    return nil, "[No Name]"
-  end
-
-  local ok, expanded = pcall(vim.fn.expand, filename)
-  if not ok or expanded == "" then
-    return nil, vim.fn.fnamemodify(filename, ":t")
-  end
-
-  local git_root = ctx.cached_git_root(vim.fn.fnamemodify(expanded --[[@as string]], ":h"))
-  if git_root == "" then
-    return nil, vim.fn.fnamemodify(filename, ":t")
-  end
-
-  local project = git_root:match("[^/]+$") or git_root
-  return project, vim.fn.fnamemodify(filename, ":t")
-end
-
 local Tab = utils.surround({ "", "" }, function(self)
   if self.is_active then
     return ctx.colors.light_gray
@@ -123,7 +90,7 @@ end, {
   TablineFileIcon,
   {
     init = function(self)
-      self.project, self.filename = tab_display_name(self.tabpage)
+      self.project, self.filename = tabs.name(self.tabpage)
     end,
     -- Flexible: degrade from "project: file" → "file" as space shrinks.
     flexible = ctx.priority.mid,
@@ -186,9 +153,9 @@ local visible = { lo = 1, hi = 0, total = 0 }
 --- separators, an icon and a space, the label, the close button, and a
 --- modified glyph when it applies.
 local function tab_width(tabpage)
-  local project, filename = tab_display_name(tabpage)
+  local project, filename = tabs.name(tabpage)
   local label = project and (project .. ": " .. filename) or filename
-  return vim.fn.strdisplaywidth(label) + 8 + (tab_modified(tabpage) and 2 or 0)
+  return vim.fn.strdisplaywidth(label) + 8 + (tabs.modified(tabpage) and 2 or 0)
 end
 
 --- The widest window of tabs around `active` that fits in `budget` columns.
@@ -211,13 +178,19 @@ local function fit_window(tabpages, active, budget)
   return lo, hi
 end
 
---- Marker for tabs scrolled off one side. Carries the count, because "there
+--- Marker for tabs scrolled off one side; a click lists them. Carries the count, because "there
 --- is more" and "there are nine more" are different situations.
 local function overflow(side)
   return {
     condition = function()
       return side == "left" and visible.lo > 1 or side == "right" and visible.hi < visible.total
     end,
+    on_click = {
+      name = "heirline_tabs_" .. side,
+      callback = function()
+        if side == "left" then tabs.menu(1, visible.lo - 1) else tabs.menu(visible.hi + 1) end
+      end,
+    },
     provider = function()
       local n = side == "left" and (visible.lo - 1) or (visible.total - visible.hi)
       return side == "left" and (" ‹" .. n .. " ") or (" " .. n .. "› ")
@@ -228,13 +201,28 @@ local function overflow(side)
   }
 end
 
+local function all_label(total) return " " .. total .. " tabs ▾ " end
+
+--- With tabs left out, a button that lists every one.
+local AllTabs = {
+  condition = function() return visible.hi - visible.lo + 1 < visible.total end,
+  provider = function() return all_label(visible.total) end,
+  on_click = { name = "heirline_tabs_all", callback = function() tabs.menu() end },
+  hl = function() return { fg = ctx.colors.text_gray, bg = ctx.colors.default_gray } end,
+}
+
 --- Settle which tabs are drawn. Before the bar's parts are, since the left
 --- marker comes ahead of the tabs it counts.
 local function settle()
   local tabpages = vim.api.nvim_list_tabpages()
   local active = vim.api.nvim_tabpage_get_number(0)
-  -- Leave room for the overflow markers.
-  local lo, hi = fit_window(tabpages, active, math.max(vim.o.columns - 12, 20))
+  -- Leave room for the overflow markers, and for the button when it shows.
+  local budget = vim.o.columns - 12
+  local lo, hi = fit_window(tabpages, active, math.max(budget, 20))
+  if hi - lo + 1 < #tabpages then
+    local button = vim.fn.strdisplaywidth(all_label(#tabpages))
+    lo, hi = fit_window(tabpages, active, math.max(budget - button, 20))
+  end
   visible.lo, visible.hi, visible.total = lo, hi, #tabpages
 end
 
@@ -279,6 +267,7 @@ M.TabPages = {
   TabList,
   overflow("right"),
   TablineFill,
+  AllTabs,
 }
 
 return M

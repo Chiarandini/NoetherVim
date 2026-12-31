@@ -64,6 +64,7 @@ under SearchLeader, because none of it changes anything.
     `<Space>fp`   find a file in the project
     `<Space>fo`   recently opened files
     `<Space>fb`   switch between open buffers
+    `<Space>fT`   switch between open tabs
     `<Space>gg`   grep this directory for text
     `<Space>gp`   grep the project
     `<Space>/`    fuzzy search inside this buffer

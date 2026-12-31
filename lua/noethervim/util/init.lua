@@ -306,4 +306,17 @@ function M.run_kept_undo(buf)
   end)
 end
 
+-- Cache git root lookups by directory path: finddir(".git/..") is a
+-- synchronous filesystem walk that fires on every statusline redraw.
+local _git_root_cache = {}
+--- The directory above `path` that holds .git, or "".
+---@param path string
+---@return string
+function M.cached_git_root(path)
+  if _git_root_cache[path] == nil then
+    _git_root_cache[path] = vim.fn.finddir(".git/..", path .. ";")
+  end
+  return _git_root_cache[path]
+end
+
 return M

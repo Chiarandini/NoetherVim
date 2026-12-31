@@ -153,15 +153,7 @@ function M.joined_counters(specs)
   return out
 end
 
--- Cache git root lookups by directory path: finddir(".git/..") is a
--- synchronous filesystem walk that fires on every statusline redraw.
-local _git_root_cache = {}
-function M.cached_git_root(path)
-  if _git_root_cache[path] == nil then
-    _git_root_cache[path] = vim.fn.finddir(".git/..", path .. ";")
-  end
-  return _git_root_cache[path]
-end
+M.cached_git_root = require("noethervim.util").cached_git_root
 
 -- ── Mode-aware statusline background ──────────────────────────────
 -- The bottom statusline shifts from default_gray (normal-ish modes) to

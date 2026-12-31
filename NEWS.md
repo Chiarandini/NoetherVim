@@ -17,6 +17,9 @@ read that as `lua/<file>`.
     vim.keymap.set("n", "<C-w>s" .. k, "<C-w>B" .. k, { remap = true })
   end
   ```
+- **Tabs that do not fit are a click away.** `‹2`, `3›` and a button with the
+  number of tabs each open a menu of them. SearchLeader+`fT` is a picker over
+  every tab.
 - **The clipboard keys use the `+` register** (`<Leader>y`, `<Leader>p`,
   Visual `Y` and `P`, Insert `<C-v>`, command-line `<C-y>`). On Linux they
   used `*`, the primary selection, so what you copied in a browser was not

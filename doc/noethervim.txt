@@ -2621,11 +2621,17 @@ its focused buffer's file icon, `project: filename` label (derived from
 git root), and a `●` modified indicator. Tabs have per-tab close
 buttons and shrink gracefully when many tabs are open.
 
+When they do not all fit, `‹2` and `3›` count the tabs left out on either
+side, and a button at the right gives the number of tabs in all. Clicking
+one opens a menu of those tabs: click one, or move with `j` and `k` and
+press <CR>.
+
 Tab management keymaps: ~
     `+`                 Open a new tab on an empty scratch buffer
     `<C-w><A-h>`        Move current tab left
     `<C-w><A-l>`        Move current tab right
     `[t` / `]t`         Previous / next tab
+    SearchLeader+fT   Pick a tab from a list, with a preview
     `>t` / `<t`         Move current tab right / left
 
                                               *noethervim-tabline-bufferline*
