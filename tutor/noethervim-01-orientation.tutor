@@ -33,7 +33,7 @@ buffer: a header and a short menu, each row showing the key that runs it.
 
     `f`   find a file          `o`   recent files
     `i`   new file, insert     `e`   new file, normal
-    `r`   restore last session `s`   pick a session
+    `r`   restore last session `.`   browse this directory
     `c`   open your init.lua   `q`   quit
 
 The session rows are the ones worth knowing early. NoetherVim remembers

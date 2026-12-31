@@ -238,7 +238,7 @@ Add your own words by pressing `zg` on one in normal mode. In `.tex` buffers
 `zg` understands the accent: on `Poincar\'e` it writes the decoded *Poincaré*
 to your spell file rather than the fragment the cursor is sitting on. `zw` and
 `z=` are accent-aware in the same way. You can also edit
-`~/.local/share/nvim/site/spell/en.utf-8.add` directly.
+`~/.config/nvim/spell/en.utf-8.add` directly.
 
 The `:NoetherTexAccent*` commands cover the rest: `Add`, `MarkWrong`,
 `Suggest` for corrections, `Diagnostic` to control whether accent findings

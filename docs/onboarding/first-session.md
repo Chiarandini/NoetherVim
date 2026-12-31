@@ -14,9 +14,9 @@ If you are here primarily for LaTeX, do this page first for the general layout, 
 ## Before you start: minimal Vim literacy
 
 You do not need to master Vim first, a surface-level knowledge is enough to edit and the which-key
-panel in step 2 names the keys as you go. Steps 5 and 6 write configuration out from templates so no
-need to be familiar with the architecture. See [what this did not teach
-you](#what-this-did-not-teach-you) for a list what that path skips.
+panel (step 3) names the keys as you go. Creating a configuration file and enabling a bundle write
+from templates, so there is no need to be familiar with the architecture. See [what this did not teach
+you](#what-this-did-not-teach-you) for a list of what that path skips.
 
 If modes, `hjkl` and `:w` mean nothing to you yet, four resources are worth
 keeping open the first week:
@@ -43,10 +43,10 @@ If you hit a command you do not know, `:help <thing>` almost always has an
 answer. Neovim's help system is one of the most reliable pieces of
 documentation in the ecosystem.
 
-The Noethervim bundle `practice.training` adds three games, each behind its own
+The NoetherVim bundle `practice.training` adds three games, each behind its own
 command to practice vim basics. For our purposes, the game that matters is `:VimBeGood` which gamifies going over vim for
 motions. Furthermore, `practice.hardtime` warns on, or blocks, repeated `hjkl` and other low-value
-motions. Step 6 enables either one.
+motions. [Enable a bundle](#7-enable-a-bundle), below, switches either one on.
 
 ## 1. Open a file
 
@@ -61,17 +61,17 @@ language with a server available, the LSP, completion, treesitter, formatting
 and diagnostics attach on their own. If the server or parser is not installed
 yet, which is normal on a fresh install, it is installed for you.
 
-### 2. Prose files and code files behave differently
+## 2. Prose files and code files behave differently
 
+Open (or create) a `.md` or `.tex` file and press `<C-w>Bf`. A pencil appears at the right of the
+statusline: this buffer has the _writing_ filetype profile. The same keys hide the icon again.
 
-
-Open (or create) a `.md` or `.tex` file. Press the following key combination: `<c-w>Bf`. In the statusline on the bottom right, there should have appeared a pencil. This show that Noethervim has loaded the _writing_ filetype-profile.
-
-In the writing profile, Lines soft-wrap at the window edge, with `↳` marking each continuation row
+In the writing profile, lines soft-wrap at the window edge, with `↳` marking each continuation row
 so a wrapped line is never mistaken for a new one. Spellcheck is on, and `<C-l>` in insert mode
 fixes the last misspelling. Typing past column 100 breaks the line for you.
 
-Now, open a `.lua`, `.py`, or any programming filetype. The icon should change to the `code` icon, showing the programming filetype profile has been automatically enabled. In this profile, lines run off the right
+Now open a `.lua`, `.py`, or any programming file. The icon changes to the one for the _code_
+profile, which NoetherVim picked for this buffer by itself. In this profile, lines run off the right
 edge rather than wrapping, `›` marks where one continues past the edge, tabs
 and trailing spaces are drawn, and nothing reflows as you type (in
 code a line break is syntax).
@@ -83,8 +83,8 @@ a certain setting per-buffer, there are keybindings that allow for that (ex.
 Some filetypes are in neither: JSON, YAML, help pages, Oil, terminals.
 They keep whatever their own plugins set.
 
-
 ## 3. Discovering keybindings: press a prefix and wait
+
 Press `<Space>` and stop. After a moment a which-key panel lists everything
 available under it. Press `f` and the panel narrows to the file pickers. Press
 `<Esc>` to back out.
@@ -94,7 +94,7 @@ Now try the same with `<Leader>` (`\` by default), with `[`, and with `<C-w>`.
 Each prefix owns one kind of action, so instead of remembering individual keys, you remember which prefix owns the
 thing you want and read the panel. `<Space>` searches for something,
 `<Leader>` acts on the editor, `[` and `]` move backwards and forwards through
-lists, `[o` and `]o` enabled/disable options, and `<C-w>` manipulates windows. The full table is in [keybinding
+lists, `[o` and `]o` switch options on and off, and `<C-w>` manipulates windows. The full table is in [keybinding
 philosophy](../../README.md#keybinding-philosophy).
 
 This page moves on after naming the prefixes. To drill them instead, run
@@ -130,11 +130,13 @@ configured out of the box.
   yanks the full path, and there are pickers to find and grep inside the
   directory you are looking at.
 
-`q` does NOT the float since it is a buffer where editing is expected, but if you want `q` to close
-an oil buffer set `q_close = { oil = true }` in `config.lua` (see `:help noethervim-q-close`)
+`q` does not close Oil, since the listing is a buffer you edit; `<C-w>q` or `:q` does. If you want
+`q` to close it, set `q_close = { oil = true }` in `lua/config.lua`, the file the next step creates
+(see `:help noethervim-q-close`).
 
-Note Oil replaces Neovim's default navigation buffer (that includes overriding `:e .`). Disable the
-plugin your user files if you want the default (see the FAQ `Can I disable a plugin from core or a bundle?`).
+Note that Oil replaces Neovim's default file browser, `:e .` included. If you want the default,
+disable the plugin in your own files (`:help noethervim-faq`, "Can I disable a plugin from core or a
+bundle?").
 
 ## 6. Create your configuration file
 
@@ -147,15 +149,15 @@ so it changes nothing yet.
 Read it top to bottom. It is the complete list of what NoetherVim lets you
 change about its own behaviour: colorscheme, statusline shape, the Tab-key
 philosophy for completion, which filetypes count as writing, what a bare `q`
-closes. Uncomment anything you want to change (note `<c-/>` in normal mode is the default
-uncomment key, mirroring Neovim's default `gcc`)
+closes. Uncomment anything you want to change (`<C-/>` in normal mode comments and
+uncomments a line, like Neovim's own `gcc`).
 
 The file is typed: with the `---@type noethervim.UserConfig` line at the top,
 `<C-Space>` inside the table completes key names and shows documentation for
 each, and typos get flagged.
 
-Your `init.lua` is a separate file holding all the bootstrap information. `<Leader>i` opens it from anywhere (this bounds to Neovim's own
-`:e $MYVIMRC`, so the plain command works too).
+Your `init.lua` is a separate file holding all the bootstrap information. `<Leader>i` opens it from
+anywhere, as does Neovim's own `:e $MYVIMRC`.
 
 ## 7. Enable a bundle
 
@@ -187,8 +189,9 @@ rather than meeting later as a bug.
 ## 9. Find the rest of the commands
 
 Run `:NoetherVim` with no arguments. It prints every subcommand with a
-one-line description in a pop-up (to see the pop-up for longer, press `<space>fn` for \[f\]ind
-\[n\]otification and press `<cr>` on the Noethervim notification), and `<Tab>` after `:NoetherVim ` completes them
+one-line description in a pop-up, and `<Tab>` after `:NoetherVim ` completes them. To read the pop-up
+for longer, press `<Space>fn` (\[f\]ind \[n\]otification) and then `<CR>` on the NoetherVim
+notification.
 
 You have already used three commands behind their keymaps: `templates` (`<Space>ct`),
 `bundles` (`<Space>cb`) and `keymap-guide` (`<Space>?`). The rest browse the
@@ -204,7 +207,7 @@ four questions without leaving the editor: *what is bound* (`<Space>?`), *what
 can I turn on* (`<Space>cb`), *what else can this do* (`:NoetherVim`), and *is
 anything wrong* (`:checkhealth noethervim`).
 
-For a full overview of Noethervim, see `:help noethervim`
+For a full overview of NoetherVim, see `:help noethervim`
 
 ## What this did not teach you
 
@@ -231,11 +234,11 @@ For a full overview of Noethervim, see `:help noethervim`
 - To tell whether a problem is yours or the distribution's, start with
   `NOETHERVIM_NO_USER=1 nvim`, which runs nothing from your config
   directory except `init.lua` itself.
-- `:Lazy` shows plugin status and load times. A bundle enabled in step 6 that
+- `:Lazy` shows plugin status and load times. A bundle you enabled that
   never installed will be visible there.
 - `:messages` holds anything that scrolled past during startup. Errors often
   appear there and nowhere else.
-- If there is a behaviour that you are not expecting to happen and can't find or grep it's location,
+- If there is a behaviour that you are not expecting to happen and can't find or grep its location,
   check the `config.lua` file to see if you set it there.
 
 ## Where to go next

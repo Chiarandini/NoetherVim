@@ -2,7 +2,8 @@
 
 Breaking and behavior changes, newest first, each with what to do about it.
 During the alpha, changes land without deprecation periods; this file is
-where they are listed.
+where they are listed. Entries before 2026-12-19 write `lua/user/<file>`:
+read that as `lua/<file>`.
 
 ## 2026-12-30
 
@@ -154,7 +155,7 @@ where they are listed.
   and every switch in the snippet picker (SearchLeader+cs) is written to
   `snippet-policy.json` in your config directory, one line per choice, so
   it travels with your config. The first start converts what you had,
-  once: `snippets_disabled` in `lua/user/config.lua`, the choices the
+  once: `snippets_disabled` in your config file, the choices the
   picker kept per machine, and NoetherVim-tex's `snippets = { conventions,
   acronyms }` option. A notice says what moved; delete `snippets_disabled`
   and that option afterwards, since neither is read again. The picker's
@@ -166,7 +167,7 @@ where they are listed.
   are, and their autosnippets held back everywhere, since those fire as
   you type. The collections view (`<A-c>` in the picker) switches either
   for one plugin; `snippets = { third_party = { ... } }` in
-  `lua/user/config.lua` switches the defaults off. A `from_vscode.lazy_load()`
+  `lua/config.lua` switches the defaults off. A `from_vscode.lazy_load()`
   you added for friendly-snippets can go.
 - **Your snippets win on Tab, whatever priority a plugin sets.** A snippet
   of yours with an explicit `priority` below 1000 used to lose to

@@ -117,8 +117,8 @@ Jump to a label, through the tag stack: ___
     `<C-S-c>`    insert mode: a citation from your `.bib` file
     `@`          at the start of a line above `\begin{document}`, complete
                a preamble fragment
-    `.`          on a line of its own in a `.tex` file, complete an image
-               from `./images/` into a full figure block
+    `{`          after `\includegraphics`, `\incfig` or `\import`: complete
+               the name of a figure file
 
 `<S-CR>` needs a terminal that sends it distinctly from `<CR>`; kitty,
 WezTerm, Ghostty and most GUIs do, Apple Terminal does not.

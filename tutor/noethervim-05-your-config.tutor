@@ -44,7 +44,7 @@ Press `<Space>ct`, or run:
     :NoetherVim templates
 ~~~
 
-Highlight `lua/config.example.lua` and press `<C-y>`. A diff appears
+Highlight `lua/config.lua` and press `<C-y>`. A diff appears
 showing exactly what is about to be written; `y` or `<CR>` accepts, `n`
 rejects, `q` cancels. Nothing is written before you agree to it.
 
