@@ -239,6 +239,7 @@ local function diff_targets()
   local root = effective_root()
   if not root then return targets end
 
+  -- Only a file that one of yours can change has another side to show.
   local modules = {}
   for name in pairs(HOOKS) do
     if not seen[name] then
@@ -246,15 +247,10 @@ local function diff_targets()
       modules[#modules + 1] = name
     end
   end
-  for _, dir in ipairs({
-    root .. "/lua/noethervim",
-    root .. "/after/lsp",
-  }) do
-    for _, mod in ipairs(scan_lua_modules(dir)) do
-      if mod ~= "init" and not seen[mod] then
-        seen[mod] = true
-        modules[#modules + 1] = mod
-      end
+  for _, mod in ipairs(scan_lua_modules(root .. "/after/lsp")) do
+    if not seen[mod] then
+      seen[mod] = true
+      modules[#modules + 1] = mod
     end
   end
   local util = require("noethervim.util")

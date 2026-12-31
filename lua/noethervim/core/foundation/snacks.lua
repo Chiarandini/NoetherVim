@@ -693,11 +693,7 @@ return {
 		-- Personal/filetype-specific shortcuts belong in lua/plugins/.
 		-- `p` reserved for project scope; use `L` for Lazy plugin list.
 		{ SearchLeader .. "cL", function() Snacks.picker.lazy({ title = "Lazy Plugins" }) end,                                                             desc = "[L]azy plugins" },
-		{ SearchLeader .. "cu", function()
-			local dir = vim.fn.stdpath("config") .. "/lua/"
-			if not vim.uv.fs_stat(dir) then return vim.notify("No user config yet -- create lua/ in your config dir", vim.log.levels.WARN) end
-			Snacks.picker.files({ cwd = dir, title = "User Settings" })
-		end, desc = "[u]ser settings" },
+		{ SearchLeader .. "cu", "<cmd>NoetherVim user<cr>", desc = "[u]ser settings" },
 		{ SearchLeader .. "cc", function()
 			Snacks.picker.files({ cwd = vim.fn.stdpath("config"), title = "Config Directory" })
 		end, desc = "[c]onfig directory" },

@@ -91,6 +91,8 @@ where they are listed.
 - **`:NoetherVim bundles` finds a bundle whose name has a hyphen**
   (`web-dev`, `c-cpp`): it added a second import line for one that was only
   commented out, and could not switch one off.
+- **Gone from `:NoetherVim`:** `debug-keymaps` (`where` and `diff keymaps`
+  answer it) and `snippets off` (`snippets changed`).
 - **To undo an update**, see "Updating" in the README.
 
 ## 2026-12-27

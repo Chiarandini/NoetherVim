@@ -652,8 +652,6 @@ local function card(s, F)
   return b.result()
 end
 
-M._card = function(s, F) return card(s, F) end
-
 local function collection_items(origin)
   local items = {}
   for _, c in ipairs(ordered(sd().collections({ win = origin }, { counts = true }))) do

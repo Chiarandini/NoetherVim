@@ -8,7 +8,6 @@
 --- over a value NoetherVim or Neovim set, or nobody did:
 ---
 ---   o(name, value)               a global option
----   map(mode, lhs, rhs, opts)    a global mapping
 ---   command(name, fn, opts)      a user command
 ---   setlocal(buf, name, value)   a buffer or window option for a buffer
 ---
@@ -150,9 +149,6 @@ local function apply(item)
   elseif item.kind == "o" then
     vim.o[item.name] = item.value
     M.owned.o[item.name] = item.record
-  elseif item.kind == "map" then
-    vim.keymap.set(item.mode, item.lhs, item.rhs, item.opts)
-    own(item.record)
   elseif item.kind == "command" then
     vim.api.nvim_create_user_command(item.name, item.fn, item.opts or {})
     M.owned.command[item.name] = item.record
@@ -301,30 +297,6 @@ function M.note_map(rec, m)
     table.insert(M.yielded, rec)
   else
     own(rec)
-  end
-end
-
---- Map `lhs` globally unless a mapping of yours (or another plugin's) is
---- already there. Neovim's default mappings are replaced as usual.
----@param modes string|string[]
----@param lhs string
----@param rhs string|function
----@param opts? table vim.keymap.set options
----@param meta? { owner?: string, source?: string }
-function M.map(modes, lhs, rhs, opts, meta)
-  opts = opts or {}
-  assert(not (opts.buffer or opts.buf), "default.map is for global mappings")
-  local src = meta and meta.source or caller()
-  local list = (type(modes) == "table" and modes or { modes }) --[[@as string[] ]]
-  for _, mode in ipairs(list) do
-    local rec = record("map", lhs, { mode = mode, source = src, desc = opts.desc })
-    if meta and meta.owner then rec.plugin = meta.owner end
-    local m = M.blocking(mode, lhs)
-    if m then
-      M.note_map(rec, m)
-    else
-      enqueue({ kind = "map", mode = mode, lhs = lhs, rhs = rhs, opts = opts, record = rec })
-    end
   end
 end
 

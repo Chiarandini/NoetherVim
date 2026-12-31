@@ -298,12 +298,6 @@ function M.shown(id)
 end
 
 ---@param id string
----@param on boolean
-function M.set_shown(id, on)
-  _shown[id] = on
-end
-
----@param id string
 function M.toggle(id)
   _shown[id] = not M.shown(id)
 end

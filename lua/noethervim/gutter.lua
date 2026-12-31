@@ -31,17 +31,6 @@ local M = {}
 ---                     single-click dispatch still fires first
 ---@field mods string    one character per modifier held, spaces otherwise
 
----@type table[]
-local handlers = {}
-
---- Register a handler for signs whose name matches `pattern`, beside the
---- `gutter` section of NoetherVim's spec.
----@param pattern string  Lua pattern matched against the sign name
----@param fn fun(ctx: noethervim.GutterClick)
-function M.register(pattern, fn)
-  table.insert(handlers, { pattern, fn })
-end
-
 --- The sign a reader can actually see on `lnum`: the highest-priority one.
 ---
 --- Legacy signs only. The extmark signs gitsigns and |vim.diagnostic| place
@@ -76,13 +65,9 @@ function M.on_click(_, clicks, button, mods)
   local buf = vim.api.nvim_win_get_buf(pos.winid)
   local sign = drawn_sign(buf, pos.line)
   if not sign then return end
-  local all = vim.deepcopy(handlers)
   for pattern, fn in pairs(require("noethervim")._host.gutter or {}) do
-    if fn then table.insert(all, { pattern, fn }) end
-  end
-  for _, handler in ipairs(all) do
-    if sign.name:match(handler[1]) then
-      return handler[2]({
+    if fn and sign.name:match(pattern) then
+      return fn({
         buf    = buf,
         win    = pos.winid,
         line   = pos.line,

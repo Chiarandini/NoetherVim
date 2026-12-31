@@ -164,7 +164,6 @@ local function hint_footer(hints)
   return footer
 end
 
-M.noethervim_root = noethervim_root
 M.effective_root = effective_root
 M.user_dir = user_dir
 M.HOOKS = HOOKS

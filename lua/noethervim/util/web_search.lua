@@ -2,9 +2,6 @@
 -- Command:  :Search [<engine>] <query>   (engines: see search_engines table)
 --           :Search set <engine>          (set the default engine)
 --           :Search ?  |  :Search set     (report the current engine)
--- Lua API:  M.search_diagnostic_under_cursor(), M.search_selected_text(), M.open_plugin_repo()
-
-local M = {}
 
 local search_engines = {
   duckduckgo   = "https://duckduckgo.com/?q=%s",
@@ -152,39 +149,3 @@ require("noethervim.default").command("Search", search_cmd, {
   complete = search_complete,
   desc = "web search ([engine|set|?] query)",
 })
-
--- ──────────────────────────────────────────────────────────────
---  Lua API
--- ──────────────────────────────────────────────────────────────
-
-function M.search_diagnostic_under_cursor()
-  local diags = vim.diagnostic.get(0, { lnum = vim.fn.line(".") - 1 })
-  if #diags == 0 then
-    vim.notify("No diagnostic under cursor", vim.log.levels.INFO, { title = "Web Search" })
-    return
-  end
-  local q = diags[1].message .. " " .. (vim.bo.filetype ~= "" and vim.bo.filetype or vim.fn.expand("%:e"))
-  web_search(q)
-end
-
-function M.search_selected_text()
-  vim.cmd('silent normal! "xy')
-  local text = vim.fn.getreg("x")
-  if text == "" then
-    vim.notify("No text selected", vim.log.levels.WARN, { title = "Web Search" })
-    return
-  end
-  web_search(text:gsub("[\n\t]+", " "):gsub("%s+", " "))
-end
-
-function M.open_plugin_repo()
-  local word = vim.fn.expand("<cWORD>")
-  local repo = word:match('([^"%s]+/[^"%s]+)')
-  if repo then
-    open_url("https://github.com/" .. repo)
-  else
-    vim.notify("Not a GitHub repo name", vim.log.levels.WARN, { title = "Plugin Repo" })
-  end
-end
-
-return M

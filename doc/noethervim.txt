@@ -907,7 +907,7 @@ Provisional: ~
 
 Contributor: ~
     require("noethervim.keymaps.rows").contribute(owner, rows)
-    require("noethervim.default")
+    `o`, `command` and `setlocal` of require("noethervim.default")
     require("noethervim.util.mason_install").ensure(tools)
     require("noethervim.util").labels(spec)
     require("noethervim.util").opts_of(plugin)

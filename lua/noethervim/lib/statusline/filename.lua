@@ -191,21 +191,6 @@ local WorkDir = {
   },
 }
 
-M.FileIcon = {
-  init = function(self)
-    local filename = vim.api.nvim_buf_get_name(0)
-    local extension = vim.fn.fnamemodify(filename, ":e")
-    self.icon, self.icon_color =
-        require("nvim-web-devicons").get_icon_color(filename, extension, { default = true })
-  end,
-  provider = function(self)
-    return self.icon and (self.icon .. " ")
-  end,
-  hl = function(self)
-    return { fg = self.icon_color }
-  end,
-}
-
 local BufDirMismatch = {
   -- Classified in `condition`, not `init`: heirline evaluates condition
   -- first and skips init entirely when it returns false, so a state set in

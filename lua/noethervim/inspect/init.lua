@@ -23,7 +23,6 @@ function M.diff_file(module_name) return require("noethervim.inspect.diff").diff
 ---@param what? string
 function M.diff(what) return require("noethervim.inspect.diff").diff(what) end
 function M.override() return require("noethervim.inspect.override").override() end
-function M.debug_keymaps() return require("noethervim.inspect.debug_keymaps").debug_keymaps() end
 
 --- Jump to where a keymap is defined; the guide's <CR> and the keymap
 --- comparison use it.
@@ -47,13 +46,10 @@ local subcommand_descriptions = {
   status            = "Show which user override files are loaded",
   diff              = "Compare overrides vs distro defaults (keymaps / options / autocmds / module)",
   override          = "Open the file of yours that changes the current distro file",
-  ["debug-keymaps"] = "Trace where each keymap was registered",
   where             = "Who set a key, option, command, plugin, segment or picker verb, and the line that changes it",
 }
 
---- Each entry receives (arg, bang), so the dispatcher needs no special case
---- for a subcommand that reads the bang.
----@type table<string, fun(arg: string?, bang: boolean?)>
+---@type table<string, fun(arg: string?)>
 local subcommands = {
   files             = M.files,
   grep              = M.grep,
@@ -62,15 +58,13 @@ local subcommands = {
   bundles           = M.bundles,
   snippets          = function(arg)
     if arg == "collections" then return M.snippet_collections() end
-    -- `off` was this filter's name before the picker's columns said why.
-    M.snippets({ only_changed = arg == "changed" or arg == "off" })
+    M.snippets({ only_changed = arg == "changed" })
   end,
   templates         = M.templates,
   ["keymap-guide"]  = function() require("noethervim.guide").open() end,
   status            = M.status,
   diff              = function(args) M.diff(args) end,
   override          = M.override,
-  ["debug-keymaps"] = function() M.debug_keymaps() end,
   where             = function(arg) require("noethervim.inspect.where").run(arg) end,
 }
 
@@ -104,7 +98,7 @@ function M.dispatch(opts)
   end
   local fn = subcommands[cmd]
   if fn then
-    fn(args[2], opts.bang)
+    fn(args[2])
   else
     vim.notify("NoetherVim: unknown subcommand '" .. cmd .. "'", vim.log.levels.ERROR)
   end

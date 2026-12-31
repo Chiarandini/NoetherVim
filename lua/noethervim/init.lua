@@ -328,7 +328,6 @@ function M.setup(opts)
   -- still read on first use rather than at startup.
   local inspect_cmd = {
     nargs    = "*",
-    bang     = true,
     complete = function(arg, cmdline)
       return require("noethervim.inspect").complete(arg, cmdline)
     end,
