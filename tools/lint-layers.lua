@@ -42,7 +42,7 @@ local lua_dir = root .. "/lua/noethervim"
 
 local SOURCED = {
   "options", "keymaps", "autocmds", "theme.highlights", "commands",
-  "toggles.options", "default.broker", "keymaps.apply", "profiles.apply",
+  "toggles.options", "default.broker", "keymaps.apply", "keymaps.standins", "profiles.apply",
 }
 
 -- The modules of a user's config that NoetherVim reads, by their top-level

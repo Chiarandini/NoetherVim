@@ -158,6 +158,35 @@ function cases.start()
   check("BAR-TABS", bar:find("‹", 1, true) and bar:find("13 tabs", 1, true), "tabs that do not fit are counted", bar)
   vim.cmd("silent! tabonly!")
 
+  -- A terminal in a buffer nobody is looking at (neotest's output).
+  vim.cmd.enew()
+  vim.api.nvim_open_term(vim.api.nvim_create_buf(false, true), {})
+  vim.api.nvim_buf_call(vim.api.nvim_create_buf(false, true), function()
+    vim.api.nvim_open_term(0, {})
+  end)
+  vim.api.nvim_feedkeys("0", "nx", false)
+  vim.wait(200, function() return vim.g.sentinel_insert end)
+  check("TERM-HIDDEN", not vim.g.sentinel_insert, "a hidden terminal does not start Insert mode", vim.g.sentinel_insert)
+
+  -- A documented key whose bundle is off.
+  local function press(keys)
+    vim.cmd.enew({ bang = true })
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "const x = 1", "second" })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    vim.api.nvim_feedkeys(vim.keycode(keys), "xt", false)
+    return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "|")
+  end
+  local edited = {}
+  for _, keys in ipairs({ "<leader>rf", "<leader>rp", "<leader>tt", "<leader>tf", "<leader>td", "<leader>dd", "<leader>db", "<leader>dc" }) do
+    if press(keys) ~= "const x = 1|second" then edited[#edited + 1] = keys end
+  end
+  check("KEY-OFF-BUNDLE", #edited == 0, "a key whose bundle is off does not edit the buffer", edited)
+  local note = desc("<leader>td", "n") or ""
+  check("KEY-OFF-SAYS", note:find("test", 1, true) and note:find("debug", 1, true),
+    "and its description names the bundles it needs", note)
+  is("KEY-FORMAT", desc("<leader>ff", "n"), "format buffer", "the format key without a language server")
+  vim.cmd("silent! %bwipeout!")
+
   local path, seen = vim.fn.tempname(), 0
   vim.fn.writefile({ "one" }, path)
   vim.cmd.edit(path)
@@ -243,6 +272,8 @@ function cases.user()
   is("KEY-LATE", desc("<leader>s", "n"), "MINE", "a key NoetherVim maps late")
   is("KEY-SCOPE", desc("]i", "n"), "MINE", "a key snacks maps")
   is("KEY-CUT", desc("<Tab>", "x"), "MINE", "a key LuaSnip maps")
+  is("KEY-STANDIN", desc("<leader>tt", "n"), "MINE", "a key of a bundle that is off")
+  is("KEY-STANDIN-PREFIX", vim.fn.maparg("<leader>dd", "n"), "", "a shorter key of yours is not made to wait")
   is("KEY-DEL", vim.fn.maparg("<C-w>u", "n"), "", "a key deleted in lua/keymaps.lua")
   is("KEY-OFF", vim.fn.maparg("<C-w><C-o>", "n"), "", "a key switched off with { lhs, false } in a spec")
   is("CMD", (vim.api.nvim_get_commands({}).Redir or {}).definition, "echo 'MINE'", "a command from lua/autocmds.lua")
@@ -270,6 +301,8 @@ function cases.user()
 
   check("USER-FILES", vim.g.sentinel_end == true, "lua/keymaps.lua ran to its end", vim.g.sentinel_end)
 end
+
+vim.api.nvim_create_autocmd("InsertEnter", { callback = function() vim.g.sentinel_insert = true end })
 
 local set = vim.env.SENTINEL_CASES
 local function run()
