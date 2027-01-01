@@ -136,6 +136,22 @@ local function picker_lsp()
   is("KEYS-LSP", listed(key[2], key[1], true), "CORE core", "the picker: a key a language server brings")
 end
 
+--- `line` in the current buffer after typing `keys` with the cursor on `col`.
+local function typed(line, col, keys)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { line })
+  vim.api.nvim_win_set_cursor(0, { 1, col })
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mx", false)
+  return vim.api.nvim_get_current_line()
+end
+
+--- <C-a> in markdown: its own rules, and the default ones.
+local function markdown_keys()
+  vim.cmd.edit("note.md")
+  is("MD-HEADING", typed("# Title", 0, "<C-a>"), "## Title", "<C-a> on a markdown heading lowers it a level")
+  is("MD-DATE", typed("Due 2027-01-31", 0, "<C-a>"), "Due 2027-02-01", "<C-a> still knows a date in markdown")
+  vim.cmd("edit!")
+end
+
 local cases = {}
 
 function cases.start()
@@ -145,6 +161,8 @@ function cases.start()
   ui_enter()
   local list = unexpected()
   check("START", #list == 0, "a start with no user files says nothing", list)
+
+  markdown_keys()
 
   -- The bars, as the first draw has them.
   local source = vim.api.nvim_get_runtime_file("lua/noethervim/bundles/languages/rust.lua", false)[1]

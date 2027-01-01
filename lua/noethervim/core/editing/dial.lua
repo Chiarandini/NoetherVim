@@ -43,22 +43,15 @@ return {
 					augend.constant.new({ elements = { "True", "False" }, word = true, cyclic = true }),
 					augend.semver.alias.semver,
 				},
-				markdown = {
-					augend.integer.alias.decimal_int,
-					augend.misc.alias.markdown_header,
-					augend.constant.alias.bool,
-				},
 			}, opts.groups or {})
 
-			require("dial.config").augends:register_group(groups)
+			-- Everything in the default group, and heading levels.
+			groups.markdown = groups.markdown
+				or vim.list_extend({ augend.misc.alias.markdown_header }, groups.default)
 
-			-- Filetype-specific groups
-			vim.api.nvim_create_autocmd("FileType", {
-				pattern = "markdown",
-				callback = function()
-					vim.b.dial_augends = "markdown"
-				end,
-			})
+			local augends = require("dial.config").augends
+			augends:register_group(groups)
+			augends:on_filetype({ markdown = groups.markdown })
 		end,
 	},
 }
