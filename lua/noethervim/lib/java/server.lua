@@ -129,6 +129,14 @@ function M.watch(config)
     if id and result and result.type == "ServiceReady" then servers[id].ready = true end
     if theirs then return theirs(err, result) end
   end
+  -- A server started for a loose file takes its whole directory for source,
+  -- and would report on a project inside it, which has a server of its own.
+  local publish = config.handlers["textDocument/publishDiagnostics"]
+  config.handlers["textDocument/publishDiagnostics"] = function(err, result, ...)
+    local owner = result and require("noethervim.language.java").workspace(vim.uri_to_fname(result.uri))
+    if owner and config.root_dir and owner ~= vim.fs.normalize(config.root_dir) and #result.diagnostics > 0 then return end
+    return (publish or vim.lsp.handlers["textDocument/publishDiagnostics"])(err, result, ...)
+  end
   -- A Gradle older than the JDK cannot run on it, and then nothing in the
   -- project resolves: every import is an error, and this is why.
   config.handlers["language/eventNotification"] = config.handlers["language/eventNotification"] or function(_, event)

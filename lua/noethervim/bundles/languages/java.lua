@@ -1,11 +1,10 @@
 ---@bundle java
 ---@desc Java: the jdtls language server, JUnit tests, debugging
 ---@recommended ft=java
----@about jdtls needs workspace management and jar paths that plain lspconfig
----       cannot supply, so it gets a dedicated client, started per buffer with
----       a workspace directory of its own. With the debug bundle also enabled
----       it loads the Java debug and test jars into the server, which is what
----       makes breakpoints and the JUnit adapter work.
+---@about Errors as you type, completion and refactorings from jdtls, the
+---       language server Eclipse uses, which it installs for you. With the
+---       test bundle it runs JUnit tests in Maven and Gradle projects, and
+---       with the debug bundle it stops at breakpoints in programs and tests.
 ---@requires exe=java label="a JDK 25 or newer" ft=java
 ---          why="jdtls 1.63 and later run on 25; the project it indexes may target older"
 ---          install="https://adoptium.net/"
@@ -65,6 +64,10 @@ local function jdtls_config(exe)
 			vim.fs.basename(root) .. "-" .. vim.fn.sha256(root):sub(1, 8)) },
 		root_dir = root,
 		init_options = { bundles = bundles },
+		-- Classes of the JDK's own insides, which completion put before the
+		-- libraries' of the same name.
+		settings = { java = { completion = { filteredTypes = {
+			"com.sun.*", "sun.*", "jdk.*", "java.awt.List", "org.graalvm.*", "io.micrometer.shaded.*" } } } },
 	}
 end
 
