@@ -765,6 +765,8 @@ return {
 				})
 			end
 
+			require("noethervim.lib.debug.leave").setup(dap)
+
 			-- Callstack ghost highlights: fetch the stack on stop, redraw on
 			-- frame switches (after.scopes fires whenever current_frame moves),
 			-- clear on continue/exit, and paint newly-opened files mid-session.
@@ -772,7 +774,7 @@ return {
 				local tid = (body and body.threadId) or session.stopped_thread_id
 				if not tid then return end
 				session:request("stackTrace", { threadId = tid }, function(err, resp)
-					if err or not resp then return end
+					if err or not resp or not session.stopped_thread_id then return end
 					callstack_frames = resp.stackFrames or {}
 					vim.schedule(callstack_redraw)
 				end)

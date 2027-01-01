@@ -721,6 +721,28 @@ do
   if asked ~= 1 or second ~= "class A {}" then fail("a class read twice", asked .. ", " .. tostring(second)) end
 end
 
+-- A step out of main() runs on; one into a library, or a stop that is not a
+-- step, stays where it is.
+do
+  ran = ran + 1
+  write(tmp .. "/leave/main.c")
+  local dap = { listeners = { before = { event_stopped = {}, stackTrace = {} } } }
+  require("noethervim.lib.debug.leave").setup(dap)
+  local went = {}
+  local session = { config = {}, _step = function(_, how) went[#went + 1] = how end }
+  local function stop(reason, ...)
+    local frames = vim.tbl_map(function(path) return { source = { path = path } } end, { ... })
+    session.stopped_thread_id = 1
+    dap.listeners.before.event_stopped.noethervim_leave(session, { threadId = 1, reason = reason })
+    dap.listeners.before.stackTrace.noethervim_leave(session, nil, { stackFrames = frames }, { threadId = 1 })
+    return #went
+  end
+  local mine, runtime = tmp .. "/leave/main.c", "/usr/lib/start.c"
+  local counts = { stop("breakpoint", mine, runtime), stop("step", "/usr/lib/printf.c", mine, runtime),
+    stop("step", mine, runtime), stop("step", runtime), stop("step", runtime), stop("breakpoint", mine), stop("exception", runtime) }
+  if not vim.deep_equal(counts, { 0, 0, 0, 1, 1, 1, 1 }) then fail("a step out of main()", vim.inspect(counts)) end
+end
+
 -- The major version of Java, asked for without waiting.
 for _, case in ipairs({ { 'openjdk version "27.0.1" 2026-10-21', 27 }, { 'java version "1.8.0_392"', 8 }, { "no such thing", nil } }) do
   ran = ran + 1

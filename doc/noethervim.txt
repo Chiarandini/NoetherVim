@@ -1789,7 +1789,7 @@ Debugging: ~
     `<F6>`    / `<Leader>dS`   Restart the session
     `<S-F5>`  / `<Leader>dT`   Terminate: stop the program, end the session
                            and close the panels
-    `<F10>`   / `<Leader>dn`   Step over
+    `<F10>`   / `<Leader>dn`   Step over; past the last line, run to the end
     `<F11>`   / `<Leader>ds`   Step into
     `<S-F11>` / `<Leader>df`   Step out
 
