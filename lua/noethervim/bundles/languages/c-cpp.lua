@@ -97,20 +97,24 @@ return {
 			-- Assigned per key, never as a whole table -- the same discipline
 			-- the debug bundle follows, so language bundles don't erase each
 			-- other's configurations.
+			--
+			-- The first entry builds and debugs the program <Leader>rf runs.
+			-- The second is for a program built some other way.
+			local native = require("noethervim.language.debug")
 			for _, ft in ipairs({ "c", "cpp" }) do
 				dap.configurations[ft] = {
+					native.program(dap, { name = "This program", type = "codelldb" }, function(path)
+						return require("noethervim.language.c").undebuggable(path)
+					end),
 					{
-						name    = "Launch file",
+						name    = "Another program, by its path",
 						type    = "codelldb",
 						request = "launch",
-						-- Asked at launch rather than guessed: a C project's
-						-- binary has no predictable path relative to the file
-						-- you are editing.
 						program = function()
-							return vim.fn.input("path to executable: ", vim.fn.getcwd() .. "/", "file")
+							local path = vim.fn.input("Program: ", vim.fn.getcwd() .. "/", "file")
+							return path ~= "" and path or dap.ABORT
 						end,
-						cwd         = "${workspaceFolder}",
-						stopOnEntry = false,
+						cwd     = "${workspaceFolder}",
 					},
 				}
 			end

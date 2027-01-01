@@ -32,7 +32,7 @@ local function this_file(extra)
     else
       config.program = ctx.path
     end
-    if config.args == nil and ctx.args ~= "" then config.args = require("dap.utils").splitstr(ctx.args) end
+    if config.args == nil and ctx.args ~= "" then config.args = require("noethervim.run").words(ctx.args, how.cwd) end
     return config
   end })
 end
@@ -42,7 +42,7 @@ function M.setup()
   dap.configurations.python = vim.list_extend(dap.configurations.python or {}, {
     this_file({ name = "This file" }),
     this_file({ name = "This file, asking for arguments", args = function()
-      return require("dap.utils").splitstr(vim.fn.input("Arguments: "))
+      return require("noethervim.run").words(vim.fn.input("Arguments: "))
     end }),
     { type = "python", request = "launch", name = "The examples in this file's docstrings (doctest)",
       module = "doctest", args = { "-v", "${file}" }, console = "integratedTerminal" },

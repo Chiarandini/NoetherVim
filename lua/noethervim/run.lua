@@ -91,6 +91,20 @@ function M.args(path, ft)
   return type(args) == "string" and args or ""
 end
 
+--- Arguments as a program gets them, for a debugger, which takes a list. The
+--- shell splits them, as it does for a run: quotes, `$HOME` and `*.txt` mean
+--- the same in both.
+---@param args string
+---@param cwd? string
+---@return string[]
+function M.words(args, cwd)
+  if args == "" then return {} end
+  local r = vim.system({ "sh", "-c", "printf '%s\\0' " .. args }, { cwd = cwd, text = false }):wait(2000)
+  local words = vim.split(r.stdout or "", "\0", { plain = true })
+  words[#words] = nil
+  return words
+end
+
 --- Ask for them. Kept across sessions, and used by the debugger as well.
 ---@param buf? integer
 function M.ask_args(buf)
@@ -288,15 +302,14 @@ local last_choice = {} ---@type table<string, string>
 --- Let the reader pick one of `choose.items`, the last one first.
 ---@param key string
 ---@param choose table
----@param done fun(item: table)
+---@param done fun(item: table?)
 function M.pick(key, choose, done)
   local items = vim.list_slice(choose.items)
   for i, item in ipairs(items) do
     if item.label == last_choice[key] then table.insert(items, 1, table.remove(items, i)) break end
   end
   vim.ui.select(items, { prompt = choose.prompt, format_item = function(i) return i.label end }, function(item)
-    if not item then return end
-    last_choice[key] = item.label
+    if item then last_choice[key] = item.label end
     done(item)
   end)
 end
@@ -335,7 +348,9 @@ function M.start(kind, launch)
   M.resolve(kind, buf, function(plan)
     answered = true
     if plan.choose then
-      return M.pick(kind .. (project.root(path, ft) or path), plan.choose, function(item) go(item.plan, item.label) end)
+      return M.pick(kind .. (project.root(path, ft) or path), plan.choose, function(item)
+        if item then go(item.plan, item.label) end
+      end)
     end
     go(plan)
   end)

@@ -37,10 +37,12 @@
 --- a language bundle that is off, an environment not made yet. neotest would
 --- answer "No tests found", which names the file and never the reason.
 ---@param fn fun(neotest: table, file: string)
-local function test(fn)
+---@param debug? boolean
+local function test(fn, debug)
 	return function()
 		local run = require("noethervim.run")
-		local why = require("noethervim.language").ready("test") or run.save(vim.api.nvim_get_current_buf())
+		local language = require("noethervim.language")
+		local why = language.ready("test") or (debug and language.ready("debug")) or run.save(vim.api.nvim_get_current_buf())
 		if why then return vim.notify(why, vim.log.levels.WARN) end
 		fn(require("neotest"), vim.api.nvim_buf_get_name(0))
 	end
@@ -146,7 +148,7 @@ return {
 		"mfussenegger/nvim-dap",
 		optional = true,
 		specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("nvim-dap", {
-			{ "<leader>td", test(function(neotest) neotest.run.run({ strategy = "dap" }) end),
+			{ "<leader>td", test(function(neotest) neotest.run.run({ strategy = "dap" }) end, true),
 			  desc = "[d]ebug nearest test" },
 		}) } },
 	},

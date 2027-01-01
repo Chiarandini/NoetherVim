@@ -54,16 +54,12 @@
 -- plugin; they merge with these:
 --   { "mrcjkb/rustaceanvim", opts = { server = { default_settings = { ... } } } }
 --
--- Debugging needs no fragment here: rustaceanvim reads its debug targets from
--- rust-analyzer once the client attaches, so enabling tools/debug.lua is
--- enough on the Neovim side. It resolves the adapter binary itself, from
--- `codelldb` or `lldb-dap` on PATH; with neither installed it registers no
--- configurations and <F5> reports none. Testing does need a fragment; below.
+-- <F5> builds and debugs the program <Leader>rf runs, through codelldb.
 
 return {
 	{
 		"mrcjkb/rustaceanvim",
-		version = "^6",
+		version = "^9",
 
 		-- rustaceanvim has no setup(): it reads `vim.g.rustaceanvim` when its
 		-- config module is first required, and takes a function there. The
@@ -73,9 +69,25 @@ return {
 		-- call the setup() rustaceanvim lacks.
 		specs = { { "NoetherVim", optional = true, opts = { g = {
 			rustaceanvim = require("noethervim.util").opts_of("rustaceanvim"),
+		}, startup = {
+			-- rustup puts a `rust-analyzer` on PATH even without the component,
+			-- so the server fails to start and nothing looks missing.
+			["rust.analyzer"] = function()
+				vim.api.nvim_create_autocmd("FileType", { pattern = "rust", once = true, callback = function()
+					local rust = require("noethervim.language.rust")
+					rust.analyzer(function(fine)
+						if not fine then vim.notify(rust.ANALYZER, vim.log.levels.WARN) end
+					end)
+				end })
+			end,
 		} } } },
 		config = function() end,
 		opts = {
+			-- Off: it builds every target when a file opens and lists what it
+			-- built, so <F5> after an edit debugged the program from before it.
+			-- The entry below builds first. :RustLsp debuggables still offers
+			-- every target.
+			dap = { autoload_configurations = false },
 			server = {
 				---@param project_root string|nil
 				---@param default_settings table|nil
@@ -125,9 +137,7 @@ return {
 
 	-- ── Rust debug adapter ────────────────────────────────────────────────
 	-- `optional = true` gates this on tools/debug.lua, like every other
-	-- language bundle. rustaceanvim supplies the configurations, read from
-	-- rust-analyzer; what it cannot do is produce the binary those
-	-- configurations launch. Asking Mason for codelldb closes that half.
+	-- language bundle.
 	--
 	-- The adapter is registered here rather than left to rustaceanvim, which
 	-- does register it but only as a side effect of building a debug
@@ -160,6 +170,10 @@ return {
 					},
 				}
 			end
+			dap.configurations.rust = vim.list_extend(dap.configurations.rust or {}, {
+				require("noethervim.language.debug").program(dap, { name = "This program", type = "codelldb",
+					sourceLanguages = { "rust" } }),
+			})
 		end,
 	},
 
@@ -232,6 +246,15 @@ return {
 				local root = patiently(root_of, dir)
 				if root and root ~= dir then pcall(patiently, root_of, root) end
 				return root
+			end
+
+			-- nextest redraws its progress with escape codes, which wipe the
+			-- failed assertion out of the output <Leader>to shows.
+			local build_spec = rust.build_spec
+			rust.build_spec = function(args)
+				local spec = build_spec(args)
+				if spec then spec.env = vim.tbl_extend("keep", spec.env or {}, { NEXTEST_SHOW_PROGRESS = "none" }) end
+				return spec
 			end
 
 			table.insert(opts.adapters, rust)

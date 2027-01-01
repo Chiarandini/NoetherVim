@@ -6,6 +6,8 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.c: noethervim.Language
 local M = { name = "C/C++", fts = { "c", "cpp", "objc", "cmake" } }
 
+M.debugger = "codelldb"
+
 M.install = vim.fn.has("mac") == 1 and { text = "Apple's compilers: xcode-select --install", link = "https://developer.apple.com/xcode/resources/" }
   or { text = "GCC, usually your package manager's `gcc` and `g++`, or Clang", link = "https://gcc.gnu.org/install/binaries.html" }
 
@@ -180,6 +182,27 @@ function M.executables(path, done)
   end))
 end
 
+--- Why the debugger would find nothing in the program of `path`: a CMake
+--- build made without debug information. nil when nothing says so.
+---@param path string
+---@return string?
+function M.undebuggable(path)
+  local root = M.cmake_root(path)
+  if not root then return nil end
+  local build = M.build_dir(root)
+  local cache = project.read(build .. "/CMakeCache.txt") or ""
+  -- A generator with several configurations builds Debug when asked to.
+  if cache:find("\nCMAKE_CONFIGURATION_TYPES:") then return nil end
+  local kind = cache:match("\nCMAKE_BUILD_TYPE:%w+=([^\r\n]*)") or ""
+  if kind == "Debug" or kind == "RelWithDebInfo" then return nil end
+  for flags in cache:gmatch("\nCMAKE_CX?X?_FLAGS:%w+=([^\r\n]*)") do
+    if (" " .. flags):find(" %-g") then return nil end
+  end
+  return ("%s is %s, which leaves out what a debugger needs. In a terminal: cmake -B %s -DCMAKE_BUILD_TYPE=Debug"):format(
+    vim.fs.basename(build) .. "/", kind == "" and "built without a build type" or "a " .. kind .. " build",
+    vim.fn.fnamemodify(build, ":~:."))
+end
+
 --- The command that builds `target`.
 ---@param target noethervim.CMakeTarget
 ---@param build string
@@ -201,24 +224,48 @@ local function cmake(ctx, done)
     local mine = vim.tbl_filter(function(t) return t.sources[ctx.path] ~= nil end, found)
     local items = {} ---@type { label: string, plan: noethervim.RunPlan }[]
     for i, t in ipairs(#mine > 0 and mine or found) do
-      items[i] = { label = t.name, plan = { cwd = root,
-        cmd = M.build_command(t, build) .. " && " .. esc(t.path) .. args(ctx) } }
+      local cmd = M.build_command(t, build)
+      items[i] = { label = t.name, plan = { cwd = root, build = cmd, program = t.path,
+        cmd = cmd .. " && " .. esc(t.path) .. args(ctx) } }
     end
     if #items == 1 then return done(items[1].plan) end
-    done({ choose = { prompt = "Run which program?", items = items } })
+    done({ choose = { prompt = "Which program?", items = items } })
   end)
 end
 
 -- ── Make, and one file ───────────────────────────────────────────────
+
+--- The program a Makefile built. It does not say where, so: the compiled
+--- program in the project that was written last.
+---@param root string
+---@return string? program, string? err
+function M.newest_program(root)
+  local newest, at
+  for name, kind in vim.fs.dir(root, { depth = 3, skip = function(dir) return not dir:find("^%.") and dir ~= "node_modules" end }) do
+    local path = root .. "/" .. name
+    if kind == "file" and vim.fn.executable(path) == 1 and (not at or mtime(path) > at) then
+      local fd = io.open(path, "rb")
+      local magic = fd and fd:read(4) or ""
+      if fd then fd:close() end
+      -- ELF, and Mach-O in its two forms. Scripts are executable as well.
+      if magic == "\127ELF" or magic == "\207\250\237\254" or magic == "\202\254\186\190" then
+        newest, at = path, mtime(path)
+      end
+    end
+  end
+  if newest then return newest end
+  return nil, "`make` ran and no program of this project was found below " .. vim.fn.fnamemodify(root, ":~") .. "."
+end
 
 local function make(ctx, done)
   local root, name = project.up(ctx.path, MAKE)
   if not root then return false end
   local text = "\n" .. (project.read(root .. "/" .. name) or "")
   if text:find("\nrun%s*:[^=]") or text:find("\nrun%s*:$") then
-    done({ cmd = "make && make run" .. (ctx.args ~= "" and " ARGS=" .. esc(ctx.args) or ""), cwd = root })
+    done({ cmd = "make && make run" .. (ctx.args ~= "" and " ARGS=" .. esc(ctx.args) or ""), cwd = root,
+      build = "make", program = function() return M.newest_program(root) end })
   else
-    done({ cmd = "make", cwd = root,
+    done({ cmd = "make", cwd = root, build = "make", program = function() return M.newest_program(root) end,
       note = "This Makefile has no `run` target, so this only builds. A `run:` target makes it run too." })
   end
   return true
@@ -294,6 +341,7 @@ function M.file(ctx, done)
   if ctx.path:find("%.h[px]*$") then return done({ error = "A header is not a program: run the file that has main()." }) end
   local compile, program, cwd, others = M.compile(ctx.path, ctx.ft)
   done({ cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd,
+    build = compile, program = program,
     note = #others > 0 and ("Compiled together with %s, whose header it includes. A program of several files usually "
       .. "has a CMakeLists.txt."):format(table.concat(vim.tbl_map(vim.fs.basename, others), ", ")) or nil })
 end

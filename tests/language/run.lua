@@ -100,7 +100,7 @@ local cases = {
   { "py under package.json", { ["package.json"] = "{}", ["tools/a.py"] = "" }, "tools/a.py", project = "!No Python project" },
 
   -- Rust
-  { "rs loose", { ["a.rs"] = "" }, "a.rs", file = { "rustc --edition 2024 '@/a.rs' -o 'CACHE/a' && 'CACHE/a'", "@" }, project = "!No Rust" },
+  { "rs loose", { ["a.rs"] = "" }, "a.rs", file = { "rustc --edition 2024 -g '@/a.rs' -o 'CACHE/a' && 'CACHE/a'", "@" }, project = "!No Rust" },
   { "rs bin", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/main.rs"] = "" }, "src/main.rs", file = { "cargo run", "@" }, project = { "cargo run", "@" } },
   { "rs lib", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/lib.rs"] = "" }, "src/lib.rs", file = { "cargo test", "@" }, project = { "cargo test", "@" } },
   { "rs example", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/lib.rs"] = "", ["examples/e.rs"] = "" }, "examples/e.rs",

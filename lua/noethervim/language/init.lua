@@ -24,6 +24,8 @@ local M = {}
 ---@field cwd? string    where to run it; the file's directory by default
 ---@field note? string   said beside it: what will not happen, and why
 ---@field error? string  why there is nothing to run, with what to do about it
+---@field build? string    compiled languages: the command that builds the program for the debugger
+---@field program? string|fun(stdout: string): string?, string?  what it builds: a path, or where to find it (or why not) from what the build printed
 ---@field choose? { prompt: string, items: { label: string, plan: noethervim.RunPlan }[] }
 
 ---@class noethervim.Check
@@ -41,6 +43,7 @@ local M = {}
 ---@field root? fun(path: string): string?
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
+---@field debugger? string  a debugger that runs native programs, by its executable
 ---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?  what stops it before it starts
 ---@field check? fun(path: string): noethervim.Check[]
 ---@field install? { text: string, link: string }
@@ -87,7 +90,16 @@ function M.ready(kind, buf)
     return ("%s %s needs the %s bundle, which is off. :NoetherVim language turns it on."):format(
       kind == "test" and "Testing" or "Debugging", lang and lang.name or ctx.ft, bundle:match("[^.]+$"))
   end
-  return lang and lang.ready and lang.ready(kind, ctx) or nil
+  if not lang then return nil end
+  if kind == "debug" and lang.debugger then
+    if vim.fn.executable(lang.debugger) ~= 1 then
+      return ("The debugger for %s, %s, is not installed. NoetherVim installs it by itself: :Mason shows how far it is.")
+        :format(lang.name, lang.debugger)
+    end
+    local blocked = require("noethervim.language.debug").blocked()
+    if blocked then return blocked end
+  end
+  return lang.ready and lang.ready(kind, ctx) or nil
 end
 
 --- The filetypes a language file covers.

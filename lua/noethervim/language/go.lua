@@ -6,6 +6,8 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.go: noethervim.Language
 local M = { name = "Go", fts = { "go", "gomod" } }
 
+M.debugger = "dlv"
+
 M.install = { text = "Go", link = "https://go.dev/doc/install" }
 
 function M.root(path) return (project.up(path, { "go.mod" })) end
