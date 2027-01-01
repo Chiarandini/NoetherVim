@@ -26,14 +26,16 @@ function M.tests(client, dir, file)
   -- Asked for, so that a project neotest has not read yet is read now.
   client:get_position(dir, {})
   client:get_position(file, {})
-  local items, seen = {}, {} ---@type table[], table<string, true>
+  local items, seen = {}, {} ---@type table[], table<string, table>
   for _, adapter in ipairs(client:get_adapters()) do
     local results = client:get_results(adapter)
     for _, node in client:get_position(nil, { adapter = adapter }):iter_nodes() do
       local pos = node:data()
-      if pos.type == "test" and pos.range and not seen[pos.id] and vim.startswith(pos.path, dir .. "/") then
-        seen[pos.id] = true
-        local status = (results[pos.id] or {}).status
+      local status = (results[pos.id] or {}).status
+      if seen[pos.id] then
+        -- A project inside a project: the result is with the one that ran it.
+        seen[pos.id].status = seen[pos.id].status or status
+      elseif pos.type == "test" and pos.range and vim.startswith(pos.path, dir .. "/") then
         local above, parent = {}, node:parent()
         while parent and (parent:data().type == "namespace" or parent:data().type == "test") do
           table.insert(above, 1, parent:data().name)
@@ -43,6 +45,7 @@ function M.tests(client, dir, file)
         local name, short = table.concat(above, " > "), pos.path:sub(#dir + 2)
         items[#items + 1] = { id = pos.id, name = name, short = short, status = status, text = name .. " " .. short,
           file = pos.path, pos = { pos.range[1] + 1, pos.range[2] } }
+        seen[pos.id] = items[#items]
       end
     end
   end

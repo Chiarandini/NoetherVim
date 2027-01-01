@@ -158,6 +158,15 @@ function M.adapter()
     return vim.iter(adapter.config.test_classname_patterns):any(function(pattern) return class:match(pattern) ~= nil end)
   end
 
+  -- The whole build, as `<Leader>ta` runs it. The plugin answers with the
+  -- module, and neotest then keeps one list of the whole and one of each
+  -- module, with the results in only one of them.
+  local root = adapter.root
+  adapter.root = function(dir)
+    local found = root(dir)
+    return found and (require("noethervim.language.java").workspace(dir) or found)
+  end
+
   by_module(adapter)
   return require("noethervim.language.tests").before(adapter, function(args)
     return runner() and compiled(args.tree:data().path, modules(args.tree))

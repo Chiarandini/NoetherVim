@@ -605,6 +605,34 @@ do
   vim.g.python3_host_prog = nil
 end
 
+-- A workspace is one project to neotest, asked from any of its packages.
+do
+  local web = require("noethervim.lib.web_dev.test")
+  local at = tmp .. "/suites"
+  local VITEST, JEST = '{"devDependencies":{"vitest":"5"}}', '{"devDependencies":{"jest":"30"}}'
+  write(at .. "/npm/package.json", '{"workspaces":["apps/*"],"devDependencies":{"vitest":"5"}}')
+  write(at .. "/npm/apps/a/package.json", "{}")
+  write(at .. "/npm/node_modules/.bin/vitest")
+  write(at .. "/pnpm/pnpm-workspace.yaml", "packages:\n  - 'libs/*'\n")
+  write(at .. "/pnpm/package.json", "{}")
+  write(at .. "/pnpm/libs/a/package.json", VITEST)
+  write(at .. "/pnpm/libs/b/package.json", JEST)
+  write(at .. "/pnpm/libs/a/src/x.ts")
+  write(at .. "/none/package.json", '{"workspaces":["libs/*"]}')
+  write(at .. "/none/libs/a/package.json", "{}")
+  write(at .. "/one/package.json", VITEST)
+  write(at .. "/one/src/x.ts")
+  for _, case in ipairs({
+    { "vitest", "npm", "npm" }, { "vitest", "npm/apps/a", "npm" }, { "jest", "npm/apps/a", nil },
+    { "vitest", "pnpm", "pnpm" }, { "jest", "pnpm", "pnpm" }, { "vitest", "pnpm/libs/a/src", "pnpm" },
+    { "vitest", "pnpm/libs/b", nil }, { "vitest", "none", nil }, { "vitest", "one/src", "one" }, { "jest", "one", nil },
+  }) do
+    ran = ran + 1
+    local got = web.root(case[1], at .. "/" .. case[2])
+    if got ~= (case[3] and at .. "/" .. case[3]) then fail("suite " .. case[1] .. " " .. case[2], tostring(got)) end
+  end
+end
+
 -- What a message says of a tool is true now, not when the session began.
 do
   local web, project = require("noethervim.language.web"), require("noethervim.project")

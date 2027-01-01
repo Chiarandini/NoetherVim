@@ -60,6 +60,23 @@ function M.top(path)
   return root and (workspace(root)) or root
 end
 
+--- The workspace around the package at `root`, and then its packages; none
+--- outside a workspace.
+---@param root string
+---@return string[] dirs
+function M.packages(root)
+  local top, patterns = workspace(root)
+  local dirs = { top }
+  for _, pattern in ipairs(top and patterns or {}) do
+    if top and pattern:sub(1, 1) ~= "!" then
+      for _, file in ipairs(vim.fn.glob(vim.fn.escape(top, "[]*?") .. "/" .. pattern .. "/package.json", true, true)) do
+        dirs[#dirs + 1] = vim.fs.dirname(vim.fs.normalize(file))
+      end
+    end
+  end
+  return dirs
+end
+
 --- The script that starts the package at `root`.
 ---@param root string
 ---@return string?
@@ -204,16 +221,8 @@ function M.project(ctx, done)
   local scripts = type(pkg.scripts) == "table" and pkg.scripts or {}
   if starts(root) then return done(plan(starts(root))) end
   -- A library of a workspace: what the whole, or the others, can start.
-  local top, patterns = workspace(root)
-  local dirs, items = { top }, {}
-  for _, pattern in ipairs(top and patterns or {}) do
-    if top and pattern:sub(1, 1) ~= "!" then
-      for _, file in ipairs(vim.fn.glob(vim.fn.escape(top, "[]*?") .. "/" .. pattern .. "/package.json", true, true)) do
-        dirs[#dirs + 1] = vim.fs.dirname(vim.fs.normalize(file))
-      end
-    end
-  end
-  for _, dir in ipairs(dirs) do
+  local items = {}
+  for _, dir in ipairs(M.packages(root)) do
     local name = starts(dir)
     if name then
       items[#items + 1] = { label = ("%s: %s"):format(project.package(dir).name or vim.fs.basename(dir), name), plan = plan(name, dir) }

@@ -21,6 +21,25 @@ local function package_of(runner, path)
   return project.node_bin(path, runner) and root or nil
 end
 
+--- The project whose tests `runner` runs, for neotest: of a workspace, the
+--- whole. neotest keeps a list of tests, with their results, for each answer,
+--- and with one per package the same test was in several.
+---@param runner "jest"|"vitest"
+---@param dir string
+---@return string? root
+function M.root(runner, dir)
+  local web = require("noethervim.language.web")
+  local top = web.top(dir)
+  if not top then return nil end
+  if package_of(runner, dir) then return top end
+  -- The top of a workspace need not have the runner its packages have.
+  if web.root(dir) ~= top then return nil end
+  for _, package in ipairs(web.packages(top)) do
+    if package_of(runner, package) then return top end
+  end
+  return nil
+end
+
 --- Whether a path is a test that `runner` runs. The plugins' own answer also
 --- reads a package.json in the working directory, and reports an error for
 --- every file when there is none.
@@ -175,7 +194,7 @@ function M.adapters()
   -- "all the tests here" then went to whichever had looked first: for a
   -- Vitest project often Jest, which found none and said nothing.
   for i, runner in ipairs({ "jest", "vitest" }) do
-    adapters[i].root = function(dir) return package_of(runner, dir) end
+    adapters[i].root = function(dir) return M.root(runner, dir) end
   end
   name_tests(adapters[2])
   gathered(adapters[1])
