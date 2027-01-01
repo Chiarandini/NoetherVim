@@ -73,8 +73,33 @@ function M.yours(root)
   return vim.uv.fs_access(root, "W") == true
 end
 
---- Set up the project of `buf` where it has never been: until then clangd
---- calls its headers missing. Once for each project; running it tries again.
+--- Whether to configure `root`, which runs commands of the project's: the
+--- reader is shown the command and answers, for this project or for all.
+---@param root string
+---@param tool string
+---@param command string
+---@param go fun()
+function M.ask(root, tool, command, go)
+  local notice, set = require("noethervim.util.notice"), require("noethervim.run").config().configure
+  if set == false or set == nil and notice.seen("configure-not:" .. root) then return end
+  if set or notice.seen("configure-always") then return go() end
+  local items = {
+    { "Yes, run `" .. command:gsub(vim.pesc(root) .. "/", ""):gsub(vim.pesc(root), ".") .. "`", go },
+    { "Always, for every project", function()
+      notice.mark("configure-always")
+      go()
+    end },
+    { "Not for this project", function() notice.mark("configure-not:" .. root) end },
+  }
+  vim.ui.select(items, { prompt = ("Set up with %s? clangd needs it to find headers"):format(tool),
+    format_item = function(item) return item[1] end }, function(item)
+    setting_up[root] = nil
+    if item then item[2]() end
+  end)
+end
+
+--- Set up the project of `buf` where it has never been, if the reader wants
+--- it: until then clangd calls its headers missing. Asked once in a session.
 ---@param buf integer
 local function configure(buf)
   local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
@@ -88,12 +113,19 @@ local function configure(buf)
     if err then vim.notify(require("noethervim.util").shown(err), vim.log.levels.WARN, { title = "C/C++" }) end
   end
   if cmake then
-    if exists(c.build_dir(root), "CMakeCache.txt") then return end
+    local dir, command = c.build_dir(root)
+    if exists(dir, "CMakeCache.txt") then return end
     setting_up[root] = true
-    c.executables(path, function(_, _, err) ended(err) end)
+    M.ask(root, "CMake", table.concat(command, " "), function()
+      setting_up[root] = true
+      c.executables(path, function(_, _, err) ended(err) end)
+    end)
   elseif not select(2, meson.build_dir(root)) then
     setting_up[root] = true
-    meson.setup(root, ended)
+    M.ask(root, "Meson", "meson setup build", function()
+      setting_up[root] = true
+      meson.setup(root, ended)
+    end)
   end
 end
 

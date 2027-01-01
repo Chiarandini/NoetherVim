@@ -51,10 +51,11 @@ its tests then run under the same keys.
 
 ## What is recognised
 
-- **CMake**, with the preset if the project has one. A project that was never
-  configured is when you open its first file, as clangd needs
-  `compile_commands.json` to find the headers. This runs the project's own
-  CMake files; `run = { configure = false }` in `lua/config.lua` turns it off.
+- **CMake**, with the preset if the project has one. When you open a
+  project that was never configured, NoetherVim shows the command and asks:
+  clangd needs `compile_commands.json` to find the headers, and making it runs
+  the project's own CMake files. `run = { configure = true }` in
+  `lua/config.lua` never asks, and `false` never does it.
 - **Meson**: set up in `build/`, when you open it as well.
 - **Make**: the program the Makefile builds under the file's name, or
   `make`, and `make run` when the Makefile has that target.

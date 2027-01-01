@@ -1728,9 +1728,9 @@ Running code: ~
               library runs its tests, a file outside a crate compiles alone.
     Go        The file's package, or the tests of a library. `rp` runs the
               module's main package, or asks which of cmd/*.
-    C, C++    CMake: configured when you open the project's first file, if
-              it never was (by preset if there is one), and when it has to
-              be; then the program the file belongs to is built and run.
+    C, C++    CMake: configured when it has to be (by preset if there is
+              one), and, if you say yes, when you open a project that
+              never was; then the program the file belongs to is built and run.
               Meson: set up in `build/` when it has to be, then the same.
               Make: a program the Makefile builds under the file's own
               name, else `make`, and `make run` if it has that target.
@@ -1759,8 +1759,8 @@ Running code: ~
     `{file}`, `{dir}` and `{args}` are filled in; without `{file}` a file's
     command gets it at the end. A function receives the file's `path`, `dir`,
     `ft` and `args`, and returns the command, or nil for NoetherVim's. In the
-    same table, `configure = false` keeps a CMake or Meson project from being
-    set up when you open it, `save = false` runs what is on disk, and
+    same table, `configure = true` sets up a CMake or Meson project when you
+    open it without asking, and `false` never asks; `save = false` runs what is on disk, and
     `focus = false` leaves the cursor in the code. For one of the two keys:
     `focus = { project = false }`, if your projects are servers.
 
