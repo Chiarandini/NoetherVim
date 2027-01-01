@@ -79,7 +79,7 @@ local M = {}
 ---@field toolchain fun(path?: string): noethervim.Check
 ---@field server? fun(): noethervim.Check?  its language server, when that is not Mason's to install; nil when it is there
 ---@field place fun(path: string): noethervim.Check  the project or environment of a file
----@field start fun(dir?: string): { here?: string, new?: string, help?: string, open?: string, link: string }  the first command of a project: in `dir`, or in a new folder
+---@field start fun(dir?: string): { here?: string, new?: string, help?: string, open?: string, link: string, says?: string }  the first command of a project: in `dir`, or in a new folder
 ---@field errors? string  'errorformat' of what a failed run prints
 ---@field error_says? string  Lua pattern for what went wrong, where the lines of `errors` name only places; over the whole output, each line after a "\n"
 ---@field error_last? boolean  the line to go to is the last one of a traceback, not the first

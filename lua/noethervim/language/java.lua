@@ -306,6 +306,23 @@ function M.toolchain()
   return { id = "toolchain", state = "ok", text = "Java " .. version }
 end
 
+--- Why the language server could not read the build at `top`, in its words:
+--- it then knows no project, and nothing that goes through it works.
+---@param top string
+---@return string?
+function M.unread(top)
+  local why
+  for _, d in ipairs(vim.diagnostic.get(nil, { severity = vim.diagnostic.severity.ERROR })) do
+    -- Said of the directory, and not of a file in it.
+    if d.source == "Java" and vim.fs.normalize(vim.api.nvim_buf_get_name(d.bufnr)):gsub("/$", "") == top then
+      local line = d.message:match("[^\n]+")
+      if line:find("^Can't use Java") then return (line:gsub(" to import.*$", "")) end
+      why = why or line
+    end
+  end
+  return why
+end
+
 function M.place(path)
   local root = M.root(path)
   if not root then
@@ -316,6 +333,11 @@ function M.place(path)
     maven and "https://maven.apache.org/install.html" or "https://gradle.org/install/")
   if err then return { id = "project", state = "missing", text = err, link = err:match("https://%S+"), cwd = root } end
   local top = M.workspace(path) --[[@as string]]
+  local unread = M.unread(top)
+  if unread then
+    return { id = "project", state = "missing", cwd = top, text = ("%s (%s): jdtls could not read the build. %s"):format(
+      vim.fs.basename(root), maven and "Maven" or "Gradle", unread) }
+  end
   --- Its name for itself: Maven's, or for the top of a Gradle build the one in the settings.
   local function name(dir)
     local pom = (project.read(dir .. "/pom.xml") or ""):gsub("<parent>.-</parent>", ""):gsub("<dependencies>.-</dependencies>", "")
@@ -359,11 +381,13 @@ function M.start()
     return { new = "mvn archetype:generate -DgroupId=com.example -DartifactId=hello "
       .. "-DarchetypeArtifactId=maven-archetype-quickstart -DarchetypeVersion=1.5 -DinteractiveMode=false && cd hello",
       open = "src/main/java/com/example/App.java",
-      link = "https://maven.apache.org/guides/getting-started/maven-in-five-minutes.html" }
+      link = "https://maven.apache.org/guides/getting-started/maven-in-five-minutes.html",
+      says = "how to make one: Maven in five minutes" }
   end
   return { new = vim.fn.executable("gradle") == 1
       and "mkdir hello && cd hello && gradle init --type java-application --package com.example --use-defaults" or nil,
-    open = "app/src/main/java/com/example/App.java", link = "https://docs.gradle.org/current/userguide/build_init_plugin.html" }
+    open = "app/src/main/java/com/example/App.java", link = "https://docs.gradle.org/current/userguide/build_init_plugin.html",
+    says = "how to make one: gradle init" }
 end
 
 M.commands = { { ":JdtCompile", "compile, and list the errors" }, { ":JdtUpdateConfig", "read the build file again" },

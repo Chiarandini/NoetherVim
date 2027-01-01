@@ -422,6 +422,23 @@ do
   local pattern = web.vitest_pattern(node("%i%% of $a (x)"))
   check("pattern", pattern == [[^\s?.*.*\sof\s.*\s\(x\)$]], pattern)
 end
+-- A build the Java server could not read: said on the card, in its words.
+do
+  local tree = tmp .. "/unread"
+  write(tree .. "/settings.gradle", "") write(tree .. "/build.gradle", "") write(tree .. "/gradlew", "")
+  write(tree .. "/src/main/java/A.java", "class A {}")
+  local java, ns = require("noethervim.language.java"), vim.api.nvim_create_namespace("unread")
+  local top, buf = java.workspace(tree .. "/src/main/java/A.java"), vim.fn.bufadd(tree)
+  ran = ran + 2
+  if java.place(tree .. "/src/main/java/A.java").state ~= "ok" then fail("a build that was read", "not ok") end
+  vim.diagnostic.set(ns, buf, { { lnum = 0, col = 0, source = "Java", message = "The supplied phased action failed.\nBUG!" },
+    { lnum = 0, col = 0, source = "Java", message = "Can't use Java 27.0.1 and Gradle 9.7.1 to import Gradle project x." } })
+  local place = java.place(tree .. "/src/main/java/A.java")
+  if place.state ~= "missing" or not place.text:find("could not read the build. Can't use Java 27.0.1 and Gradle 9.7.1$") then
+    fail("a build that was not read", vim.inspect({ place, top }))
+  end
+  vim.diagnostic.reset(ns)
+end
 -- pytest is asked for only where the tests are written for it.
 do
   for i, case in ipairs({

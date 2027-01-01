@@ -151,6 +151,12 @@ local function ready(kind, buf, lang, ctx)
     check.text = "all at once, with " .. own.says
     check.keys = { { shown("<Leader>ta"), "run all the tests", own.cmd }, { shown("<Leader>tg"), "go to this file's tests, or back to the code" } }
   end
+  -- Something to press on every line that says what is missing.
+  if why and not cmd and not soon and kind == "test" and lang.root and not lang.root(ctx.path) then
+    local start = lang.start(ctx.dir)
+    check.buttons = { start.help and { does = "See an example to copy", help = start.help }
+      or { does = "Open", what = start.says, link = start.link } }
+  end
   if why then check.state, check.text, check.cmd, check.keys = soon and "waiting" or "missing", why, cmd, nil end
   return check
 end

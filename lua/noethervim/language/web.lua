@@ -219,7 +219,7 @@ function M.ready(kind, ctx)
     return absent, nil, soon
   end
   local root = M.root(ctx.path)
-  if not root then return "JavaScript tests need a project, and there is no package.json here." end
+  if not root then return "JavaScript tests need a project, and there is no package.json here.", INIT end
   local missing = M.not_installed(root)
   if missing then return missing, project.package_manager(root) .. " install" end
   if project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then return nil end
