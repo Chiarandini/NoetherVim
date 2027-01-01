@@ -19,6 +19,7 @@
 ---@requires exe=codelldb label="codelldb"
 ---          why="stepping through Rust, when the debug bundle is also enabled"
 ---          install=":MasonInstall codelldb, or put lldb-dap on PATH" optional=true
+---@recommended ft=rust
 -- NoetherVim bundle: Rust
 -- Enable with: { import = "noethervim.bundles.languages.rust" }
 --

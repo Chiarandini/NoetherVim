@@ -11,6 +11,7 @@
 ---          why="stepping through Go, when the debug bundle is also enabled"
 ---          install=":MasonInstall delve, which this bundle asks for by itself"
 ---          optional=true
+---@recommended ft=go,gomod
 -- NoetherVim bundle: Go
 -- Enable with: { import = "noethervim.bundles.languages.go" }
 --

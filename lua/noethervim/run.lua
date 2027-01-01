@@ -152,25 +152,33 @@ local function missing_tool(cmd, lang)
     lang and lang.install and (" " .. lang.install.text .. ": " .. lang.install.link) or "")
 end
 
+--- What a language is told about the buffer's file; nil and why when it has
+--- none to run.
+---@param buf? integer
+---@return noethervim.RunContext? ctx, string? err
+function M.context(buf)
+  buf = number(buf)
+  local ft, path = vim.bo[buf].filetype, vim.api.nvim_buf_get_name(buf)
+  if vim.bo[buf].buftype ~= "" then return nil, "This window is not a file: go to your code first." end
+  if path == "" then return nil, "This buffer has no file yet: :w name.ext gives it one, and its language." end
+  path = vim.fs.normalize(vim.uv.fs_realpath(path) or path)
+  local text
+  return { path = path, dir = vim.fs.dirname(path), ft = ft, args = M.args(path, ft),
+    text = function()
+      text = text or table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+      return text
+    end }
+end
+
 --- What running `kind` means for the buffer. `done` gets a plan with either
 --- `cmd` and `cwd`, or `error`, or `choose`. It may be called at once.
 ---@param kind noethervim.RunKind
 ---@param buf? integer
 ---@param done fun(plan: noethervim.RunPlan)
 function M.resolve(kind, buf, done)
-  buf = number(buf)
-  local ft, path = vim.bo[buf].filetype, vim.api.nvim_buf_get_name(buf)
-  if vim.bo[buf].buftype ~= "" then return done({ error = "This window is not a file: run from your code." }) end
-  if path == "" then return done({ error = "This buffer has no file yet: :w name.ext gives it one, and its language." }) end
-  path = vim.fs.normalize(vim.uv.fs_realpath(path) or path)
-
-  local text
-  ---@type noethervim.RunContext
-  local ctx = { path = path, dir = vim.fs.dirname(path), ft = ft, args = M.args(path, ft),
-    text = function()
-      text = text or table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
-      return text
-    end }
+  local ctx, err = M.context(buf)
+  if not ctx then return done({ error = err }) end
+  local ft, path = ctx.ft, ctx.path
 
   local function finish(plan, checked)
     if plan.cmd then
@@ -218,6 +226,28 @@ function M.command(kind, buf)
   end
   if not plan.cmd then return nil, nil, plan.error end
   return plan.cmd, plan.cwd
+end
+
+--- Wait, inside a coroutine, for something that calls back: nvim-dap asks for
+--- its configurations in one.
+---@generic T
+---@param start fun(done: fun(answer: T))
+---@return T
+function M.await(start)
+  local co = assert(coroutine.running(), "await() outside a coroutine")
+  local answer, answered, waiting
+  start(function(a)
+    answer, answered = a, true
+    if waiting then
+      waiting = false
+      coroutine.resume(co)
+    end
+  end)
+  if not answered then
+    waiting = true
+    coroutine.yield()
+  end
+  return answer
 end
 
 -- ── A key press ──────────────────────────────────────────────────────

@@ -33,6 +33,26 @@
 --       table.insert(opts.adapters, require("neotest-adapter")({}))
 --     end }
 
+--- Run `fn(neotest)`, after saving and unless something known is in the way:
+--- a language bundle that is off, an environment not made yet. neotest would
+--- answer "No tests found", which names the file and never the reason.
+---@param fn fun(neotest: table, file: string)
+local function test(fn)
+	return function()
+		local run = require("noethervim.run")
+		local why = require("noethervim.language").ready("test") or run.save(vim.api.nvim_get_current_buf())
+		if why then return vim.notify(why, vim.log.levels.WARN) end
+		fn(require("neotest"), vim.api.nvim_buf_get_name(0))
+	end
+end
+
+--- The directory whose tests <leader>ta runs: the file's project, or the
+--- working directory outside one.
+---@param file string
+local function project_of(file)
+	return require("noethervim.project").root(file, vim.bo.filetype) or vim.uv.cwd()
+end
+
 return {
 	{
 		"nvim-neotest/neotest",
@@ -65,15 +85,15 @@ return {
 		-- panel, neither of which is a searchable list.
 		specs = { { "which-key.nvim", optional = true, opts = require("noethervim.util").labels({ { "<leader>t", icon = { icon = require("noethervim.util").icons.checkmark, color = "green" }, group = "Test" } }) },
 			{ "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("neotest", {
-			{ "<leader>tt", function() require("neotest").run.run() end,                        desc = "run nearest [t]est" },
-			{ "<leader>tf", function() require("neotest").run.run(vim.fn.expand("%")) end,      desc = "run test [f]ile" },
-			{ "<leader>ta", function() require("neotest").run.run(vim.uv.cwd()) end,            desc = "run [a]ll tests" },
+			{ "<leader>tt", test(function(neotest) neotest.run.run() end),                      desc = "run nearest [t]est" },
+			{ "<leader>tf", test(function(neotest, file) neotest.run.run(file) end),            desc = "run test [f]ile" },
+			{ "<leader>ta", test(function(neotest, file) neotest.run.run(project_of(file)) end), desc = "run [a]ll the project's tests" },
 			{ "<leader>tl", function() require("neotest").run.run_last() end,                   desc = "run [l]ast test" },
 			{ "<leader>tq", function() require("neotest").run.stop() end,                       desc = "[q]uit running test" },
 			{ "<leader>ts", function() require("neotest").summary.toggle() end,                 desc = "toggle [s]ummary" },
 			{ "<leader>to", function() require("neotest").output.open({ enter = true }) end,    desc = "show test [o]utput" },
 			{ "<leader>tO", function() require("neotest").output_panel.toggle() end,            desc = "toggle [O]utput panel" },
-			{ "<leader>tw", function() require("neotest").watch.toggle(vim.fn.expand("%")) end, desc = "toggle [w]atch on file" },
+			{ "<leader>tw", test(function(neotest, file) neotest.watch.toggle(file) end),       desc = "toggle [w]atch on file" },
 		}, {
 			-- ── Clicking a glyph ──────────────────────────────────────────
 			-- The status consumer marks every test's line in the sign column,
@@ -126,7 +146,7 @@ return {
 		"mfussenegger/nvim-dap",
 		optional = true,
 		specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("nvim-dap", {
-			{ "<leader>td", function() require("neotest").run.run({ strategy = "dap" }) end,
+			{ "<leader>td", test(function(neotest) neotest.run.run({ strategy = "dap" }) end),
 			  desc = "[d]ebug nearest test" },
 		}) } },
 	},

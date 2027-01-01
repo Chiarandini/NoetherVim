@@ -58,19 +58,68 @@ function M.file(ctx, done)
     end
     return done({ cmd = "uv run --script " .. esc(ctx.path) .. args(ctx) })
   end
+  M.launch(ctx, function(how)
+    if how.error then return done({ error = how.error }) end
+    local exe = through_uv(how.python) and "uv run python -u" or esc(how.python.exe) .. " -u"
+    done({ cmd = exe .. " " .. (how.module and "-m " .. how.module or esc(ctx.path)) .. args(ctx), cwd = how.cwd,
+      note = note(how.python) })
+  end)
+end
+
+--- How the file is started, for running it and for debugging it.
+---@param ctx noethervim.RunContext
+---@param done fun(how: { python: noethervim.Python, module?: string, cwd: string, error?: string })
+function M.launch(ctx, done)
   project.python_async(ctx.path, function(python)
-    local gone = broken(python)
-    if gone then return done(gone) end
-    local exe = through_uv(python) and "uv run python -u" or esc(python.exe) .. " -u"
+    local how = { python = python, cwd = ctx.dir, error = (broken(python) or {}).error }
     -- `from .x import y` works only in a module started by its name. Any
     -- other file runs as itself: `-m` would move its working directory and
     -- hide the files beside it from `import`.
-    if ("\n" .. text):find("\n%s*from%s+%.") then
-      local name, dir = module_of(ctx.path)
-      return done({ cmd = exe .. " -m " .. name .. args(ctx), cwd = dir, note = note(python) })
-    end
-    done({ cmd = exe .. " " .. esc(ctx.path) .. args(ctx), note = note(python) })
+    if ("\n" .. ctx.text()):find("\n%s*from%s+%.") then how.module, how.cwd = module_of(ctx.path) end
+    done(how)
   end)
+end
+
+--- Whether `module` is installed in the environment; nil when that cannot
+--- be seen from its files.
+---@param python noethervim.Python
+---@param module string
+---@return boolean?
+function M.has(python, module)
+  if not python.env then return nil end
+  for _, lib in ipairs({ "/lib/python3*/site-packages/", "/Lib/site-packages/" }) do
+    if #vim.fn.glob(vim.fn.escape(python.env, "[]*?") .. lib .. module, true, true) > 0 then return true end
+  end
+  return false
+end
+
+local ADD = { uv = "uv add --dev %s", poetry = "poetry add --group dev %s", pdm = "pdm add -dG dev %s",
+  pipenv = "pipenv install --dev %s", pixi = "pixi add %s" }
+
+--- The command that adds a development tool to the project.
+---@param python noethervim.Python
+---@param package string
+---@return string
+function M.add_command(python, package)
+  if python.manager and ADD[python.manager] then return ADD[python.manager]:format(package) end
+  return ("%s -m pip install %s"):format(vim.fn.fnamemodify(python.exe, ":~:."), package)
+end
+
+--- What stops tests or the debugger before they start, with the way on.
+---@param kind "test"|"debug"
+---@param ctx noethervim.RunContext
+---@return string?
+function M.ready(kind, ctx)
+  local python = project.python(ctx.path)
+  local gone = broken(python)
+  if gone then return gone.error end
+  if python.manager == "uv" and python.missing then
+    return "This uv project has no environment yet. `uv sync` in a terminal makes it, with everything the project needs."
+  end
+  if kind == "test" and M.has(python, "pytest") == false and not ctx.text():find("unittest", 1, true) then
+    return ("pytest is not installed in %s: %s"):format(vim.fn.fnamemodify(python.env, ":~:."),
+      M.add_command(python, "pytest"))
+  end
 end
 
 --- The names in `[project.scripts]` (or poetry's table) of a pyproject.toml.

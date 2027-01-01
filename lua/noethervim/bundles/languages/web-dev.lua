@@ -14,6 +14,7 @@
 ---          ft=javascript,typescript,javascriptreact,typescriptreact,vue,svelte,css,scss,less
 ---          why="Mason installs the ts_ls, cssls and eslint servers with it"
 ---          install="ships with Node.js; a package of its own on some Linux distributions"
+---@recommended ft=javascript,typescript,javascriptreact,typescriptreact,html,css
 -- NoetherVim bundle: Web development
 -- Enable with: { import = "noethervim.bundles.languages.web-dev" }
 --

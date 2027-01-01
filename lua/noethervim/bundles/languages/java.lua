@@ -41,6 +41,7 @@ end
 --- its name carries a hash of the root: `app` is a common name for one.
 ---@param exe string the jdtls to start
 ---@return table
+---@recommended ft=java
 local function jdtls_config(exe)
 	local mason = vim.fs.joinpath(vim.fn.stdpath("data"), "mason")
 	local root = vim.fs.root(0, { "pom.xml", "build.gradle", "build.gradle.kts", "mvnw", "gradlew", ".git" })

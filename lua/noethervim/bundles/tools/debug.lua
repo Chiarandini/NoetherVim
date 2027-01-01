@@ -359,12 +359,30 @@ local stepping = {
 	{ keys = { "<S-F11>", "<F23>" }, action = "step_out",  label = "Step Out",  alias = "df" },
 }
 
+---Start, or continue a stopped session. Starting saves first, since what is
+---debugged is what is on disk, and says what is known to be in the way.
+local function continue()
+	local dap = require("dap")
+	if not dap.session() then
+		local why = require("noethervim.language").ready("debug")
+			or require("noethervim.run").save(vim.api.nvim_get_current_buf())
+		if why then return vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+	end
+	dap.continue()
+end
+
+---@param action string
+local function step(action)
+	if action == "continue" then return continue() end
+	require("dap")[action]()
+end
+
 ---Both tiers as lazy.nvim key specs, from one table so a function key and
 ---its alias cannot drift apart.
 local function stepping_keys()
 	local keys = {}
 	for _, s in ipairs(stepping) do
-		local action = function() require("dap")[s.action]() end
+		local action = function() step(s.action) end
 		for _, lhs in ipairs(s.keys) do
 			keys[#keys + 1] = { lhs, action, mode = { "n", "i" }, desc = "DAP: " .. s.label }
 		end
@@ -378,7 +396,7 @@ end
 local function bind_stepping(mode, buffer)
 	for _, s in ipairs(stepping) do
 		for _, lhs in ipairs(s.keys) do
-			vim.keymap.set(mode, lhs, function() require("dap")[s.action]() end, {
+			vim.keymap.set(mode, lhs, function() step(s.action) end, {
 				buf    = buffer,
 				desc   = "DAP: " .. s.label,
 			})

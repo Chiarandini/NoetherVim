@@ -41,6 +41,7 @@ local M = {}
 ---@field root? fun(path: string): string?
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
+---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?  what stops it before it starts
 ---@field check? fun(path: string): noethervim.Check[]
 ---@field install? { text: string, link: string }
 ---@field start? { label: string, here?: string, new?: string, open?: string, needs: string, link: string }[]
@@ -55,6 +56,38 @@ local FILES = { python = "python", rust = "rust", go = "go", gomod = "go", c = "
 function M.get(ft)
   local file = FILES[ft]
   return file and require("noethervim.language." .. file) or nil
+end
+
+--- The bundle that says it is for filetype `ft` in its header, whether
+--- enabled or not.
+---@param ft string
+---@return string? key, boolean? enabled  `languages.go`
+function M.bundle(ft)
+  local meta = require("noethervim.catalog.meta")
+  local dir = meta.dir()
+  for _, b in ipairs(dir and meta.scan(dir) or {}) do
+    if b.category == "languages" and vim.tbl_contains(b.recommended or {}, ft) then
+      local key = b.category .. "." .. b.name
+      return key, meta.enabled()[key] == true
+    end
+  end
+end
+
+--- Why testing or debugging the buffer's file cannot start, in a sentence
+--- that says what to do; nil when nothing is known to be in the way.
+---@param kind "test"|"debug"
+---@param buf? integer
+---@return string?
+function M.ready(kind, buf)
+  local ctx, err = require("noethervim.run").context(buf)
+  if not ctx then return err end
+  local lang = M.get(ctx.ft)
+  local bundle, on = M.bundle(ctx.ft)
+  if bundle and not on then
+    return ("%s %s needs the %s bundle, which is off. :NoetherVim language turns it on."):format(
+      kind == "test" and "Testing" or "Debugging", lang and lang.name or ctx.ft, bundle:match("[^.]+$"))
+  end
+  return lang and lang.ready and lang.ready(kind, ctx) or nil
 end
 
 --- The filetypes a language file covers.

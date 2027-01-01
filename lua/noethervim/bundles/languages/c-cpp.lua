@@ -15,6 +15,7 @@
 ---@requires exe=ctest label="CTest"
 ---          why="running tests, when the test bundle is also enabled; ships with CMake"
 ---          install="https://cmake.org/download/ (CMake 3.21 or newer)" optional=true
+---@recommended ft=c,cpp
 -- NoetherVim bundle: C and C++
 -- Enable with: { import = "noethervim.bundles.languages.c-cpp" }
 --

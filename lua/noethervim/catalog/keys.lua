@@ -49,7 +49,7 @@ return {
   { lhs = "<leader>rf", mode = "n", desc = "Run this [f]ile", needs = { "tools.task-runner" } },
   { lhs = "<leader>rp", mode = "n", desc = "Run this [p]roject", needs = { "tools.task-runner" } },
   { lhs = "<leader>tO", mode = "n", desc = "toggle [O]utput panel", needs = { "tools.test" } },
-  { lhs = "<leader>ta", mode = "n", desc = "run [a]ll tests", needs = { "tools.test" } },
+  { lhs = "<leader>ta", mode = "n", desc = "run [a]ll the project's tests", needs = { "tools.test" } },
   { lhs = "<leader>td", mode = "n", desc = "[d]ebug nearest test", needs = { "tools.test", "tools.debug" } },
   { lhs = "<leader>tf", mode = "n", desc = "run test [f]ile", needs = { "tools.test" } },
   { lhs = "<leader>tl", mode = "n", desc = "run [l]ast test", needs = { "tools.test" } },
