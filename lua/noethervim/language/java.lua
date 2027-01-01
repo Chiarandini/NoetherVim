@@ -36,6 +36,34 @@ function M.workspace(path)
   return root or (project.up(path, { ".git" }))
 end
 
+M.top = M.workspace
+
+--- The Maven build that `root` is one module of: the directory above whose
+--- pom.xml lists modules, and the module's path from there.
+---@param root string
+---@return string? top, string? module
+local function reactor(root)
+  local top = M.workspace(root)
+  if not top or top == root or not (project.read(top .. "/pom.xml") or ""):find("<module>", 1, true) then return nil end
+  return top, vim.fs.relpath(top, root)
+end
+
+--- The modules of the build at `top`, this deep: a module may list its own.
+---@param top string
+---@param found? string[]
+---@return string[] dirs
+local function modules(top, found)
+  found = found or {}
+  for name in (project.read(top .. "/pom.xml") or ""):gmatch("<module>%s*([^<%s]+)%s*</module>") do
+    local dir = vim.fs.normalize(top .. "/" .. name)
+    if project.exists(dir, "pom.xml") and not vim.tbl_contains(found, dir) then
+      found[#found + 1] = dir
+      modules(dir, found)
+    end
+  end
+  return found
+end
+
 --- The running language servers, by client id. Kept by the java bundle.
 ---@type table<integer, { started: integer, ready: boolean }>
 M.servers = {}
@@ -104,6 +132,15 @@ end
 local function maven(ctx, root, class, done)
   local mvn, err = tool(root, "mvnw", "mvn", "https://maven.apache.org/install.html")
   if not mvn then return done({ error = err }) end
+  local top, module = reactor(root)
+  if top and module and class ~= "spring-boot" then
+    -- A module by itself does not find the ones it needs unless they were
+    -- installed, and `exec:java` with them runs in each. So Maven compiles
+    -- and says where everything is, and Java starts from the build's top.
+    return done({ cmd = ("%s -q -pl %s -am compile dependency:build-classpath -Dmdep.outputFile=target/classpath && java -cp %s %s%s")
+      :format(mvn, esc(module), ('"%s/target/classes:$(cat %s)"'):format(module, esc(module .. "/target/classpath")), class,
+        ctx.args ~= "" and " " .. ctx.args or ""), cwd = top })
+  end
   if class == "spring-boot" then
     return done({ cmd = mvn .. " -q spring-boot:run"
       .. (ctx.args ~= "" and " -Dspring-boot.run.arguments=" .. esc(ctx.args) or ""), cwd = root })
@@ -144,6 +181,41 @@ local function gradle(ctx, root, class, done)
   done({ cmd = cmd .. task .. (ctx.args ~= "" and " --args=" .. esc(ctx.args) or ""), cwd = root })
 end
 
+local function applies(root)
+  local text = project.read(root .. "/build.gradle.kts") or project.read(root .. "/build.gradle") or ""
+  return text:find("org.springframework.boot", 1, true) ~= nil or text:find("%f[%w]application%f[%W]") ~= nil
+end
+
+--- The Gradle module whose program to run from the one at `root`: itself, or
+--- for a library the only module of the build that has one.
+---@param root string
+---@return string
+function M.gradle_program(root)
+  if applies(root) then return root end
+  local top = project.up(root, { "settings.gradle", "settings.gradle.kts" })
+  if not top then return root end
+  local settings = project.read(top .. "/settings.gradle.kts") or project.read(top .. "/settings.gradle") or ""
+  local found = {}
+  for line in settings:gmatch("include[%s%(]+([^\n%)]+)") do
+    for name in line:gmatch("[\"']([^\"']+)[\"']") do
+      local dir = top .. "/" .. name:gsub("^:", ""):gsub(":", "/")
+      if applies(dir) then found[#found + 1] = dir end
+    end
+  end
+  return #found == 1 and found[1] or root
+end
+
+--- The directory a program of the project runs in, as <Leader>rf runs it.
+---@param path string
+---@return string?
+function M.cwd(path)
+  local root = M.root(path)
+  if not root then return nil end
+  local pom = project.read(root .. "/pom.xml")
+  if not pom then return M.gradle_program(root) end
+  return not pom:find("spring-boot-maven-plugin", 1, true) and reactor(root) or root
+end
+
 function M.file(ctx, done)
   local text = ctx.text()
   local root = M.root(ctx.path)
@@ -161,6 +233,11 @@ function M.file(ctx, done)
     local cmd, err
     if pom then
       cmd, err = tool(root, "mvnw", "mvn", "https://maven.apache.org/install.html")
+      local top, module = reactor(root)
+      if cmd and top and module then
+        return done({ cwd = top, cmd = ("%s -q -pl %s -am test -Dtest=%s -Dsurefire.failIfNoSpecifiedTests=false")
+          :format(cmd, esc(module), class) })
+      end
       cmd = cmd and cmd .. " -q test -Dtest=" .. class
     else
       cmd, err = tool(root, "gradlew", "gradle", "https://gradle.org/install/")
@@ -177,7 +254,7 @@ end
 function M.project(ctx, done)
   local root = M.root(ctx.path)
   if not root then return done({ error = "No Java project here (looked for pom.xml and build.gradle)." }) end
-  if not project.exists(root, "pom.xml") then return gradle(ctx, root, nil, done) end
+  if not project.exists(root, "pom.xml") then return gradle(ctx, M.gradle_program(root), nil, done) end
   local pom = project.read(root .. "/pom.xml") or ""
   if pom:find("spring-boot-maven-plugin", 1, true) then return maven(ctx, root, "spring-boot", done) end
   local named = pom:match("<mainClass>%s*([%w_.$]+)%s*</mainClass>")
@@ -187,11 +264,18 @@ function M.project(ctx, done)
   if has_main(text) and not ctx.path:find("/src/test/", 1, true) then
     return maven(ctx, root, M.class_of(ctx.path, text), done)
   end
-  local found = mains(root)
-  if #found == 0 then return done({ error = "No class in src/main/java of this module has a main method." }) end
   local items = {}
-  for _, class in ipairs(found) do
-    maven(ctx, root, class, function(plan) items[#items + 1] = { label = class, plan = plan } end)
+  local function add(dir)
+    for _, class in ipairs(mains(dir)) do
+      maven(ctx, dir, class, function(plan) items[#items + 1] = { label = class, plan = plan } end)
+    end
+  end
+  add(root)
+  -- A library: what the other modules can run.
+  local top = reactor(root)
+  if #items == 0 then vim.iter(modules(top or root)):each(add) end
+  if #items == 0 then
+    return done({ error = ("No class in src/main/java of this %s has a main method."):format(top and "build" or "module") })
   end
   if #items == 1 then return done(items[1].plan) end
   done({ choose = { prompt = "Run which class?", items = items } })

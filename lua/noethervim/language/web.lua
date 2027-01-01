@@ -18,6 +18,64 @@ M.install = { text = "Node", link = "https://nodejs.org/en/download" }
 
 function M.root(path) return (project.up(path, { "package.json" })) end
 
+--- Where Vitest starts for a test: beside the configuration that covers it,
+--- whose paths begin there, or in the package.
+---@param path string
+---@return string?
+function M.vitest_dir(path)
+  local names = {}
+  for _, name in ipairs({ "vitest", "vite" }) do
+    for _, ext in ipairs({ "ts", "js", "mts", "mjs" }) do names[#names + 1] = ("%s.config.%s"):format(name, ext) end
+  end
+  return project.up(path, names) or M.root(path)
+end
+
+--- The workspace above the package at `root`, and its packages.
+---@param root string
+---@return string? top, string[] patterns
+local function workspace(root)
+  local dir = root ---@type string?
+  while dir do
+    local yaml, pkg = project.read(dir .. "/pnpm-workspace.yaml"), project.package(dir)
+    local patterns = pkg and pkg.workspaces
+    if type(patterns) == "table" then patterns = patterns.packages or patterns end
+    if yaml then
+      patterns = {}
+      for name in ((yaml .. "\n"):match("packages:%s*\n(.*)") or ""):gmatch("[^\n]+") do
+        local pattern = name:match("^%s*%-%s*[\"']?([^\"'#%s]+)")
+        if not pattern then break end
+        patterns[#patterns + 1] = pattern
+      end
+    end
+    if type(patterns) == "table" and #patterns > 0 then return dir, patterns end
+    if project.exists(dir, ".git") then return nil, {} end
+    local above = project.up(vim.fs.dirname(dir), { "package.json", "pnpm-workspace.yaml" })
+    dir = above ~= dir and above or nil
+  end
+  return nil, {}
+end
+
+function M.top(path)
+  local root = M.root(path)
+  return root and (workspace(root)) or root
+end
+
+--- The script that starts the package at `root`.
+---@param root string
+---@return string?
+local function starts(root)
+  local scripts = (project.package(root) or {}).scripts
+  if type(scripts) ~= "table" then return nil end
+  return scripts.start and "start" or scripts.dev and "dev" or nil
+end
+
+--- A package with a program has arguments of its own: what a command-line
+--- program is given means nothing to the development server beside it.
+function M.args_of(path)
+  local root = M.root(path)
+  return root and starts(root) and root or M.top(path)
+end
+
 local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
 
 local versions = {} ---@type table<string, vim.Version|false>
@@ -80,38 +138,23 @@ function M.file(ctx, done)
   end
   if ctx.path:find("%.test%.%w+$") or ctx.path:find("%.spec%.%w+$") then
     local vitest, jest = project.node_bin(ctx.path, "vitest"), project.node_bin(ctx.path, "jest")
-    if vitest then return done({ cmd = esc(vitest) .. " run " .. esc(ctx.path), cwd = root }) end
+    if vitest then return done({ cmd = esc(vitest) .. " run " .. esc(ctx.path), cwd = M.vitest_dir(ctx.path) }) end
     if jest then return done({ cmd = esc(jest) .. " " .. esc(ctx.path), cwd = root }) end
   end
   local typescript = ctx.ft == "typescript"
   if root and project.package_manager(root) == "bun" and vim.fn.executable("bun") == 1
     and not (typescript and project.node_bin(ctx.path, "tsx")) then
-    return done({ cmd = "bun " .. esc(ctx.path) .. args(ctx) })
+    return done({ cmd = "bun " .. esc(ctx.path) .. args(ctx), cwd = root })
   end
   local exe, why = M.runner(ctx)
   if not exe then return done({ error = why }) end
   local text = "\n" .. ctx.text()
   local compiled = typescript and not exe:find("tsx$") and (text:find("\n%s*enum%s+%w") or text:find("\n%s*export%s+enum%s")
     or text:find("\n%s*const%s+enum%s") or text:find("\n%s*export%s+const%s+enum%s"))
-  done({ cmd = esc(exe) .. " " .. esc(ctx.path) .. args(ctx),
+  done({ cmd = esc(exe) .. " " .. esc(ctx.path) .. args(ctx), cwd = root,
     -- Said and not in the way: a file may need none of them.
     note = root and M.not_installed(root) or compiled and "Node runs TypeScript by removing the types, and `enum` is not only a type. With `tsx` in the "
       .. "project (npm install --save-dev tsx) this file runs." or nil })
-end
-
---- The script that starts the project of `path`.
----@param path string
----@return string? root, string? name, string? why
-function M.main_script(path)
-  local root = M.root(path)
-  if not root then return nil, nil, "No JavaScript project here (looked for package.json)." end
-  local missing = M.not_installed(root)
-  if missing then return root, nil, missing end
-  local scripts = (project.package(root) or {}).scripts or {}
-  for _, name in ipairs({ "start", "dev" }) do
-    if scripts[name] then return root, name end
-  end
-  return root, nil, "package.json has neither a `start` nor a `dev` script."
 end
 
 --- Test runners that are not Vitest or Jest. Their adapter is yours to add,
@@ -150,15 +193,34 @@ function M.project(ctx, done)
   local missing = M.not_installed(root)
   if missing then return done({ error = missing }) end
   local pm = project.package_manager(root)
-  local function plan(name)
+  local function plan(name, dir)
+    local given = ctx.args
+    -- From a library, the program's own, unless the library was given some.
+    if dir and given == "" then given = require("noethervim.run").args(dir .. "/package.json", ctx.ft) end
     -- npm keeps what follows a script's name for itself unless told.
-    return { cmd = pm .. " run " .. esc(name) .. (ctx.args ~= "" and (pm == "npm" and " -- " or " ") .. ctx.args or ""),
-      cwd = root }
+    return { cmd = pm .. " run " .. esc(name) .. (given ~= "" and (pm == "npm" and " -- " or " ") .. given or ""),
+      cwd = dir or root, script = name, args = given }
   end
   local scripts = type(pkg.scripts) == "table" and pkg.scripts or {}
-  for _, name in ipairs({ "start", "dev" }) do
-    if scripts[name] then return done(plan(name)) end
+  if starts(root) then return done(plan(starts(root))) end
+  -- A library of a workspace: what the whole, or the others, can start.
+  local top, patterns = workspace(root)
+  local dirs, items = { top }, {}
+  for _, pattern in ipairs(top and patterns or {}) do
+    if top and pattern:sub(1, 1) ~= "!" then
+      for _, file in ipairs(vim.fn.glob(vim.fn.escape(top, "[]*?") .. "/" .. pattern .. "/package.json", true, true)) do
+        dirs[#dirs + 1] = vim.fs.dirname(vim.fs.normalize(file))
+      end
+    end
   end
+  for _, dir in ipairs(dirs) do
+    local name = starts(dir)
+    if name then
+      items[#items + 1] = { label = ("%s: %s"):format(project.package(dir).name or vim.fs.basename(dir), name), plan = plan(name, dir) }
+    end
+  end
+  if #items == 1 then return done(items[1].plan) end
+  if #items > 1 then return done({ choose = { prompt = "Start which package?", items = items } }) end
   local names = vim.tbl_keys(scripts)
   table.sort(names)
   if #names == 0 then return done({ error = "package.json has no scripts, so running this project means nothing yet." }) end

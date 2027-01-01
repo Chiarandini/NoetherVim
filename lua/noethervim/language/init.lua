@@ -27,6 +27,8 @@ local M = {}
 ---@field build? string    compiled languages: the command that builds the program for the debugger
 ---@field program? string|fun(stdout: string): string?, string?  what it builds: a path, or where to find it (or why not) from what the build printed
 ---@field debug? { program?: string, module?: string }  interpreted languages: what the debugger starts
+---@field script? string   JavaScript: the package.json script it is
+---@field args? string     and what it is given
 ---@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 
 ---@class noethervim.CardKey
@@ -55,6 +57,7 @@ local M = {}
 ---@field fts string[]
 ---@field root? fun(path: string): string?
 ---@field top? fun(path: string): string?  the workspace the package at `root` is one of, or `root`
+---@field args_of? fun(path: string): string?  what arguments are kept for, where that is not the workspace
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field debugger? string  a debugger that runs native programs, by its executable

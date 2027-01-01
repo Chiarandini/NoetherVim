@@ -32,12 +32,16 @@ end
 
 function M.file(ctx, done)
   local text = ctx.text()
-  if not M.root(ctx.path) or ("\n" .. text):find("\n//go:build ignore") then
+  local root = M.root(ctx.path)
+  if not root or ("\n" .. text):find("\n//go:build ignore") then
     return done({ cmd = "go run " .. esc(ctx.path) .. args(ctx), program = ctx.path })
   end
   if ctx.path:find("_test%.go$") or package_of(text) ~= "main" then return done({ cmd = "go test -v" }) end
   -- The package, so that the files beside this one are compiled with it.
-  done({ cmd = "go run ." .. args(ctx), program = ctx.dir })
+  -- From the module's top, where you would type it and where the paths you
+  -- give the program begin.
+  local rel = vim.fs.relpath(root, ctx.dir) or "."
+  done({ cmd = "go run " .. (rel == "." and "." or esc("./" .. rel)) .. args(ctx), cwd = root, program = ctx.dir })
 end
 
 function M.ready(kind, ctx)
@@ -60,7 +64,7 @@ function M.project(ctx, done)
   for _, dir in ipairs(vim.fn.glob(root .. "/cmd/*", true, true)) do
     if is_main(dir) then
       local name = vim.fs.basename(dir)
-      items[#items + 1] = { label = name, plan = { cmd = "go run ./cmd/" .. name .. args(ctx), cwd = root, program = dir } }
+      items[#items + 1] = { label = name, plan = { cmd = "go run " .. esc("./cmd/" .. name) .. args(ctx), cwd = root, program = dir } }
     end
   end
   if #items == 0 then return done({ cmd = "go test ./...", cwd = root }) end

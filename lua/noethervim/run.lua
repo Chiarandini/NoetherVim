@@ -78,7 +78,10 @@ local function read_args()
 end
 
 --- What arguments are kept for: the project, or a file outside one.
-local function args_key(path, ft) return project.top(path, ft) or path end
+local function args_key(path, ft)
+  local lang = require("noethervim.language").get(ft)
+  return lang and lang.args_of and lang.args_of(path) or project.top(path, ft) or path
+end
 
 --- The arguments programs of `path`'s project are given, as you typed them.
 ---@param path string
@@ -275,7 +278,7 @@ function M.errors(lines, ft, cwd, root)
   if not (lang and lang.errors) then return {} end
   lines = vim.tbl_map(function(line) return (line:gsub("\27%[[%d;?]*%a", ""):gsub("\r", "")) end, lines)
   local back = vim.fn.chdir(cwd)
-  local found = vim.fn.getqflist({ lines = lines, efm = lang.errors }).items
+  local found = vim.fn.getqflist({ lines = lines, efm = lang.errors }).items or {}
   if back ~= "" then vim.fn.chdir(back) end
   root = vim.fs.normalize(vim.uv.fs_realpath(root or cwd) or root or cwd)
   -- A trace names places; what went wrong is a line of its own.

@@ -59,15 +59,25 @@ function M.entries(dap, ft)
       local node, why = web.runner(ctx)
       if not node then return why end
       config.runtimeExecutable, config.program, config.cwd = node, ctx.path, web.root(ctx.path) or ctx.dir
-      if ctx.args ~= "" then config.args = require("noethervim.run").words(ctx.args, ctx.dir) end
+      if ctx.args ~= "" then config.args = require("noethervim.run").words(ctx.args, config.cwd) end
     end)
   end
   list[#list + 1] = entry(dap, { name = "The project, by its start or dev script", console = "integratedTerminal" },
     function(config, ctx)
-      local root, name, why = web.main_script(ctx.path)
-      if not name then return why end
-      config.runtimeExecutable = require("noethervim.project").package_manager(root --[[@as string]])
-      config.runtimeArgs, config.cwd = { "run", name }, root
+      local run = require("noethervim.run")
+      local plan = run.await(function(done) web.project(ctx, done) end)
+      if plan.choose then
+        local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
+        if not picked then return "Nothing was picked, so nothing was started." end
+        plan = picked.plan
+      end
+      if plan.error then return plan.error end
+      local pm = require("noethervim.project").package_manager(plan.cwd)
+      config.runtimeExecutable, config.runtimeArgs, config.cwd = pm, { "run", plan.script }, plan.cwd
+      if plan.args ~= "" then
+        if pm == "npm" then table.insert(config.runtimeArgs, "--") end
+        config.args = run.words(plan.args, plan.cwd)
+      end
     end)
   list[#list + 1] = entry(dap, { name = "The page in a browser (the project has to be running)", type = "pwa-chrome" },
     function(config, ctx)

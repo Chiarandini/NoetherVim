@@ -31,9 +31,12 @@ function M.setup()
     local this = ctx and require("noethervim.language.java").class_of(ctx.path, ctx.text())
     local entries, others = {}, {}
     for _, config in ipairs(discover(bufnr) or {}) do
+      if ctx then
+        if ctx.args ~= "" then config.args = ctx.args end
+        config.cwd = require("noethervim.language.java").cwd(ctx.path)
+      end
       if ctx and config.mainClass == this then
         config.name = "This program"
-        if ctx.args ~= "" then config.args = ctx.args end
         table.insert(entries, 1, config)
       else
         config.name = "The program " .. config.mainClass

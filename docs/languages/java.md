@@ -50,6 +50,12 @@ Maven and Gradle, through the project's `mvnw` or `gradlew` when it has one.
 `<Leader>rf` runs the class you are in and `<Leader>rp` the project's. Tests
 are JUnit 5's; the first one offers to fetch JUnit's own runner.
 
+In a Maven build of several modules programs run from its top directory, so a
+path you give with `<Leader>ra` begins there. From a library module,
+`<Leader>rp` and `<F5>` start a program of another module, and `<Leader>ta`
+runs the tests of every module. Gradle runs a program in its module's own
+directory.
+
 ## When something is wrong
 
 - **Everything is slow at first.** The server reads the whole project and

@@ -41,6 +41,12 @@ Open `main.go`. The name can be anything until you publish it;
 are compiled with it, and runs the tests where the package is a library.
 `<Leader>rp` runs the module's program, or asks which one under `cmd/`.
 
+A program runs from the module's top directory, so a path you give it with
+`<Leader>ra` begins there. Go's own flags come before the file names:
+`-n 3 data/order.json`. From a library, `<Leader>rp` and `<F5>` start one of
+the module's programs, so a breakpoint in the library is reached, and
+`<Leader>ta` runs the tests of every package.
+
 `<Leader>ff` formats, and adds and removes imports.
 
 ## When something is wrong

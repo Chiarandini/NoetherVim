@@ -24,7 +24,7 @@ function M.setup()
 
   local classic = vim.lsp.config.ts_ls
   if not (classic and vim.lsp.config.tsc and type(classic.root_dir) == "function") then return {} end
-  local root_of = classic.root_dir
+  local root_of = classic.root_dir --[[@as fun(buf: integer, on_dir: fun(root?: string))]]
   ---@param native boolean
   local function only(native)
     return function(buf, on_dir)

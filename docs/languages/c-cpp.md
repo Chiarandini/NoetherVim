@@ -58,6 +58,11 @@ its tests then run under the same keys.
 `<Leader>ta` runs the project's tests with CTest. Those of GoogleTest, Catch2
 and doctest are marked beside the code and run one at a time; plain programs
 registered with `add_test()` run together, and the output says which failed.
+GoogleTest's `TEST_P` is one test here, whatever the number of its values.
+
+Programs run from the top directory, so a path you give with `<Leader>ra`
+begins there. From a library, `<Leader>rp` and `<F5>` ask which of the
+project's programs to start.
 
 ## When something is wrong
 
