@@ -1,5 +1,6 @@
 ---@bundle test
----@desc run tests and see results against the code
+---@desc run tests and see the results beside the code (needs a language bundle)
+---@companion languages
 ---@about The neotest framework, with results shown beside the code they
 ---       cover. The runner itself is language-agnostic; each language
 ---       bundle registers its own adapter when this bundle is also enabled.

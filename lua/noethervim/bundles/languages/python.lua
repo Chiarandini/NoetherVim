@@ -1,12 +1,10 @@
 ---@bundle python
----@desc virtual environment switching
----@about :VenvSelect finds environments in the project (.venv, venv), in
----       ~/.venvs and ~/.virtualenvs, and conda's and poetry's; it points the
----       language server at whichever you pick, and exports VIRTUAL_ENV so
----       terminal commands agree. The last choice is remembered and
----       reactivated per project. With the debug bundle also enabled, registers
----       the debugpy adapter against that same environment; with the test
----       bundle, the neotest-python adapter.
+---@desc Python: the project's environment for running, tests, debugging and the server
+---@about Running, tests, the debugger and the language server all use the
+---       project's own environment: .venv, uv, poetry, pipenv or conda.
+---       :VenvSelect switches to another one, for all of them at once, and is
+---       remembered per project. With the test bundle it runs pytest and
+---       unittest, and with the debug bundle it debugs with debugpy.
 ---@requires exe=python3 label="Python 3" ft=python
 ---          why="virtual-environment discovery"
 ---          install="https://www.python.org/downloads/"

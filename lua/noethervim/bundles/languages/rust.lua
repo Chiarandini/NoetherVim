@@ -1,5 +1,5 @@
 ---@bundle rust
----@desc macro expansion, runnables and crate graph
+---@desc Rust: rust-analyzer in full, tests, debugging, macro expansion
 ---@about rustaceanvim goes past plain rust-analyzer with macro expansion,
 ---       runnables and debuggables, the crate graph, hover actions and
 ---       structural search-replace. It manages its own LSP client, so no

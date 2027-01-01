@@ -49,6 +49,7 @@ local SCHEMA = {
   q_close           = "table",
   toggle_feedback   = "string",
   tool_warnings     = { "boolean", "table" },
+  bundle_offers     = "boolean",
   snippets_disabled = "table",
   snippets = {
     tiers       = "table",

@@ -1,5 +1,5 @@
 ---@bundle go
----@desc test generation, struct tags, interface implementation
+---@desc Go (golang): gopls, tests, debugging, struct tags, interface stubs
 ---@about Go development beyond what gopls alone gives you: generate tests,
 ---       edit struct tags, implement interfaces, fill structs, and run tests
 ---       by file or by function from the editor. With the test bundle also

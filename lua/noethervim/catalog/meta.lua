@@ -82,6 +82,8 @@ M.CATEGORIES = {
 ---@field recommended? string[]  filetypes whose first buffer, in an install
 ---                              without the bundle, offers it once
 ---                              (`---@recommended ft=tex,plaintex`)
+---@field companion? string  the category it goes with (`---@companion languages`):
+---                          the offer of a bundle there includes it
 ---@field requires noethervim.BundleRequirement[]
 ---@field errors string[]  malformed annotation lines, reported by health
 
@@ -181,6 +183,9 @@ function M.parse(path, name, category)
         flush()
         local ft = parse_fields(rest).ft
         acc.recommended = ft and vim.split(ft, ',', { trimempty = true }) or nil
+      elseif tag == 'companion' then
+        flush()
+        acc.companion = rest:match('^%S+')
       elseif tag then
         flush()
       elseif pending then

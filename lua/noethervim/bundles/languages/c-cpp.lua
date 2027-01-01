@@ -1,5 +1,5 @@
 ---@bundle c-cpp
----@desc clangd for C and C++, plus the codelldb debug adapter
+---@desc C and C++: clangd, CMake builds, CTest, debugging
 ---@about Installs clangd on demand and adds the C and C++ treesitter parsers.
 ---       With the debug bundle also enabled, registers the codelldb adapter
 ---       and launch configurations for both languages; with the test bundle,

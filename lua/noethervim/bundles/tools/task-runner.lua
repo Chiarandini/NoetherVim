@@ -1,5 +1,6 @@
 ---@bundle task-runner
----@desc run builds and project tasks from the editor
+---@desc run a file or a project, builds and tasks, from the editor
+---@companion languages
 ---@about overseer.nvim runs and tracks tasks, compiler.nvim wraps it in a
 ---       project compiler UI, and <leader>rf and <leader>rp run the current
 ---       file or the project around it, respecting filetype, project markers

@@ -207,6 +207,12 @@ return {
     -- :checkhealth noethervim reports missing tools either way.
     -- tool_warnings = { latexmk = false },
 
+    -- ── Offers ────────────────────────────────────────────────────────────────
+    -- The first file of a language whose bundle is off opens a window that
+    -- offers it, once per bundle. `false` keeps them all away;
+    -- :NoetherVim language and :NoetherVim bundles are there either way.
+    -- bundle_offers = false,
+
 
     -- ── Key sets ──────────────────────────────────────────────────────────────
     -- Switch off a whole set of NoetherVim's keys. `remaps` is every key that

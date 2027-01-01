@@ -706,6 +706,11 @@ Current keys: ~
                                   cmdline message (still recorded in
                                   `:messages`). `"off"` suppresses the
                                   message entirely.
+    `bundle_offers`                 The first file of a language whose
+                                  bundle is off brings a window that
+                                  offers it, once per language. `false`
+                                  never shows one. `:NoetherVim language`
+                                  offers the same when you ask.
     `tool_warnings`                 A bundle you enabled that needs a
                                   tool you have not installed says so,
                                   once a session: a tool for a filetype
@@ -994,7 +999,7 @@ Contributor: ~
     the sections of `{ "NoetherVim", optional = true }` fragments:
     `rows`, `g`, `startup`, `gutter`, `segments`, `engines`, `route`
     the bundle header tags (`---@bundle`, `---@desc`, `---@about`,
-    `---@requires`, `---@recommended`)
+    `---@requires`, `---@recommended`, `---@companion`)
 
 ==============================================================================
 5. BUNDLES                                 *noethervim-bundles* *neothervim-bundles*
@@ -1010,10 +1015,29 @@ template, enable them by uncommenting the corresponding `import` line in your
 comes back. NoetherVim's own files open read-only, unless you load a
 checkout with `vim.g.noethervim_dev`.
 
-The first time you open a TeX file in an install without the latex
-bundle, a window offers it, once: it says what the bundle adds, `<CR>`
-shows the change to `init.lua` that enables it (nothing is written
-without your go-ahead), and `<Esc>` closes it for good.
+The first time you open a file of a language whose bundle is off, a
+window offers it, once: it says what the bundle adds, `<CR>` shows the
+change to `init.lua` that enables it (nothing is written without your
+go-ahead), and `<Esc>` closes it for good. Running, testing and debugging
+are bundles of their own that work in every language, so `<CR>` turns
+those on with it, and `o` takes the language alone. `bundle_offers =
+false` in `lua/config.lua` shows no such window.
+
+                                                        *noethervim-language*
+`:NoetherVim language` shows, for the file you are in: ~
+
+    - the compiler or interpreter and its version, or where to get it
+    - the project or environment the file belongs to
+    - its language server and formatter
+    - what the run keys would run, and whether tests and the debugger
+      are ready
+    - how to start a new project, the commands the bundle adds, and where
+      to learn the language
+
+`✗` is something missing. `<CR>` on a line does what the line says: it
+turns bundles on, opens a page, or opens a terminal with the command
+typed, for you to read and run. `r` looks again, `q` closes.
+`:NoetherVim language rust` is about a language you have no file of yet.
 
                                             *noethervim-bundle-toggle*
 You can also toggle bundles from the picker without editing `init.lua`
@@ -1065,12 +1089,16 @@ and flags an override left without a spec to extend under
 Available bundles (grouped by category): ~
 
     languages/ ~
-    `c-cpp`          clangd for C and C++, plus c/cpp treesitter parsers.
-                     Requires: compile_commands.json for good results.
-    `rust`           rustaceanvim: enhanced Rust beyond rust-analyzer.
-    `go`             go.nvim: Go test gen, struct tags, interface impl.
-    `java`           nvim-jdtls: proper Java LSP (requires special setup).
-    `python`         venv-selector.nvim: virtual environment switching.
+    `c-cpp`          C and C++: clangd, CMake builds, CTest and GoogleTest,
+                     debugging with codelldb.
+    `rust`           Rust: rustaceanvim on rust-analyzer, tests, debugging.
+    `go`             Go: gopls, tests, debugging with delve, struct tags,
+                     interface stubs (go.nvim).
+    `java`           Java: jdtls, JUnit tests, debugging. Needs a JDK 25 or
+                     newer for the server, whatever the project targets.
+    `python`         Python: the project's environment (.venv, uv, poetry,
+                     pipenv, conda) for running, tests, debugging and the
+                     server; `:VenvSelect` picks another.
                      `no venv` in the statusline means the language server
                      cannot find some imports and no environment is in use:
                      click it, or run `:VenvSelect`, to pick one, once per
@@ -1089,7 +1117,12 @@ Available bundles (grouped by category): ~
 <
                      Requires: latexmk, TeX distribution.
                      For citations, see the `zotero` bundle under writing/.
-    `web-dev`        JS/TS template string + inline color preview.
+    `web-dev`        JavaScript, TypeScript, HTML and CSS: their servers,
+                     ESLint, Biome or oxlint as the project has them, Jest
+                     and Vitest, debugging in Node and the browser.
+
+    `:NoetherVim language` says what each has, and lacks, for the file
+    you are in. See |noethervim-language|.
 
     tools/ ~
     `debug`          nvim-dap + UI. Language-agnostic: the Neovim Lua
@@ -1101,7 +1134,8 @@ Available bundles (grouped by category): ~
                      come from their own language bundles when both
                      bundles are enabled. See |noethervim-test-adapters|.
     `repl`           iron.nvim interactive REPL.
-    `task-runner`    overseer.nvim + compiler.nvim.
+    `task-runner`    Run a file or a project, builds and tasks (overseer.nvim,
+                     compiler.nvim). See |noethervim-running|.
     `database`       vim-dadbod + UI + SQL completion via blink.cmp.
     `http`           kulala.nvim HTTP/REST/gRPC/GraphQL client.
     `git`            Fugitive, Flog, Fugit2, diffview, git-conflict.

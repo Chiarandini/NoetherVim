@@ -100,19 +100,19 @@ require("lazy").setup({
 		-- their descriptions; <CR> on an entry opens that file.
 
 		-- languages/
-		-- { import = "noethervim.bundles.languages.c-cpp" },        -- clangd + codelldb (C and C++)
-		-- { import = "noethervim.bundles.languages.rust" },         -- rustaceanvim (beyond plain rust-analyzer)
-		-- { import = "noethervim.bundles.languages.go" },           -- go.nvim (test gen, struct tags, fill struct)
-		-- { import = "noethervim.bundles.languages.java" },         -- nvim-jdtls (proper Java LSP support)
-		-- { import = "noethervim.bundles.languages.python" },       -- venv-selector (virtual environment switching)
-		-- { import = "noethervim.bundles.languages.latex" },        -- VimTeX + snippets/textobjects
-		-- { import = "noethervim.bundles.languages.web-dev" },      -- JS/TS template string + color preview
+		-- { import = "noethervim.bundles.languages.c-cpp" },        -- C and C++: clangd, CMake, CTest, debugging
+		-- { import = "noethervim.bundles.languages.rust" },         -- Rust: rust-analyzer in full, tests, debugging
+		-- { import = "noethervim.bundles.languages.go" },           -- Go: gopls, tests, debugging, struct tags
+		-- { import = "noethervim.bundles.languages.java" },         -- Java: jdtls, JUnit, debugging
+		-- { import = "noethervim.bundles.languages.python" },       -- Python: the project's environment, tests, debugging
+		-- { import = "noethervim.bundles.languages.latex" },        -- LaTeX: VimTeX, snippets, text objects
+		-- { import = "noethervim.bundles.languages.web-dev" },      -- JavaScript, TypeScript, HTML, CSS: servers, linters, tests, debugging
 
 		-- tools/
-		-- { import = "noethervim.bundles.tools.debug" },         -- nvim-dap + UI (language adapters come from the language bundles)
-		-- { import = "noethervim.bundles.tools.test" },          -- neotest (language adapters come from the language bundles)
+		-- { import = "noethervim.bundles.tools.debug" },         -- breakpoints and stepping (with a language bundle)
+		-- { import = "noethervim.bundles.tools.test" },          -- run tests, results beside the code (with a language bundle)
 		-- { import = "noethervim.bundles.tools.repl" },          -- iron.nvim REPL
-		-- { import = "noethervim.bundles.tools.task-runner" },   -- overseer + compiler.nvim
+		-- { import = "noethervim.bundles.tools.task-runner" },   -- run a file or a project, builds and tasks
 		-- { import = "noethervim.bundles.tools.database" },      -- vim-dadbod + UI + SQL completion
 		-- { import = "noethervim.bundles.tools.http" },          -- kulala.nvim HTTP/REST client
 		-- { import = "noethervim.bundles.tools.git" },           -- Fugit2, diffview, git-conflict

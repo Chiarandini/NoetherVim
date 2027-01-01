@@ -1,5 +1,5 @@
 ---@bundle java
----@desc Java language server with proper workspace handling
+---@desc Java: the jdtls language server, JUnit tests, debugging
 ---@recommended ft=java
 ---@about jdtls needs workspace management and jar paths that plain lspconfig
 ---       cannot supply, so it gets a dedicated client, started per buffer with

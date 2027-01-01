@@ -1,5 +1,6 @@
 ---@bundle debug
----@desc step debugging with a multi-panel UI
+---@desc breakpoints and stepping, with panels (needs a language bundle)
+---@companion languages
 ---@about nvim-dap with a multi-panel sidebar and inline virtual text for
 ---       variable values, plus snacks pickers over commands, breakpoints,
 ---       variables and frames. The debugger itself is language-agnostic and
