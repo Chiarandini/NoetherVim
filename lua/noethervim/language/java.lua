@@ -14,10 +14,58 @@ M.install = { text = "A JDK", link = "https://adoptium.net/installation/" }
 --- The module the file is in; its wrapper may be further up.
 function M.root(path) return (project.up(path, BUILD)) end
 
+--- The whole build the file is in, of which M.root is one module: what the
+--- language server opens.
+---@return string?
+function M.workspace(path)
+  if path == "" then return nil end
+  path = vim.fs.abspath(path)
+  local top = project.up(path, { "settings.gradle", "settings.gradle.kts" })
+  if top then return top end
+  local root = M.root(path)
+  -- A parent pom sits right above its modules.
+  while root and project.exists(root, "pom.xml") do
+    local above = vim.fs.dirname(root)
+    if above == root or not project.exists(above, "pom.xml") then break end
+    root = above
+  end
+  return root or (project.up(path, { ".git" }))
+end
+
+--- The running language servers, by client id. Kept by the java bundle.
+---@type table<integer, { started: integer, ready: boolean }>
+M.servers = {}
+
+--- Testing and debugging both go through the language server.
+function M.ready(kind, ctx)
+  if vim.fn.executable("java") ~= 1 then return "There is no JDK on PATH: " .. M.install.link end
+  if kind == "test" and not M.root(ctx.path) then
+    return "Java tests run in a Maven or Gradle project, and this file is in none."
+  end
+  local client = vim.lsp.get_clients({ name = "jdtls", bufnr = vim.fn.bufnr(ctx.path) })[1]
+  if not client then
+    return ("%s Java goes through its language server, jdtls, which is not running here yet. If it does not come up, "
+      .. ":checkhealth noethervim says what it needs."):format(kind == "test" and "Testing" or "Debugging")
+  end
+  -- Two minutes: a server that never says it is done is not waited for.
+  local server = M.servers[client.id]
+  if server and not server.ready and vim.uv.now() - server.started < 120000 then
+    return "The Java language server is still reading the project. Try again in a moment."
+  end
+  if kind == "debug" then
+    local jars = vim.tbl_get(client.config, "init_options", "bundles") or {}
+    for _, jar in ipairs(jars) do
+      if jar:find("com.microsoft.java.debug.plugin", 1, true) then return nil end
+    end
+    return "The Java debugger is not installed yet. NoetherVim installs it by itself, and restarts the language server "
+      .. "when it is there: :Mason shows how far it is."
+  end
+end
+
 local function has_main(text) return text:find("void%s+main%s*%(") ~= nil end
 
 --- The class a file declares, as Java names it.
-local function class_of(path, text)
+function M.class_of(path, text)
   local package = ("\n" .. text):match("\n%s*package%s+([%w_.]+)%s*;")
   return (package and package .. "." or "") .. vim.fn.fnamemodify(path, ":t:r")
 end
@@ -42,7 +90,7 @@ local function mains(root)
     if kind == "file" and name:find("%.java$") then
       local path = root .. "/src/main/java/" .. name
       local text = project.read(path) or ""
-      if has_main(text) then found[#found + 1] = class_of(path, text) end
+      if has_main(text) then found[#found + 1] = M.class_of(path, text) end
     end
   end
   table.sort(found)
@@ -100,7 +148,7 @@ function M.file(ctx, done)
   if not root then
     return done({ cmd = "java " .. esc(ctx.path) .. (ctx.args ~= "" and " " .. ctx.args or "") })
   end
-  local class, pom = class_of(ctx.path, text), project.exists(root, "pom.xml")
+  local class, pom = M.class_of(ctx.path, text), project.exists(root, "pom.xml")
   if ctx.path:find("/src/test/", 1, true) then
     local cmd, err
     if pom then
@@ -129,7 +177,7 @@ function M.project(ctx, done)
   if named then return maven(ctx, root, named, done) end
   local text = ctx.text()
   if has_main(text) and not ctx.path:find("/src/test/", 1, true) then
-    return maven(ctx, root, class_of(ctx.path, text), done)
+    return maven(ctx, root, M.class_of(ctx.path, text), done)
   end
   local found = mains(root)
   if #found == 0 then return done({ error = "No class in src/main/java of this module has a main method." }) end

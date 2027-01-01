@@ -1,5 +1,6 @@
 ---@bundle java
 ---@desc Java language server with proper workspace handling
+---@recommended ft=java
 ---@about jdtls needs workspace management and jar paths that plain lspconfig
 ---       cannot supply, so it gets a dedicated client, started per buffer with
 ---       a workspace directory of its own. With the debug bundle also enabled
@@ -26,14 +27,6 @@
 -- Override settings in lua/plugins/:
 --   { "mfussenegger/nvim-jdtls", opts = { settings = { java = { ... } } } }
 
---- Mason's jdtls, or one on PATH.
----@return string?
-local function jdtls_exe()
-	local mason = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "bin", "jdtls")
-	local exe = vim.fn.executable(mason) == 1 and mason or vim.fn.exepath("jdtls")
-	return exe ~= "" and exe or nil
-end
-
 --- Build the jdtls client config for the current buffer.
 ---
 --- The workspace directory is per project and must not be shared: jdtls stores
@@ -41,11 +34,9 @@ end
 --- its name carries a hash of the root: `app` is a common name for one.
 ---@param exe string the jdtls to start
 ---@return table
----@recommended ft=java
 local function jdtls_config(exe)
 	local mason = vim.fs.joinpath(vim.fn.stdpath("data"), "mason")
-	local root = vim.fs.root(0, { "pom.xml", "build.gradle", "build.gradle.kts", "mvnw", "gradlew", ".git" })
-		or vim.fn.getcwd()
+	local root = require("noethervim.language.java").workspace(vim.api.nvim_buf_get_name(0)) or vim.fn.getcwd()
 
 	-- The debug and test jars are loaded by the server, not by nvim-dap, so
 	-- they are passed through `init_options.bundles`. `vim.fn.glob` returns an
@@ -58,12 +49,19 @@ local function jdtls_config(exe)
 		vim.fs.joinpath(mason, "packages", "java-test", "extension", "server", "*.jar"),
 	}) do
 		for _, jar in ipairs(vim.fn.glob(pattern, true, true)) do
-			if jar ~= "" then bundles[#bundles + 1] = jar end
+			-- Two of java-test's files are no plug-ins for the server, which
+			-- reports the whole set as failed over them.
+			if jar ~= "" and not jar:find("runner-jar-with-dependencies", 1, true) and not jar:find("jacocoagent", 1, true) then
+				bundles[#bundles + 1] = jar
+			end
 		end
 	end
 
 	return {
-		cmd = { exe, "-data", vim.fs.joinpath(vim.fn.stdpath("cache"), "jdtls",
+		-- Eclipse's own project files (.project, .classpath, .settings) go to
+		-- the workspace directory, not into the project.
+		cmd = { exe, "--jvm-arg=-Djava.import.generatesMetadataFilesAtProjectRoot=false",
+			"-data", vim.fs.joinpath(vim.fn.stdpath("cache"), "jdtls",
 			vim.fs.basename(root) .. "-" .. vim.fn.sha256(root):sub(1, 8)) },
 		root_dir = root,
 		init_options = { bundles = bundles },
@@ -75,9 +73,11 @@ return {
 		"mfussenegger/nvim-jdtls",
 		ft = "java",
 		config = function(_, opts)
-			local warned, missing = false, false
+			local server, warned = require("noethervim.lib.java.server"), false
 			local function start(bufnr)
-				if vim.bo[bufnr].filetype ~= "java" then return end
+				-- Not Neovim's own nameless buffer, in which it looks up a
+				-- filetype's options.
+				if vim.bo[bufnr].filetype ~= "java" or vim.api.nvim_buf_get_name(bufnr) == "" then return end
 				if vim.fn.executable("java") ~= 1 then return end
 				-- jdtls's launcher accepts an older Java and then never comes up,
 				-- with nothing on screen to say why. Not a refusal: a jdtls pinned
@@ -89,34 +89,34 @@ return {
 					vim.notify(("jdtls needs Java %d or newer and finds Java %d, so the Java language server may not start: %s.")
 						:format(java.MIN, major, java.REMEDY), vim.log.levels.WARN)
 				end
-				local exe = jdtls_exe()
-				if not exe and not (opts and opts.cmd) then
-					if not missing then
-						missing = true
-						vim.notify("the Java language server (jdtls) is not installed: :Mason shows whether it is "
-							.. "installing; reopen the file once it is there", vim.log.levels.WARN)
-					end
-					return
-				end
+				local exe = server.exe()
+				if not exe and not (opts and opts.cmd) then return server.install() end
 				local config = vim.tbl_deep_extend("force", jdtls_config(exe or "jdtls"), opts or {})
 
-				-- nvim-jdtls registers no DAP configurations by itself, the same
-				-- way it starts no client by itself. Without these two calls the
-				-- debug jars are loaded into the server and `dap.configurations
-				-- .java` is still empty, so <F5> has nothing to offer. Resolving
-				-- the main classes is an LSP request, so it waits for attach.
+				-- nvim-jdtls registers no debug adapter by itself, the same way it
+				-- starts no client by itself.
 				local on_attach = config.on_attach
 				config.on_attach = function(...)
 					if on_attach then on_attach(...) end
-					if not pcall(require, "dap") then return end
-					pcall(function()
-						require("jdtls").setup_dap({ hotcodereplace = "auto" })
-						require("jdtls.dap").setup_dap_main_class_configs()
-					end)
+					-- Without the debug jars there is nothing to set up.
+					if #config.init_options.bundles == 0 or not pcall(require, "dap") then return end
+					require("noethervim.lib.java.debug").setup()
 				end
 
-				require("jdtls").start_or_attach(config)
+				server.watch(config)
+				require("jdtls").start_or_attach(config, nil, { bufnr = bufnr })
 			end
+
+			-- The debugger's jars too, and now: the server reads them only when
+			-- it starts.
+			if require("lazy.core.config").plugins["nvim-dap"] then
+				require("noethervim.util.mason_install").ensure({ "java-debug-adapter", "java-test" })
+			end
+			server.on_install(function()
+				for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+					if vim.api.nvim_buf_is_loaded(bufnr) then vim.api.nvim_buf_call(bufnr, function() start(bufnr) end) end
+				end
+			end)
 
 			-- Both halves are needed. `ft = "java"` means lazy loads this on the
 			-- first Java buffer and re-fires FileType for it, but an autocmd
@@ -128,16 +128,6 @@ return {
 				callback = function(ev) start(ev.buf) end,
 			})
 			start(vim.api.nvim_get_current_buf())
-		end,
-	},
-
-	-- jdtls is a Mason package like any other server. mason-lspconfig installs
-	-- it; nothing enables it through `vim.lsp.enable`, because nvim-jdtls
-	-- starts the client itself with the config above.
-	{ "neovim/nvim-lspconfig",
-		opts = function(_, opts)
-			opts.ensure_installed = opts.ensure_installed or {}
-			vim.list_extend(opts.ensure_installed, { "jdtls" })
 		end,
 	},
 
@@ -186,7 +176,7 @@ return {
 		dependencies = { "rcasia/neotest-java" },
 		opts = function(_, opts)
 			opts.adapters = opts.adapters or {}
-			table.insert(opts.adapters, require("neotest-java")({}))
+			table.insert(opts.adapters, require("noethervim.lib.java.test").adapter())
 		end,
 	},
 }

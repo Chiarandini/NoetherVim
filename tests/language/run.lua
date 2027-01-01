@@ -246,5 +246,30 @@ for i, case in ipairs(cases) do
     vim.cmd("silent! bwipeout!")
   end
 end
+-- Neovim looks up a filetype's options in a buffer with no name, so every
+-- walk upward has to end for one, in a directory that has the markers too.
+do
+  local tree = tmp .. "/nameless"
+  for _, name in ipairs({ "pom.xml", "pyproject.toml", "package.json", "CMakeLists.txt", "Cargo.toml", "go.mod" }) do
+    write(tree .. "/" .. name, name == "package.json" and "{}" or "project(x)")
+  end
+  vim.cmd.cd(tree)
+  debug.sethook(function() error("an endless walk upward") end, "", 5e7)
+  for _, walk in ipairs({
+    function(path) return project.python(path) end,
+    function(path) return project.package_manager(project.dir(path)) end,
+    function(path) return require("noethervim.language.java").workspace(path) end,
+    function(path) return require("noethervim.language.c").root(path) end,
+    function(path) return require("noethervim.language.rust").root(path) end,
+    function(path) return require("noethervim.language.go").root(path) end,
+  }) do
+    for _, path in ipairs({ "", "a.txt", "/" }) do
+      ran = ran + 1
+      local ok, err = pcall(walk, path)
+      if not ok then fail("nameless " .. path, err) end
+    end
+  end
+  debug.sethook()
+end
 print(("%d checks, %d failing"):format(ran, failed))
 vim.cmd(failed > 0 and "cquit 1" or "quitall!")

@@ -53,7 +53,8 @@ end
 ---@param path string
 ---@return string
 function M.dir(path)
-  path = vim.fs.normalize(path)
+  -- Absolute: the walks upward end at "/", and never at ".".
+  path = vim.fs.abspath(vim.fs.normalize(path))
   local stat = uv.fs_stat(path)
   return stat and stat.type == "directory" and path or vim.fs.dirname(path)
 end

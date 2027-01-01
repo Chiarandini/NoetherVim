@@ -1,0 +1,52 @@
+--- What <F5> offers in a Java file. nvim-jdtls finds the project's main
+--- classes and their class path; the order, the names and the arguments are
+--- ours, so that Java reads like the other languages.
+
+local M = {}
+
+--- Call once a Java language server is running, with nvim-dap there.
+function M.setup()
+  local dap = require("dap")
+  if dap.adapters.java then return end
+  require("jdtls").setup_dap({ hotcodereplace = "auto" })
+  local adapter, discover = dap.adapters.java, dap.providers.configs.jdtls
+
+  -- Attaching needs no Java of ours, and looking for the test's gives up
+  -- without starting the session.
+  dap.adapters.java = function(callback, config, ...)
+    if config.request ~= "attach" then return adapter(callback, config, ...) end
+    return adapter(function(server)
+      server.enrich_config = nil
+      callback(server)
+    end, config, ...)
+  end
+
+  dap.providers.configs.jdtls = function(bufnr)
+    if vim.bo[bufnr].filetype ~= "java" then return {} end
+    local ctx = require("noethervim.run").context(bufnr)
+    local this = ctx and require("noethervim.language.java").class_of(ctx.path, ctx.text())
+    local entries, others = {}, {}
+    for _, config in ipairs(discover(bufnr) or {}) do
+      if ctx and config.mainClass == this then
+        config.name = "This program"
+        if ctx.args ~= "" then config.args = ctx.args end
+        table.insert(entries, 1, config)
+      else
+        config.name = "The program " .. config.mainClass
+        others[#others + 1] = config
+      end
+    end
+    table.sort(others, function(a, b) return a.name < b.name end)
+    vim.list_extend(entries, others)
+    if #entries == 0 then
+      vim.notify("No class with a main method was found. In a test, <Leader>td debugs the one under the cursor.",
+        vim.log.levels.WARN, { title = "Debugger" })
+    end
+    entries[#entries + 1] = { type = "java", request = "attach", name = "A program already running (started with -agentlib:jdwp)",
+      hostName = function() return vim.fn.input("Host: ", "127.0.0.1") end,
+      port = function() return tonumber(vim.fn.input("Port: ", "5005")) end }
+    return entries
+  end
+end
+
+return M
