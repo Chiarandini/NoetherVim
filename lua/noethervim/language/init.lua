@@ -84,8 +84,7 @@ local M = {}
 ---@field errors? string  'errorformat' of what a failed run prints
 ---@field error_says? string  Lua pattern for what went wrong, where the lines of `errors` name only places; over the whole output, each line after a "\n"
 ---@field error_last? boolean  the line to go to is the last one of a traceback, not the first
----@field plain_tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))  tests neotest cannot see, as a command; nil when it can
----@field tests_command? fun(ctx: noethervim.RunContext): noethervim.RunPlan?  the project's own command for its tests, where neotest cannot list them; worked out from files alone
+---@field tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?), still?: boolean)  the command for all the project's tests, where neotest cannot list them; nil where it can. `still`: nothing may be started to find out
 ---@field test_file? fun(ctx: noethervim.RunContext): { path: string, lines?: string[] }?  where the tests of a file go, and how they begin; nil for a test itself
 ---@field repl? table<string, string>  filetypes with an interpreter to send code to, and its name
 ---@field library? fun(path: string): noethervim.CheckButton  how a project takes in a library
@@ -180,6 +179,17 @@ function M.ready(kind, buf)
     local blocked = require("noethervim.language.debugger").blocked()
     if blocked then return blocked end
   end
+end
+
+--- How the tests around a file run: with a command, all of them at once, or
+--- one by one through neotest, and then `done` gets nil.
+---@param ctx noethervim.RunContext
+---@param done fun(plan: noethervim.RunPlan?)
+---@param still? boolean  to show it only: nothing may be started to find out
+function M.tests(ctx, done, still)
+  local lang = M.get(ctx.ft)
+  if not (lang and lang.tests) then return done(nil) end
+  lang.tests(ctx, done, still)
 end
 
 --- The filetypes a language file covers.

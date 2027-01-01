@@ -89,6 +89,14 @@ local function format(buf)
   return { id = "format", state = "note", text = "nothing formats this file" }
 end
 
+--- A command as you would type it at `cwd`.
+---@param cmd string
+---@param cwd string
+---@return string
+local function brief(cmd, cwd)
+  return (cmd:gsub(vim.pesc(cwd .. "/"), ""):gsub(vim.pesc(vim.env.HOME or "~"), "~"):gsub("'([%w_./~:-]+)'", "%1"))
+end
+
 --- What a run key would do. Calls back: working it out can take a moment.
 ---@param kind "file"|"project"
 ---@param buf integer
@@ -115,9 +123,8 @@ local function run(kind, buf, lang, ctx, last, done)
   end
   require("noethervim.run").resolve(kind, buf, vim.schedule_wrap(function(plan)
     if plan.cmd then
-      local home, cwd = vim.env.HOME or "~", plan.cwd or ctx.dir
       check.text = "ready"
-      check.keys[1][3] = plan.cmd:gsub(vim.pesc(cwd .. "/"), ""):gsub(vim.pesc(home), "~"):gsub("'([%w_./~:-]+)'", "%1")
+      check.keys[1][3] = brief(plan.cmd, plan.cwd or ctx.dir)
     elseif plan.choose then
       check.text = "ready"
       check.keys[1][3] = "asks which: " .. table.concat(vim.tbl_map(function(i) return i.label end, plan.choose.items), ", ")
@@ -147,10 +154,17 @@ local function ready(kind, buf, lang, ctx, outside)
     return { id = check.id, state = "missing", text = "its plugins are not installed (:Lazy install)" }
   end
   local why, cmd, soon = language.ready(kind, buf)
-  local own = not why and kind == "test" and lang.tests_command and lang.tests_command(ctx)
-  if own then
-    check.text = "all at once, with " .. own.says
-    check.keys = { { shown("<Leader>ta"), "run all the tests", own.cmd }, { shown("<Leader>tg"), "go to this file's tests, or back to the code" } }
+  if not why and kind == "test" then
+    language.tests(ctx, function(own)
+      if not own then return end
+      if own.error then
+        check.state, check.text, check.keys = "note", own.error, nil
+        return
+      end
+      check.text = "all at once, with " .. own.says
+      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(own.cmd, own.cwd) },
+        { shown("<Leader>tg"), "go to this file's tests, or back to the code" } }
+    end, true)
   end
   -- Something to press on every line that says what is missing.
   if why and not cmd and not soon and kind == "test" and lang.root and not lang.root(ctx.path) then

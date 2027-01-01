@@ -9,7 +9,7 @@ local M = {}
 M.round = 0
 
 --- For a key about one test, where the project only runs them all.
----@param plan noethervim.RunPlan  a language's `tests_command`
+---@param plan noethervim.RunPlan  a language's `tests`
 ---@param debug? boolean
 ---@return string
 function M.only_all(plan, debug)

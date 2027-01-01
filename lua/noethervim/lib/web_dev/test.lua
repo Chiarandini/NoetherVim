@@ -3,24 +3,6 @@
 
 local M = {}
 
---- The package around `path`, when `runner` runs its tests: by what it, or
---- the workspace above it, has installed.
----@param runner "jest"|"vitest"
----@param path string
----@return string? root
-local function package_of(runner, path)
-  local project = require("noethervim.project")
-  local root = project.up(path, { "package.json" })
-  if not root then return nil end
-  local pkg = project.package(root) or {}
-  if (pkg.devDependencies or {})[runner] or (pkg.dependencies or {})[runner] then return root end
-  -- A workspace may keep the runner at its top, for a package that names
-  -- none of its own.
-  local other = runner == "jest" and "vitest" or "jest"
-  if (pkg.devDependencies or {})[other] or (pkg.dependencies or {})[other] then return nil end
-  return project.node_bin(path, runner) and root or nil
-end
-
 --- The project whose tests `runner` runs, for neotest: of a workspace, the
 --- whole. neotest keeps a list of tests, with their results, for each answer,
 --- and with one per package the same test was in several.
@@ -31,11 +13,11 @@ function M.root(runner, dir)
   local web = require("noethervim.language.web")
   local top = web.top(dir)
   if not top then return nil end
-  if package_of(runner, dir) then return top end
+  if web.test_runner(dir) == runner then return top end
   -- The top of a workspace need not have the runner its packages have.
   if web.root(dir) ~= top then return nil end
   for _, package in ipairs(web.packages(top)) do
-    if package_of(runner, package) then return top end
+    if web.test_runner(package) == runner then return top end
   end
   return nil
 end
@@ -46,11 +28,8 @@ end
 ---@param runner "jest"|"vitest"
 ---@return fun(path?: string): boolean
 local function is_test_file(runner)
-  return function(path)
-    if not path or not path:find("%.[cm]?[jt]sx?$") then return false end
-    if not (path:find("/__tests__/", 1, true) or path:find("%.test%.%w+$") or path:find("%.spec%.%w+$")) then return false end
-    return package_of(runner, path) ~= nil
-  end
+  local web = require("noethervim.language.web")
+  return function(path) return path ~= nil and web.is_test_file(path) and web.test_runner(path) == runner end
 end
 
 --- A title as a pattern: `test.each` fills in "%i of $name". Even for "%%"

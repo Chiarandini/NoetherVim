@@ -237,6 +237,12 @@ local cases = {
     "p/l/a.js", project = "?a: dev|q: start" },
   { "npm arguments", { ["package.json"] = '{"scripts":{"start":"x"}}', ["a.js"] = "" }, "a.js", args = "-v", project = { "npm run 'start' -- -v", "@" } },
   { "other scripts", { ["package.json"] = '{"scripts":{"b":"x","a":"y"}}', ["a.js"] = "" }, "a.js", project = "?a|b" },
+  { "jest in __tests__, by the script of two", { ["package.json"] = '{"devDependencies":{"jest":"30","vitest":"5"},"scripts":{"test":"jest"}}',
+    ["node_modules/.bin/vitest"] = "", ["node_modules/.bin/jest"] = "", ["__tests__/a.js"] = "" }, "__tests__/a.js",
+    file = { "'@/node_modules/.bin/jest' '@/__tests__/a.js'", "@" } },
+  { "the runner the package names", { ["package.json"] = "{}", ["node_modules/.bin/vitest"] = "", ["node_modules/.bin/jest"] = "",
+    ["p/package.json"] = '{"devDependencies":{"jest":"30"}}', ["p/a.test.js"] = "" }, "p/a.test.js",
+    file = { "'@/node_modules/.bin/jest' '@/p/a.test.js'", "@/p" } },
   { "vitest file", { ["package.json"] = "{}", ["node_modules/.bin/vitest"] = "", ["a.test.ts"] = "" }, "a.test.ts",
     file = { "'@/node_modules/.bin/vitest' run '@/a.test.ts'", "@" } },
 
@@ -473,6 +479,17 @@ do
     { { Makefile = "all:\n\ncheck:\n\t./t\n" }, "a.c", "make check" },
     { { Makefile = "test = 3\ntests:\n" }, "a.c", nil },
     { { Makefile = "test:\n", ["CMakeLists.txt"] = "project(x)" }, "a.c", nil },
+    { { ["a.py"] = "" }, "a.py", nil },
+    -- CTest: plain programs all at once, a framework's one by one, and
+    -- nothing known of a project that is not configured.
+    { vim.tbl_extend("force", { ["CMakeLists.txt"] = "project(x)", ["build/CTestTestfile.cmake"] = "add_test(a a)",
+      ["a.c"] = "int main(void) {}" }, cmake_reply({ a = { "a.c" } })), "a.c",
+      "cmake --build 'TREE/build' --parallel && ctest --test-dir 'TREE/build' --output-on-failure" },
+    { vim.tbl_extend("force", { ["CMakeLists.txt"] = "project(x)", ["build/CTestTestfile.cmake"] = "add_test(a a)",
+      ["a.cpp"] = "#include <gtest/gtest.h>" }, cmake_reply({ a = { "a.cpp" } })), "a.cpp", nil },
+    -- Another package's Vitest, which npm puts at the top, is not this one's.
+    { { ["package.json"] = '{"workspaces":["p/*"]}', ["node_modules/.bin/vitest"] = "",
+      ["p/a/package.json"] = '{"scripts":{"test":"node --test"}}' }, "p/a/a.js", "npm test" },
     { { ["meson.build"] = "project('x', 'c')" }, "a.c", "meson setup 'build' && meson test -C 'build' --print-errorlogs" },
   }) do
     ran = ran + 1
@@ -482,8 +499,10 @@ do
     vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. case[2]))
     vim.bo.filetype = vim.filetype.match({ buf = 0 })
     local ctx = assert(run.context(0))
-    local plan = require("noethervim.language").get(ctx.ft).tests_command(ctx)
-    if (plan and plan.cmd) ~= case[3] then fail("own tests " .. i, "wanted " .. tostring(case[3]) .. ", got " .. vim.inspect(plan)) end
+    local plan, answers = nil, 0
+    require("noethervim.language").tests(ctx, function(p) plan, answers = p, answers + 1 end, true)
+    if answers ~= 1 then fail("own tests " .. i, answers .. " answers") end
+    if (plan and plan.cmd:gsub(vim.pesc(tree), "TREE") or nil) ~= case[3] then fail("own tests " .. i, "wanted " .. tostring(case[3]) .. ", got " .. vim.inspect(plan)) end
   end
 end
 -- Arguments belong to a program, whichever file asks for them.

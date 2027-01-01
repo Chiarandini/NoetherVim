@@ -112,6 +112,37 @@ function M.not_installed(root)
     :format(vim.fn.fnamemodify(root, ":~"), project.package_manager(root))
 end
 
+--- Whether a file holds tests, by the names Vitest and Jest look for.
+---@param path string
+---@return boolean
+function M.is_test_file(path)
+  return path:find("%.[cm]?[jt]sx?$") ~= nil
+    and (path:find("/__tests__/", 1, true) or path:find("%.test%.%w+$") or path:find("%.spec%.%w+$")) ~= nil
+end
+
+--- What runs the tests of the package around `path`: the one it names, or
+--- for a package that names neither, the one it finds installed. With both,
+--- the one its `test` script starts.
+---@param path string
+---@return "vitest"|"jest"|nil runner, string? exe
+function M.test_runner(path)
+  local root = M.root(path)
+  if not root then return nil end
+  local pkg = project.package(root) or {}
+  local script = vim.tbl_get(pkg, "scripts", "test")
+  script = type(script) == "string" and script or ""
+  local function one(has)
+    local vitest, jest = has("vitest"), has("jest")
+    return vitest and jest and script:find("jest", 1, true) and "jest" or vitest and "vitest" or jest and "jest" or nil
+  end
+  local runner = one(function(name) return ((pkg.devDependencies or {})[name] or (pkg.dependencies or {})[name]) ~= nil end)
+  -- npm puts what the other packages of a workspace use within reach too.
+  if not runner and not script:find("node --test", 1, true) then
+    runner = one(function(name) return project.node_bin(path, name) ~= nil end)
+  end
+  return runner, runner and project.node_bin(path, runner)
+end
+
 --- What runs a JavaScript or TypeScript file by itself.
 ---@param ctx noethervim.RunContext
 ---@return string? exe, string? error
@@ -146,10 +177,10 @@ function M.file(ctx, done)
     if root then return M.project(ctx, done) end
     return done({ error = "JSX needs a project to compile it, and there is no package.json here." })
   end
-  if ctx.path:find("%.test%.%w+$") or ctx.path:find("%.spec%.%w+$") then
-    local vitest, jest = project.node_bin(ctx.path, "vitest"), project.node_bin(ctx.path, "jest")
-    if vitest then return done({ cmd = esc(vitest) .. " run " .. esc(ctx.path), cwd = M.vitest_dir(ctx.path) }) end
-    if jest then return done({ cmd = esc(jest) .. " " .. esc(ctx.path), cwd = root }) end
+  local runner, test = M.test_runner(ctx.path)
+  if test and M.is_test_file(ctx.path) then
+    if runner == "jest" then return done({ cmd = esc(test) .. " " .. esc(ctx.path), cwd = root }) end
+    return done({ cmd = esc(test) .. " run " .. esc(ctx.path), cwd = M.vitest_dir(ctx.path) })
   end
   local typescript = ctx.ft == "typescript"
   if root and project.package_manager(root) == "bun" and vim.fn.executable("bun") == 1
@@ -185,11 +216,9 @@ end
 --- Mocha, Playwright. Its `test` script does.
 ---@param ctx noethervim.RunContext
 ---@return noethervim.RunPlan?
-function M.tests_command(ctx)
+local function tests_command(ctx)
   local root = M.root(ctx.path)
-  if not root or ctx.ft == "html" or M.not_installed(root) or project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then
-    return nil
-  end
+  if not root or ctx.ft == "html" or M.not_installed(root) or M.test_runner(ctx.path) then return nil end
   local pm = project.package_manager(root)
   for _, name in ipairs(OTHERS) do
     if project.up(root, { "node_modules/" .. name }) and adapted((name:gsub("^@", ""):gsub("/.*", ""))) then return nil end
@@ -208,6 +237,8 @@ function M.tests_command(ctx)
   return own and { cmd = own, cwd = root, says = own } or nil
 end
 
+function M.tests(ctx, done) done(tests_command(ctx)) end
+
 function M.ready(kind, ctx)
   if ctx.ft == "html" then
     return kind == "test" and "A page has no tests of its own: run them from a test file."
@@ -222,8 +253,7 @@ function M.ready(kind, ctx)
   if not root then return "JavaScript tests need a project, and there is no package.json here.", INIT end
   local missing = M.not_installed(root)
   if missing then return missing, project.package_manager(root) .. " install" end
-  if project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then return nil end
-  if M.tests_command(ctx) then return nil end
+  if M.test_runner(ctx.path) or tests_command(ctx) then return nil end
   for _, name in ipairs(OTHERS) do
     if project.up(root, { "node_modules/" .. name }) then return nil end
   end
@@ -301,24 +331,25 @@ M.repl = { javascript = "Node" }
 
 function M.test_file(ctx)
   local stem, ext = ctx.path:match("^(.+)%.([cm]?[jt]sx?)$")
-  if not stem or stem:find("%.test$") or stem:find("%.spec$") then return nil end
-  for _, kind in ipairs({ ".spec.", ".test." }) do
-    local path = stem .. kind .. ext
-    if vim.uv.fs_stat(path) then return { path = path } end
+  if not stem or M.is_test_file(ctx.path) then return nil end
+  local apart = ("%s/__tests__/%s"):format(vim.fs.dirname(stem), vim.fs.basename(stem))
+  for _, path in ipairs({ stem .. ".spec.", stem .. ".test.", apart .. ".spec.", apart .. ".test.", apart .. "." }) do
+    if vim.uv.fs_stat(path .. ext) then return { path = path .. ext } end
   end
   local lines = { 'test("works", () => {', "  expect(1 + 1).toBe(2);", "});" }
-  if project.node_bin(ctx.path, "vitest") then
+  local runner = M.test_runner(ctx.path)
+  if runner == "vitest" then
     lines = vim.list_extend({ 'import { expect, test } from "vitest";', "" }, lines)
-  elseif not project.node_bin(ctx.path, "jest") then
+  elseif not runner then
     return nil
   end
   return { path = stem .. ".test." .. ext, lines = lines }
 end
 
 function M.code_file(ctx)
-  local stem, ext = ctx.path:match("^(.+)%.test%.([cm]?[jt]sx?)$")
-  if not stem then stem, ext = ctx.path:match("^(.+)%.spec%.([cm]?[jt]sx?)$") end
-  if not stem then return nil end
+  if not M.is_test_file(ctx.path) then return nil end
+  local stem, ext = ctx.path:match("^(.+)%.([^.]+)$")
+  stem = stem:gsub("%.test$", ""):gsub("%.spec$", "")
   for _, base in ipairs({ stem, (stem:gsub("/__tests__/", "/")) }) do
     for _, e in ipairs({ ext, "ts", "tsx", "js", "jsx" }) do
       if vim.uv.fs_stat(base .. "." .. e) then return base .. "." .. e end

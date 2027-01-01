@@ -58,12 +58,8 @@ function M.tests(client, dir, file)
 end
 
 ---@param client table  neotest.Client
-function M.pick(client)
+local function pick(client)
   local file = vim.fs.normalize(vim.api.nvim_buf_get_name(0))
-  local ctx = require("noethervim.run").context(0)
-  local lang = ctx and require("noethervim.language").get(ctx.ft)
-  local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
-  if own then return say(require("noethervim.lib.shared.tests").only_all(own)) end
   local dir = require("noethervim.project").top(file, vim.bo.filetype) or vim.fs.normalize(vim.uv.cwd() or ".")
   require("nio").run(function()
     local items = M.tests(client, dir, file)
@@ -89,6 +85,16 @@ function M.pick(client)
   end, function(ok, err)
     if not ok then vim.schedule(function() say("The tests could not be read: " .. tostring(err), vim.log.levels.WARN) end) end
   end)
+end
+
+---@param client table  neotest.Client
+function M.pick(client)
+  local ctx = require("noethervim.run").context(0)
+  if not ctx then return pick(client) end
+  require("noethervim.language").tests(ctx, function(plan)
+    if not plan or plan.error then return pick(client) end
+    say(require("noethervim.lib.shared.tests").only_all(plan))
+  end, true)
 end
 
 -- ── Between a file and its tests ─────────────────────────────────────

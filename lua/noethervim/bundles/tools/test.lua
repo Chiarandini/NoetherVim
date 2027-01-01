@@ -47,18 +47,7 @@ local function test(fn, kind)
 		local why = language.ready("test") or (debug and language.ready("debug")) or run.save(vim.api.nvim_get_current_buf())
 		if why then return vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN) end
 		local file, ctx = vim.api.nvim_buf_get_name(0), run.context(0)
-		local lang = ctx and language.get(ctx.ft)
-		--- Run them all as a command, with its output below.
-		local function launch(plan)
-			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
-				busy = plan.says or "testing", name = "Tests of " .. vim.fs.basename(plan.cwd) }))
-		end
-		local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
-		if own and kind == "all" then return launch(own) end
-		if own then
-			return vim.notify(require("noethervim.util").shown(require("noethervim.lib.shared.tests").only_all(own, debug)),
-				vim.log.levels.WARN, { title = "Tests" })
-		end
+		if not ctx then return end
 		--- A first run reads the project's files before it starts any test.
 		local function go()
 			if debug then return fn(require("neotest"), file) end
@@ -68,16 +57,15 @@ local function test(fn, kind)
 				if not ok then error(err) end
 			end)
 		end
-		if not (ctx and lang and lang.plain_tests) then return go() end
-		-- Tests with nothing in the source that marks them: all of them run,
-		-- and the output says which failed.
-		lang.plain_tests(ctx, function(plan)
+		language.tests(ctx, function(plan)
 			if not plan then return go() end
-			if plan.error or debug then
+			if plan.error or kind ~= "all" then
 				return vim.notify(require("noethervim.util").shown(plan.error
-					or "These tests are plain programs. Press `<F5>` in the source of one to debug it."), vim.log.levels.WARN, { title = "Tests" })
+					or require("noethervim.lib.shared.tests").only_all(plan, debug)), vim.log.levels.WARN, { title = "Tests" })
 			end
-			launch(plan)
+			-- A command, with its output below.
+			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
+				busy = plan.says, name = "Tests of " .. vim.fs.basename(plan.cwd) }))
 		end)
 	end
 end

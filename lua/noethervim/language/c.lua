@@ -159,6 +159,13 @@ local function targets(root, build)
   return found
 end
 
+--- Whether `executables` can answer for the project at `root` as it is.
+---@param root string
+---@return boolean
+function M.configured(root)
+  return vim.fn.executable("cmake") == 1 and targets(root, (M.build_dir(root))) ~= nil
+end
+
 --- Whoever asked while CMake was configuring, by build directory.
 local configuring = {} ---@type table<string, fun(...)[]>
 
@@ -380,12 +387,12 @@ function M.compile(path, ft)
 end
 
 --- Outside CMake the project's own command runs its tests.
----@param ctx noethervim.RunContext
+---@param path string
 ---@return noethervim.RunPlan?
-function M.tests_command(ctx)
-  if M.cmake_root(ctx.path) then return nil end
-  local root, name = project.up(ctx.path, MAKE)
-  if not root then return meson.tests(ctx.path) end
+local function tests_command(path)
+  if M.cmake_root(path) then return nil end
+  local root, name = project.up(path, MAKE)
+  if not root then return meson.tests(path) end
   local text = "\n" .. (project.read(root .. "/" .. name) or "") .. "\n"
   for _, target in ipairs({ "test", "check" }) do
     if text:find("\n" .. target .. "%s*::?[^=]") then return { cmd = "make " .. target, cwd = root, says = "make " .. target } end
@@ -394,7 +401,7 @@ end
 
 function M.ready(kind, ctx)
   if kind ~= "test" then return nil end
-  local own = M.tests_command(ctx)
+  local own = tests_command(ctx.path)
   if own and own.says == "meson test" and vim.fn.executable("meson") ~= 1 then return meson.MISSING end
   if own then return nil end
   if not M.cmake_root(ctx.path) then
@@ -419,14 +426,13 @@ function M.uses_framework(path)
   return false
 end
 
---- The run of a project's tests by CTest itself, when they are programs
---- registered with add_test() and use no test framework: there is nothing
---- in the source then that says where a test is. nil for the others.
----@param ctx noethervim.RunContext
----@param done fun(plan: noethervim.RunPlan?)
-function M.plain_tests(ctx, done)
+--- By CTest itself, when they are programs registered with add_test() and
+--- use no test framework: there is nothing in the source then that says
+--- where a test is.
+function M.tests(ctx, done, still)
   local root = M.cmake_root(ctx.path)
-  if not root then return done(nil) end
+  if not root then return done(tests_command(ctx.path)) end
+  if still and not M.configured(root) then return done(nil) end
   M.executables(ctx.path, function(found, build, err)
     if err then return done({ error = err }) end
     for _, target in ipairs(found or {}) do
@@ -439,7 +445,7 @@ function M.plain_tests(ctx, done)
       return done({ error = "This CMake project registers no tests. Its top CMakeLists.txt needs `enable_testing()`, and "
         .. "an `add_test()` for each test program." })
     end
-    done({ cwd = root, cmd = ("cmake --build %s --parallel && ctest --test-dir %s --output-on-failure"):format(
+    done({ cwd = root, says = "ctest", cmd = ("cmake --build %s --parallel && ctest --test-dir %s --output-on-failure"):format(
       esc(build), esc(build)) })
   end)
 end

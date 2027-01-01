@@ -115,25 +115,20 @@ function M.consumer(client)
         local id = failed_at(path, row)
         vim.schedule(function()
           local ctx = not id and require("noethervim.run").context(0) or nil
-          local lang = ctx and require("noethervim.language").get(ctx.ft)
-          local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
-          if own then
-            return vim.notify(require("noethervim.util").shown(require("noethervim.lib.shared.tests").only_all(own)),
+          local function open()
+            require("neotest").output.open({ enter = true, position_id = id })
+            -- Where the building is in the output too, start at what failed.
+            vim.defer_fn(function()
+              if vim.bo.filetype ~= "neotest-output" then return end
+              if vim.fn.search([[panicked at]], "w") > 0 then vim.cmd("normal! zt") end
+            end, 150)
+          end
+          if not ctx then return open() end
+          require("noethervim.language").tests(ctx, function(plan)
+            if not plan or plan.error then return open() end
+            vim.notify(require("noethervim.util").shown(require("noethervim.lib.shared.tests").only_all(plan)),
               vim.log.levels.INFO, { title = "Tests" })
-          end
-          if ctx and lang and lang.plain_tests then
-            return lang.plain_tests(ctx, function(plan)
-              if not plan then return require("neotest").output.open({ enter = true }) end
-              vim.notify(require("noethervim.util").shown("These tests are plain programs. Press `<Leader>ta` to see what they print."),
-                vim.log.levels.INFO, { title = "Tests" })
-            end)
-          end
-          require("neotest").output.open({ enter = true, position_id = id })
-          -- Where the building is in the output too, start at what failed.
-          vim.defer_fn(function()
-            if vim.bo.filetype ~= "neotest-output" then return end
-            if vim.fn.search([[panicked at]], "w") > 0 then vim.cmd("normal! zt") end
-          end, 150)
+          end, true)
         end)
       end)
     end,

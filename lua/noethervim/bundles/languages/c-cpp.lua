@@ -124,7 +124,7 @@ return {
 	-- CMake project already exposes, so GoogleTest, Catch2 and doctest all
 	-- report through the same path. The adapter finds tests by their C++
 	-- macros; programs registered with `add_test` and no framework run
-	-- through `ctest` itself (language/c.lua, plain_tests).
+	-- through `ctest` itself (language/c.lua, `tests`).
 	--
 	-- The dap strategy launches the test binary directly under codelldb,
 	-- which is the adapter the fragment above registers, so `<Leader>td`
