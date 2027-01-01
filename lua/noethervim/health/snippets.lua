@@ -12,8 +12,7 @@ local function edit_snippets_key()
       if not best or #km.lhs < #best then best = km.lhs end
     end
   end
-  return best and vim.fn.keytrans(
-    vim.api.nvim_replace_termcodes(best, true, true, true))
+  return best and require("noethervim.util").key(best)
 end
 
 --- Whether `require(mod)` would find something, without running it: loaded

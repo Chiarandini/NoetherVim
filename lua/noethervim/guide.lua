@@ -87,12 +87,8 @@ function B.pair(open_d, close_d, desc, open_lhs)
   B.keymap(open_d .. "  " .. close_d, desc, open_lhs, "n")
 end
 
---- Convert a resolved lhs to readable display text.
---- keytrans converts special keys to notation (<Space>, <C-W>, etc.)
---- but also escapes literal "<" as "<lt>". Undo that for display.
-local function display_lhs(lhs)
-  return vim.fn.keytrans(lhs):gsub("<lt>", "<")
-end
+--- A resolved lhs as readable text: <Space>, <C-W>, and a backslash as one.
+local display_lhs = require("noethervim.util").key
 
 -- A key as nvim_get_keymap reports it, to compare with what `collect` returns.
 local notation = require("noethervim.inspect.forms").resolve_lhs

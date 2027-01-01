@@ -459,6 +459,8 @@ for _, case in ipairs({ { "\\", "<space>", "`\\dT` <Space>cl <F5>" }, { " ", "|"
   util.search_leader = case[2]
   local got = util.shown("`<Leader>dT` <SearchLeader>cl <F5>")
   if got ~= case[3] then fail("shown", got) end
+  -- The catalog spells it `<leader>`.
+  if util.shown("<leader>rf") ~= util.key(case[1] .. "rf") or util.key("\\rf") ~= "\\rf" then fail("key", util.shown("<leader>rf")) end
   util.search_leader = before
 end
 -- What a project is called, and the whole it is in.

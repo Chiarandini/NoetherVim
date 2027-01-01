@@ -7,17 +7,25 @@ local M = {}
 M.icons         = require("noethervim.util.icons")
 M.search_leader = vim.g.mapsearchleader or "<space>"
 
+--- A key as one types it, for a message: `\rf`, `<Space>rf`, `<C-W>`, and
+--- not keytrans's `<Bslash>rf`.
+---@param lhs string  as it is mapped
+---@return string
+function M.key(lhs)
+  local keys = vim.fn.keytrans(vim.api.nvim_replace_termcodes(lhs, true, true, true))
+  return (keys:gsub("<Bslash>", "\\"):gsub("<Bar>", "|"):gsub("<lt>", "<"))
+end
+
 --- `text` with `<Leader>`, `<LocalLeader>` and `<SearchLeader>` as the keys
 --- they are here, for a message that names one: `<Space>dT`, `\dT`.
 ---@param text string
 ---@return string
 function M.shown(text)
-  local leaders = { ["<Leader>"] = vim.g.mapleader or "\\", ["<LocalLeader>"] = vim.g.maplocalleader or "\\",
-    ["<SearchLeader>"] = M.search_leader }
+  local leaders = { ["<leader>"] = vim.g.mapleader or "\\", ["<localleader>"] = vim.g.maplocalleader or "\\",
+    ["<searchleader>"] = M.search_leader }
   return (text:gsub("<%a+>", function(name)
-    if not leaders[name] then return nil end
-    local keys = vim.fn.keytrans(vim.api.nvim_replace_termcodes(leaders[name], true, true, true))
-    return (keys:gsub("<Bslash>", "\\"):gsub("<Bar>", "|"):gsub("<lt>", "<"))
+    local leader = leaders[name:lower()]
+    return leader and M.key(leader)
   end))
 end
 
