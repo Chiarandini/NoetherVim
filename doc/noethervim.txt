@@ -1026,13 +1026,15 @@ false` in `lua/config.lua` shows no such window.
                                                         *noethervim-language*
 `:NoetherVim language` shows, for the file you are in: ~
 
-    - first, what is missing (`✗`), and what to do about it
-    - the bundles that are off, each with a line that turns on that one
-    - the keys for this file, and the command or program each would use
-    - how to start a project, when the file is in none
-    - what it is set up with: the compiler or interpreter and its version,
-      the project or environment, the language server
+    - the compiler or interpreter and its version, or where to get it
+    - the project or environment the file belongs to, or how to start one
+    - the language server, the formatter, running, tests and debugging, each
+      with its keys below it and the command they would run
     - the commands the bundle adds, and where to learn the language
+
+`✓` is ready and `✗` is missing, with what to do about it below; the top
+line names what is missing. `○` is a bundle that is off: each has a line that
+turns on that one.
 
 `<CR>` on a line does what the line says: it presses the key, turns a
 bundle on, opens a page, or opens a terminal with the command typed, for

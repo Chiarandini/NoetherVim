@@ -383,12 +383,12 @@ do
     return { key = (name == "go" and "languages." or "tools.") .. name, name = name, desc = "does " .. name, state = state, optional = optional }
   end
   local server = { id = "server", state = "waiting", text = "no language server" }
-  local keys = { id = "run", state = "ok", text = "", keys = { { "<F5>", "start", "go" } } }
+  local keys = { id = "run", state = "ok", text = "ready", keys = { { "<F5>", "start", "go" } } }
   for _, case in ipairs({
     { "all there", { keys, { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("test", "on") } } },
-      "Everything is in place", { "turn on" } },
+      "Everything is in place", { "turn on" }, { "✓ run", "<F5>" } },
     { "its bundle off", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "off"), bundle("test", "off"), bundle("repl", "off", true) } } },
-      "Go is not turned on", { "no language server" }, { "turn on all 2", "does go", "does test", "does repl (optional)" } },
+      "Go is not turned on", { "no language server" }, { "turn on all 2", "○ go", "does test", "· repl", "does repl (optional)" } },
     { "one of them off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("test", "off") } } },
       "Not all of it is turned on", { "turn on all" }, { "does test" } },
     { "just turned on", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "restart"), bundle("test", "off") } } },
@@ -396,9 +396,12 @@ do
     { "only the optional one off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("repl", "off", true) } } },
       "Everything is in place", {}, { "does repl (optional)" } },
     { "something missing", { keys, { id = "tests", state = "missing", text = "no pytest", cmd = "get it" } },
-      "Something is missing", { "Everything" }, { "no pytest", "get it", "<F5>" } },
+      "Missing: tests", { "Everything" }, { "✗ tests", "no pytest", "get it", "✓ run", "<F5>" } },
+    { "one part for the two run keys", { keys, { id = "run project", state = "ok", text = "ready", keys = { { "<F6>", "all of it" } } } },
+      "Everything is in place", { "run project" }, { "✓ run", "<F5>", "<F6>" } },
   }) do
     ran = ran + 1
+    table.insert(case[2], 1, { id = "toolchain", state = "ok", text = "Go 1" })
     local lines = vim.tbl_map(function(l) return l.text end, card.render(case[2], go, vim.api.nvim_get_current_buf(), function() end))
     local text, wrong = table.concat(lines, "\n"), nil
     if not lines[2]:find(case[3], 1, true) then wrong = "begins with " .. lines[2] end

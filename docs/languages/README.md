@@ -26,11 +26,12 @@ and there you can also turn the bundles on one by one.
 ## What is missing?
 
 `:NoetherVim language`, or `SearchLeader+cl` (`<Space>cl`), answers that for
-the file you are in. What is missing comes first, marked `✗`, and `<CR>` on
-that line does something about it: it opens the official page, or a terminal
-with the command typed for you to read and run. Below are the keys for this
-file with the command each would run, and then what it is set up with: the
-compiler or interpreter, the project, and the language server.
+the file you are in. It goes through the compiler or interpreter, the
+project, the language server, the formatter, running, tests and debugging,
+each with its keys below it. `✓` is ready. `✗` is missing, and `<CR>` on that
+line does something about it: it opens the official page, or a terminal with
+the command typed for you to read and run. `○` is a bundle that is off, and
+`<CR>` turns it on.
 
 NoetherVim does not install compilers and does not create project files. It
 names the language's own command for that. Where a file has no tests it can

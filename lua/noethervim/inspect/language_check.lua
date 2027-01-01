@@ -72,7 +72,7 @@ local function format(buf)
     -- conform's "ruff_format" is the program ruff.
     table.insert(conform.get_formatter_info(name, buf).available and there or absent, (name:gsub("_format$", "")))
   end
-  if #there > 0 then return { id = "format", state = "ok", text = table.concat(there, ", "), keys = { { keys[1], keys[2], table.concat(there, ", ") } } } end
+  if #there > 0 then return { id = "format", state = "ok", text = table.concat(there, ", "), keys = { keys } } end
   if #absent > 0 then
     -- Asking about it loaded the formatter plugin, which installs them.
     if vim.g.noethervim_auto_install ~= false then
@@ -83,7 +83,7 @@ local function format(buf)
   end
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
     if client:supports_method("textDocument/formatting") then
-      return { id = "format", state = "ok", text = "by " .. client.name, keys = { { keys[1], keys[2], client.name } } }
+      return { id = "format", state = "ok", text = "by " .. client.name, keys = { keys } }
     end
   end
   return { id = "format", state = "note", text = "nothing formats this file" }
@@ -110,18 +110,18 @@ local function run(kind, buf, lang, ctx, last, done)
     { "<C-w><C-r>", "show what it printed again, or hide it" } } or {}
   local preview = lang.preview and lang.preview(ctx)
   if preview then
-    check.text, check.keys[1][3] = preview, preview
+    check.text, check.keys[1][3] = "ready", preview
     vim.list_extend(check.keys, more)
     return done(check)
   end
   require("noethervim.run").resolve(kind, buf, vim.schedule_wrap(function(plan)
     if plan.cmd then
       local home, cwd = vim.env.HOME or "~", plan.cwd or ctx.dir
-      check.text = plan.cmd:gsub(vim.pesc(cwd .. "/"), ""):gsub(vim.pesc(home), "~"):gsub("'([%w_./~:-]+)'", "%1")
-      check.keys[1][3] = check.text
+      check.text = "ready"
+      check.keys[1][3] = plan.cmd:gsub(vim.pesc(cwd .. "/"), ""):gsub(vim.pesc(home), "~"):gsub("'([%w_./~:-]+)'", "%1")
     elseif plan.choose then
-      check.text = "asks which: " .. table.concat(vim.tbl_map(function(i) return i.label end, plan.choose.items), ", ")
-      check.keys[1][3] = check.text
+      check.text = "ready"
+      check.keys[1][3] = "asks which: " .. table.concat(vim.tbl_map(function(i) return i.label end, plan.choose.items), ", ")
       if task_runner then table.insert(check.keys, { leader .. "rw", "choose again which program runs" }) end
     else
       check.state, check.text, check.keys = "note", plan.error or "nothing to run", {}
@@ -173,20 +173,20 @@ end
 local function repl(lang, ft)
   local name, key = (lang.repl or {})[ft], language.companions("repl")[1]
   if not name or not key or #off({ key }) > 0 then return nil end
-  return { id = "REPL", state = "ok", text = name, keys = { { vim.g.mapleader .. "rs", "start a REPL beside the file", name },
+  return { id = "REPL", state = "ok", text = name, keys = { { vim.g.mapleader .. "rs", "start a REPL beside the file" },
     { (vim.g.maplocalleader or "\\") .. "sl", "send the line to it" } } }
 end
 
 --- What the language server does on a key that is easy to miss.
 ---@param buf integer
----@return noethervim.Check?
+---@return noethervim.CardKey[]?
 local function edit(buf)
   local keys = {}
   for _, row in ipairs({ { "<F1>", "fix or rework what is under the cursor", "textDocument/codeAction" },
     { "<F2>", "rename it everywhere", "textDocument/rename" } }) do
     if #vim.lsp.get_clients({ bufnr = buf, method = row[3] }) > 0 then keys[#keys + 1] = { row[1], row[2] } end
   end
-  return #keys > 0 and { id = "edit", state = "ok", text = "", keys = keys } or nil
+  return #keys > 0 and keys or nil
 end
 
 --- The lines for `buf`. `update` is called with what is known at once, and
@@ -211,10 +211,10 @@ function M.file(buf, lang, update)
   if lang.library and place.state == "ok" then
     add({ id = "add library", state = "note", text = lang.library(ctx.path) })
   end
-  add(server(buf, lang))
+  local serving = server(buf, lang)
+  serving.keys = edit(buf)
+  add(serving)
   add(format(buf))
-  local editing = edit(buf)
-  if editing then add(editing) end
   -- A file in no project has none to run, and that line is there already.
   local kinds = place.outside and { "file" } or { "file", "project" }
   for i, kind in ipairs(kinds) do

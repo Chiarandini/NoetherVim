@@ -8,8 +8,8 @@ read that as `lua/<file>`.
 ## 2026-12-31
 
 - **`:NoetherVim language` says what your file's language has, and what it
-  lacks.** What is missing comes first, then the keys for this file and what
-  each would run, then the compiler, project and language server it found.
+  lacks.** The compiler, the project, the language server, the formatter,
+  running, tests and debugging each have a mark, and their keys below them.
   `<CR>` on a line does what it says: opens the page, types the command for
   you, turns on a bundle, or begins the file's tests. `SearchLeader+cl` opens
   it.
