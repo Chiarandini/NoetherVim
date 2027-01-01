@@ -122,6 +122,34 @@ local function open_notification(notif)
 	})
 end
 
+--- Say how a notification is closed, while the cursor is in it: a click puts
+--- it there, and nothing else tells which key gets you out. The footer snacks
+--- gave it, how many lines are hidden, is back when you leave.
+local function name_close_key()
+	local group = vim.api.nvim_create_augroup("noethervim_notification_footer", { clear = true })
+	local before = {} ---@type table<integer, { footer: any, footer_pos: string? }>
+	vim.api.nvim_create_autocmd("WinEnter", {
+		group = group,
+		callback = function()
+			local win = vim.api.nvim_get_current_win()
+			local config = vim.api.nvim_win_get_config(win)
+			if vim.bo.filetype ~= "snacks_notif" or not config.border or config.border == "none" then return end
+			before[win] = { footer = config.footer or "", footer_pos = config.footer_pos }
+			vim.api.nvim_win_set_config(win, { footer = " q  close ", footer_pos = "right" })
+		end,
+	})
+	vim.api.nvim_create_autocmd("WinLeave", {
+		group = group,
+		callback = function()
+			local win = vim.api.nvim_get_current_win()
+			local was = before[win]
+			before[win] = nil
+			-- It may be closing.
+			if was then pcall(vim.api.nvim_win_set_config, win, { footer = was.footer, footer_pos = was.footer_pos or "right" }) end
+		end,
+	})
+end
+
 --- Advertise `<F1>` on every picker.
 ---
 --- The key is bound globally, so it works in all of them, but only the few
@@ -730,6 +758,7 @@ return {
 		-- document / project navigation keymaps are personal -- add yours in lua/plugins/
 	}) } },
 	config = function(_, opts)
+		name_close_key()
 		-- Under yours, by snacks' own merge.
 		opts.picker.layouts = require("snacks").config.merge(layouts_with_help_hint() or {}, opts.picker.layouts or {})
 		-- `keep`, so a source this file configures above wins over the
