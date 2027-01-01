@@ -495,13 +495,17 @@ do
   write(tree .. "/lib/lib.go", "package lib\n")
   write(tree .. "/../alone.py", "")
   user = {}
-  local asked, picks = {}, 0
+  local asked, picks, offered = {}, 0, {}
   local function give(file, text)
     vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. file))
     vim.bo.filetype = vim.filetype.match({ buf = 0 })
     local input, select = vim.ui.input, vim.ui.select
     vim.ui.input = function(opts, done) asked[#asked + 1] = opts.prompt .. opts.default done(text) end
-    vim.ui.select = function(items, _, done) picks = picks + 1 done(items[2]) end
+    vim.ui.select = function(items, opts, done)
+      picks = picks + 1
+      if opts.prompt:find("^Arguments") then vim.list_extend(offered, vim.tbl_map(opts.format_item, items)) end
+      done(items[2])
+    end
     local notify = vim.notify
     vim.notify = function() end
     run.ask_args(0)
@@ -516,9 +520,18 @@ do
   give("lib/lib.go", "-b")
   give("cmd/two/main.go", "-c")
   give("../alone.py", "-d")
+  -- A file that is one program in a project that runs another: asked which.
+  write(tree .. "/site/manage.py", "os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')\n")
+  write(tree .. "/site/pyproject.toml", "[project]\nname = 's'\n")
+  write(tree .. "/site/shop/models.py", "")
+  write(tree .. "/js/package.json", '{"scripts":{"start":"node main.js"}}')
+  write(tree .. "/js/order.js", "")
+  for _, file in ipairs({ "site/shop/models.py", "js/order.js" }) do give(file, "9") end
   for _, case in ipairs({
-    { table.concat(asked, "|"), "Arguments for one: |Arguments for two: |Arguments for two: -b|Arguments for alone.py: " },
-    { picks, 1 },
+    { table.concat(asked, "|"), "Arguments for one: |Arguments for two: |Arguments for two: -b|Arguments for alone.py: "
+      .. "|Arguments for models.py: |Arguments for order.js: " },
+    { picks, 3 },
+    { table.concat(offered, "|"), "runserver   (`\\rp`)|models.py   (`\\rf`)|start   (`\\rp`)|order.js   (`\\rf`)" },
     { command("cmd/one/main.go", "file"), "go run './cmd/one' -a" },
     { command("cmd/two/main.go", "file"), "go run './cmd/two' -c" },
     { command("../alone.py", "file"):gsub(".* ", ""), "-d" },
@@ -699,6 +712,10 @@ do
       "Everything is in place", {}, { "does repl (optional)" } },
     { "something missing", { keys, { id = "tests", state = "missing", text = "no pytest", cmd = "get it" } },
       "Missing: tests", { "Everything" }, { "✗ tests", "no pytest", "[Run]  get it", "✓ run", "<F5>" } },
+    { "in no project", { keys, { id = "project", state = "note", outside = true, text = "no module" }, { id = "tests", state = "note", text = "need a module" } },
+      "This file runs by itself", { "Everything", "Missing" }, { "· tests", "· project" } },
+    { "in no project, and something missing", { { id = "server", state = "missing", text = "gone" }, { id = "project", state = "note", outside = true, text = "no module" } },
+      "Missing: server", { "by itself" }, {} },
     { "buttons", { { id = "project", state = "ok", text = "`x`", buttons = { { type = "go get " } } },
       { id = "tests", state = "ok", text = "ready", keys = { { "<F7>", "all" } }, buttons = { { does = "Write a test", what = "in a_test.go", open = { path = "/a_test.go" } } } } },
       "Everything is in place", { "`" }, { "[Add a library]  go get ...", "[Write a test]  in a_test.go" } },
@@ -875,6 +892,76 @@ do
   local counts = { stop("breakpoint", mine, runtime), stop("step", "/usr/lib/printf.c", mine, runtime),
     stop("step", mine, runtime), stop("step", runtime), stop("step", runtime), stop("breakpoint", mine), stop("exception", runtime) }
   if not vim.deep_equal(counts, { 0, 0, 0, 1, 1, 1, 1 }) then fail("a step out of main()", vim.inspect(counts)) end
+end
+
+-- Work in progress: the latest that has something to say is shown.
+do
+  ran = ran + 1
+  local busy, seen = require("noethervim.statusline.busy"), {}
+  local function look() seen[#seen + 1] = (busy.current() or {}).label or "nothing" end
+  look()
+  local first = busy.start("one")
+  look()
+  local says = "two"
+  local second = busy.start(function() return says end)
+  look()
+  says = nil
+  look()
+  first()
+  first()
+  look()
+  second()
+  seen[#seen + 1] = tostring(busy.any())
+  if table.concat(seen, " ") ~= "nothing one two one nothing false" then fail("busy", table.concat(seen, " ")) end
+end
+
+-- The tests that run, counted once an adapter tells of them one by one.
+do
+  ran = ran + 1
+  local seen, client = {}, { listeners = {} }
+  local function node(id) return { data = function() return { type = id == "file" and "file" or "test", name = id, id = id } end, children = function() return {} end } end
+  function client:get_position(id) return node(id) end
+  local notify = vim.notify
+  vim.notify = function() end
+  require("noethervim.lib.test.results").consumer(client)
+  local function look() seen[#seen + 1] = (require("noethervim.statusline.busy").current() or {}).label or "nothing" end
+  client.listeners.run("py", "file", { "file", "a", "b" }) look()
+  client.listeners.results("py", { a = { status = "passed" } }, true) look()
+  client.listeners.run("js", "c", { "c" }) look()
+  client.listeners.results("py", { a = { status = "passed" }, b = { status = "failed" } }, false) look()
+  client.listeners.results("js", {}, false) look()
+  client.listeners.results("js", {}, false) look()
+  if table.concat(seen, " ") ~= "testing testing 1/2 testing 1/3 testing nothing nothing" then fail("tests that run", table.concat(seen, " ")) end
+  vim.wait(50)
+  vim.notify = notify
+end
+
+-- Which CMake project is set up when its file is opened: not a library's.
+do
+  local yours = require("noethervim.lib.c_cpp.compile_commands").yours
+  write(tmp .. "/open/app/build/CMakeCache.txt", "")
+  for path, want in pairs({ ["/open/app"] = true, ["/open/app/build/x/dep"] = false, ["/open/app/_deps/json"] = false,
+    ["/open/.cargo/registry/zlib"] = false, ["/open/node_modules/re2"] = false }) do
+    ran = ran + 1
+    vim.fn.mkdir(tmp .. path, "p")
+    if yours(tmp .. path) ~= want then fail("set up on opening", path) end
+  end
+end
+
+-- CMake configures once for all who ask meanwhile.
+do
+  ran = ran + 1
+  local top, answers, back = tmp .. "/once", 0, vim.notify
+  write(top .. "/CMakeLists.txt", "project(x)")
+  write(top .. "/a.c", "")
+  stub("cmake", "echo x >> " .. top .. "/ran; sleep 0.1; exit 1")
+  vim.notify = function() end
+  for _ = 1, 3 do require("noethervim.language.c").executables(top .. "/a.c", function(_, _, err) if err then answers = answers + 1 end end) end
+  vim.wait(3000, function() return answers == 3 end, 5)
+  vim.notify = back
+  local runs = #vim.fn.readfile(top .. "/ran")
+  if answers ~= 3 or runs ~= 1 or require("noethervim.statusline.busy").any() then fail("configured once", ("%d answers, %d runs"):format(answers, runs)) end
+  stub("cmake")
 end
 
 -- Where clangd is told to look: a build directory it would not try itself.
