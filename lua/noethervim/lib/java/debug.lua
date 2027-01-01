@@ -32,7 +32,9 @@ function M.setup()
     local entries, others = {}, {}
     for _, config in ipairs(discover(bufnr) or {}) do
       if ctx then
-        if ctx.args ~= "" then config.args = ctx.args end
+        -- A file in no project is a program by itself.
+        local given = ctx.given(require("noethervim.language.java").root(ctx.path) and config.mainClass or ctx.itself)
+        if given ~= "" then config.args = given end
         config.cwd = require("noethervim.language.java").cwd(ctx.path)
       end
       if ctx and config.mainClass == this then

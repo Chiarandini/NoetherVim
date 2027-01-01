@@ -86,13 +86,6 @@ local function starts(root)
   return scripts.start and "start" or scripts.dev and "dev" or nil
 end
 
---- A package with a program has arguments of its own: what a command-line
---- program is given means nothing to the development server beside it.
-function M.args_of(path)
-  local root = M.root(path)
-  return root and starts(root) and root or M.top(path)
-end
-
 local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
 
 --- The version of this Node when it cannot run TypeScript as it is, which
@@ -161,14 +154,14 @@ function M.file(ctx, done)
   local typescript = ctx.ft == "typescript"
   if root and project.package_manager(root) == "bun" and vim.fn.executable("bun") == 1
     and not (typescript and project.node_bin(ctx.path, "tsx")) then
-    return done({ cmd = "bun " .. esc(ctx.path) .. args(ctx), cwd = root })
+    return done({ cmd = "bun " .. esc(ctx.path) .. args(ctx), cwd = root, takes = ctx.itself })
   end
   local exe, why = M.runner(ctx)
   if not exe then return done({ error = why }) end
   local text = "\n" .. ctx.text()
   local compiled = typescript and not exe:find("tsx$") and (text:find("\n%s*enum%s+%w") or text:find("\n%s*export%s+enum%s")
     or text:find("\n%s*const%s+enum%s") or text:find("\n%s*export%s+const%s+enum%s"))
-  done({ cmd = esc(exe) .. " " .. esc(ctx.path) .. args(ctx), cwd = root,
+  done({ cmd = esc(exe) .. " " .. esc(ctx.path) .. args(ctx), cwd = root, takes = ctx.itself,
     -- Said and not in the way: a file may need none of them.
     note = root and M.not_installed(root) or compiled and "Node cannot run TypeScript's `enum`. To run this file, add tsx: "
       .. "`npm install --save-dev tsx`" or nil })
@@ -211,12 +204,12 @@ function M.project(ctx, done)
   if missing then return done({ error = missing }) end
   local pm = project.package_manager(root)
   local function plan(name, dir)
-    local given = ctx.args
-    -- From a library, the program's own, unless the library was given some.
-    if dir and given == "" then given = require("noethervim.run").args(dir .. "/package.json", ctx.ft) end
+    local rel = vim.fs.relpath(M.top(ctx.path) or root, dir or root) or "."
+    local takes = (rel == "." and "" or rel .. " ") .. name
+    local given = ctx.given(takes)
     -- npm keeps what follows a script's name for itself unless told.
     return { cmd = pm .. " run " .. esc(name) .. (given ~= "" and (pm == "npm" and " -- " or " ") .. given or ""),
-      cwd = dir or root, script = name, args = given }
+      cwd = dir or root, script = name, args = given, takes = takes }
   end
   local scripts = type(pkg.scripts) == "table" and pkg.scripts or {}
   if starts(root) then return done(plan(starts(root))) end

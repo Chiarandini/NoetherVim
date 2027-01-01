@@ -16,7 +16,12 @@ M.install = vim.fn.has("mac") == 1 and { text = "Apple's compilers: xcode-select
 
 local MAKE = { "GNUmakefile", "Makefile", "makefile" }
 
-local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
+---@param ctx noethervim.RunContext
+---@param takes string
+local function args(ctx, takes)
+  local given = ctx.given(takes)
+  return given ~= "" and " " .. given or ""
+end
 
 local function mtime(path)
   local stat = path and vim.uv.fs_stat(path)
@@ -239,13 +244,14 @@ local function cmake(ctx, done)
       and ctx.text():find("%f[%w]main%s*%(") ~= nil
     for i, t in ipairs(#mine > 0 and mine or found) do
       local cmd = M.build_command(t, build)
-      items[i] = { label = t.name, plan = { cwd = root, build = cmd, program = t.path,
-        cmd = cmd .. " && " .. esc(t.path) .. args(ctx) } }
+      items[i] = { label = t.name, plan = { cwd = root, build = cmd, program = t.path, takes = t.name,
+        cmd = cmd .. " && " .. esc(t.path) .. args(ctx, t.name) } }
     end
     if stray then
       local compile, program, cwd = M.compile(ctx.path, ctx.ft)
       table.insert(items, 1, { label = vim.fs.basename(ctx.path) .. " on its own (in no target of CMakeLists.txt)",
-        plan = { cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd, build = compile, program = program } })
+        plan = { cmd = compile .. " && " .. esc(program) .. args(ctx, ctx.itself), cwd = cwd, build = compile, program = program,
+          takes = ctx.itself } })
     end
     if #items == 1 then return done(items[1].plan) end
     -- A stray file's answer is its own: the project's would leave it out.
@@ -282,7 +288,7 @@ local function make(ctx, done)
   if not root then return false end
   local text = "\n" .. (project.read(root .. "/" .. name) or "")
   if text:find("\nrun%s*:[^=]") or text:find("\nrun%s*:$") then
-    done({ cmd = "make && make run" .. (ctx.args ~= "" and " ARGS=" .. esc(ctx.args) or ""), cwd = root,
+    done({ cmd = "make && make run" .. (ctx.given() ~= "" and " ARGS=" .. esc(ctx.given()) or ""), cwd = root,
       build = "make", program = function() return M.newest_program(root) end })
   else
     done({ cmd = "make", cwd = root, build = "make", program = function() return M.newest_program(root) end,
@@ -408,8 +414,8 @@ function M.file(ctx, done)
   end
   if ctx.path:find("%.h[px]*$") then return done({ error = "A header is not a program. Run the file with `main()`." }) end
   local compile, program, cwd, others = M.compile(ctx.path, ctx.ft)
-  done({ cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd,
-    build = compile, program = program,
+  done({ cmd = compile .. " && " .. esc(program) .. args(ctx, ctx.itself), cwd = cwd,
+    build = compile, program = program, takes = ctx.itself,
     note = #others > 0 and ("Compiled together with %s, whose header it includes. A program of several files usually "
       .. "has a CMakeLists.txt."):format(table.concat(vim.tbl_map(vim.fs.basename, others), ", ")) or nil })
 end

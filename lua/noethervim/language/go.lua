@@ -16,7 +16,18 @@ M.install = { text = "Go", exe = "go", link = "https://go.dev/doc/install" }
 
 function M.root(path) return (project.up(path, { "go.mod" })) end
 
-local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
+--- The program in `dir`, by where it is in the module.
+local function program(root, dir)
+  local rel = vim.fs.relpath(root, dir) or "."
+  return rel == "." and vim.fs.basename(root) or rel
+end
+
+---@param ctx noethervim.RunContext
+---@param takes string
+local function args(ctx, takes)
+  local given = ctx.given(takes)
+  return given ~= "" and " " .. given or ""
+end
 
 local function package_of(text) return ("\n" .. text):match("\n%s*package%s+([%w_]+)") end
 
@@ -34,7 +45,7 @@ function M.file(ctx, done)
   local text = ctx.text()
   local root = M.root(ctx.path)
   if not root or ("\n" .. text):find("\n//go:build ignore") then
-    return done({ cmd = "go run " .. esc(ctx.path) .. args(ctx), program = ctx.path })
+    return done({ cmd = "go run " .. esc(ctx.path) .. args(ctx, ctx.itself), program = ctx.path, takes = ctx.itself })
   end
   local package = package_of(text)
   if ctx.path:find("_test%.go$") or package ~= "main" then
@@ -50,7 +61,8 @@ function M.file(ctx, done)
   -- From the module's top, where you would type it and where the paths you
   -- give the program begin.
   local rel = vim.fs.relpath(root, ctx.dir) or "."
-  done({ cmd = "go run " .. (rel == "." and "." or esc("./" .. rel)) .. args(ctx), cwd = root, program = ctx.dir })
+  local takes = program(root, ctx.dir)
+  done({ cmd = "go run " .. (rel == "." and "." or esc("./" .. rel)) .. args(ctx, takes), cwd = root, program = ctx.dir, takes = takes })
 end
 
 function M.ready(kind, ctx)
@@ -68,12 +80,17 @@ end
 function M.project(ctx, done)
   local root = M.root(ctx.path)
   if not root then return done({ error = "No Go module here (looked for go.mod)." }) end
-  if is_main(root) then return done({ cmd = "go run ." .. args(ctx), cwd = root, program = root }) end
+  if is_main(root) then
+    local takes = program(root, root)
+    return done({ cmd = "go run ." .. args(ctx, takes), cwd = root, program = root, takes = takes })
+  end
   local items = {}
   for _, dir in ipairs(vim.fn.glob(root .. "/cmd/*", true, true)) do
     if is_main(dir) then
       local name = vim.fs.basename(dir)
-      items[#items + 1] = { label = name, plan = { cmd = "go run " .. esc("./cmd/" .. name) .. args(ctx), cwd = root, program = dir } }
+      local takes = program(root, dir)
+      items[#items + 1] = { label = name, plan = { cmd = "go run " .. esc("./cmd/" .. name) .. args(ctx, takes), cwd = root,
+        program = dir, takes = takes } }
     end
   end
   if #items == 0 then return done({ cmd = "go test ./...", cwd = root }) end

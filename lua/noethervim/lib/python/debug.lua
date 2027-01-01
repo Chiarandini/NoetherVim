@@ -24,17 +24,19 @@ local function this_file(extra)
       require("noethervim.language.python").launch(ctx, done)
     end)
     config.pythonPath, config.cwd = how.python.exe, how.cwd
+    local script = not how.error and require("noethervim.language.python").script_of(ctx, how) or nil
     if how.error then
       vim.notify(require("noethervim.util").shown(how.error), vim.log.levels.WARN)
       config.program = dap.ABORT
-    elseif require("noethervim.language.python").script_of(ctx, how) then
-      config.program = require("noethervim.language.python").script_of(ctx, how)
+    elseif script then
+      config.program = script
     elseif how.module then
       config.module = how.module
     else
       config.program = ctx.path
     end
-    if config.args == nil and ctx.args ~= "" then config.args = require("noethervim.run").words(ctx.args, how.cwd) end
+    local given = ctx.given(script and vim.fs.basename(script) or ctx.itself)
+    if config.args == nil and given ~= "" then config.args = require("noethervim.run").words(given, how.cwd) end
     return config
   end })
 end
@@ -62,7 +64,8 @@ local function the_project()
     end
     config.program, config.module, config.cwd = plan.debug.program, plan.debug.module, plan.cwd
     config.pythonPath = require("noethervim.project").python(ctx.path).exe
-    if ctx.args ~= "" then config.args = run.words(ctx.args, plan.cwd) end
+    local given = ctx.given(plan.takes)
+    if given ~= "" then config.args = run.words(given, plan.cwd) end
     return config
   end })
 end

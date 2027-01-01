@@ -77,19 +77,34 @@ local function read_args()
   return ok and type(all) == "table" and all or {}
 end
 
---- What arguments are kept for: the project, or a file outside one.
-local function args_key(path, ft)
-  local lang = require("noethervim.language").get(ft)
-  return lang and lang.args_of and lang.args_of(path) or project.top(path, ft) or path
+--- What arguments are kept for: a program of the project, or the file when it
+--- is in none.
+---@param path string
+---@param ft string
+---@param program? string  a plan's `takes`; the project as a whole without one
+---@return string
+local function args_key(path, ft, program)
+  local top = project.top(path, ft)
+  return top and (program and top .. "#" .. program or top) or path
 end
 
---- The arguments programs of `path`'s project are given, as you typed them.
+--- The arguments a program of `path`'s project is given, as you typed them.
+---@param path string
+---@param ft string
+---@param program? string
+---@return string
+function M.args(path, ft, program)
+  local args = read_args()[args_key(path, ft, program)]
+  return type(args) == "string" and args or ""
+end
+
+--- A file as the program it is: its path in the project.
 ---@param path string
 ---@param ft string
 ---@return string
-function M.args(path, ft)
-  local args = read_args()[args_key(path, ft)]
-  return type(args) == "string" and args or ""
+function M.itself(path, ft)
+  local top = project.top(path, ft)
+  return top and vim.fs.relpath(top, path) or vim.fs.basename(path)
 end
 
 --- Arguments as a program gets them, for a debugger, which takes a list. The
@@ -106,21 +121,43 @@ function M.words(args, cwd)
   return words
 end
 
+--- The program of the file, or else of its project: the one picked before,
+--- or the reader is asked.
+---@param ctx noethervim.RunContext
+---@param buf integer
+---@param done fun(program: string?)  nil when the project has one way to run, or none
+local function program_of(ctx, buf, done)
+  local function try(kinds)
+    local kind = table.remove(kinds, 1)
+    if not kind then return done() end
+    M.resolve(kind, buf, function(plan)
+      if plan.choose then
+        return M.pick(ctx, plan.choose, function(item) if item then done(item.plan.takes) end end)
+      end
+      if plan.takes then return done(plan.takes) end
+      try(kinds)
+    end)
+  end
+  try({ "file", "project" })
+end
+
 --- Ask for them. Kept across sessions, and used by the debugger as well.
 ---@param buf? integer
 function M.ask_args(buf)
   buf = number(buf)
-  local path, ft = vim.fs.normalize(vim.api.nvim_buf_get_name(buf)), vim.bo[buf].filetype
-  if path == "" or vim.bo[buf].buftype ~= "" then return vim.notify("No file to run here.", vim.log.levels.WARN) end
-  local key = args_key(path, ft)
-  vim.ui.input({ prompt = ("Arguments for %s: "):format(vim.fs.basename(key)), default = M.args(path, ft) }, function(input)
-    if not input then return end
-    input = vim.trim(input)
-    local all = read_args()
-    all[key] = input ~= "" and input or nil
-    require("noethervim.util").write_state(args_file(), { next(all) and vim.json.encode(all) or "{}" })
-    vim.notify(input ~= "" and ("Runs in %s now get: %s"):format(vim.fs.basename(key), input)
-      or ("Runs in %s get no arguments."):format(vim.fs.basename(key)))
+  local ctx, err = M.context(buf)
+  if not ctx then return vim.notify(require("noethervim.util").shown(err --[[@as string]]), vim.log.levels.WARN) end
+  program_of(ctx, buf, function(program)
+    local key = args_key(ctx.path, ctx.ft, program)
+    local name = vim.fs.basename(program or key)
+    vim.ui.input({ prompt = ("Arguments for %s: "):format(name), default = M.args(ctx.path, ctx.ft, program) }, function(input)
+      if not input then return end
+      input = vim.trim(input)
+      local all = read_args()
+      all[key] = input ~= "" and input or nil
+      require("noethervim.util").write_state(args_file(), { next(all) and vim.json.encode(all) or "{}" })
+      vim.notify(input ~= "" and ("%s now gets: %s"):format(name, input) or ("%s gets no arguments."):format(name))
+    end)
   end)
 end
 
@@ -152,9 +189,11 @@ local function your_plan(value, kind, ctx, root)
   if type(value) ~= "string" then return type(value) == "table" and value or nil end
   local cmd = value
   if kind == "file" and not cmd:find("{file}", 1, true) then cmd = cmd .. " {file}" end
-  if ctx.args ~= "" and not cmd:find("{args}", 1, true) then cmd = cmd .. " {args}" end
-  cmd = cmd:gsub("{(%a+)}", { file = esc(ctx.path), dir = esc(ctx.dir), args = ctx.args })
-  return { cmd = cmd, cwd = root }
+  local takes = kind == "file" and ctx.itself or nil
+  local args = ctx.given(takes)
+  if args ~= "" and not cmd:find("{args}", 1, true) then cmd = cmd .. " {args}" end
+  cmd = cmd:gsub("{(%a+)}", { file = esc(ctx.path), dir = esc(ctx.dir), args = args })
+  return { cmd = cmd, cwd = root, takes = takes }
 end
 
 --- Why nothing can start, when the program a command begins with is not
@@ -181,7 +220,9 @@ function M.context(buf)
   if path == "" then return nil, "This buffer has no file yet. Save it with `:w name.ext`." end
   path = vim.fs.normalize(vim.uv.fs_realpath(path) or path)
   local text
-  return { path = path, dir = vim.fs.dirname(path), ft = ft, args = M.args(path, ft),
+  local itself = M.itself(path, ft)
+  return { path = path, dir = vim.fs.dirname(path), ft = ft, itself = itself, args = M.args(path, ft, itself),
+    given = function(program) return M.args(path, ft, program) end,
     text = function()
       text = text or table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
       return text
@@ -220,7 +261,8 @@ function M.resolve(kind, buf, done)
   if lang and lang[kind] then return lang[kind](ctx, finish) end
   local bin = INTERPRETERS[ft]
   if bin and kind == "file" then
-    return finish({ cmd = esc(project.tool(bin, ctx.dir)) .. " " .. esc(path) .. (ctx.args ~= "" and " " .. ctx.args or "") })
+    return finish({ cmd = esc(project.tool(bin, ctx.dir)) .. " " .. esc(path) .. (ctx.args ~= "" and " " .. ctx.args or ""),
+      takes = ctx.itself })
   end
   local name = ft ~= "" and ft or "this file"
   done({ error = kind == "project" and ("NoetherVim does not know how to run a %s project."):format(name)

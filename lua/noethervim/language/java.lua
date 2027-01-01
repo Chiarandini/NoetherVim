@@ -129,6 +129,13 @@ local function mains(root)
 end
 
 local function maven(ctx, root, class, done)
+  -- Spring Boot finds the class itself; its arguments are that program's.
+  local takes = class
+  if class == "spring-boot" then
+    local found = mains(root)
+    takes = #found == 1 and found[1] or class
+  end
+  local given = ctx.given(takes)
   local mvn, err = tool(root, "mvnw", "mvn", "https://maven.apache.org/install.html")
   if not mvn then return done({ error = err }) end
   local top, module = reactor(root)
@@ -138,14 +145,14 @@ local function maven(ctx, root, class, done)
     -- and says where everything is, and Java starts from the build's top.
     return done({ cmd = ("%s -q -pl %s -am compile dependency:build-classpath -Dmdep.outputFile=target/classpath && java -cp %s %s%s")
       :format(mvn, esc(module), ('"%s/target/classes:$(cat %s)"'):format(module, esc(module .. "/target/classpath")), class,
-        ctx.args ~= "" and " " .. ctx.args or ""), cwd = top })
+        given ~= "" and " " .. given or ""), cwd = top, takes = takes })
   end
   if class == "spring-boot" then
     return done({ cmd = mvn .. " -q spring-boot:run"
-      .. (ctx.args ~= "" and " -Dspring-boot.run.arguments=" .. esc(ctx.args) or ""), cwd = root })
+      .. (given ~= "" and " -Dspring-boot.run.arguments=" .. esc(given) or ""), cwd = root, takes = takes })
   end
   done({ cmd = mvn .. " -q compile exec:java -Dexec.mainClass=" .. class
-    .. (ctx.args ~= "" and " -Dexec.args=" .. esc(ctx.args) or ""), cwd = root })
+    .. (given ~= "" and " -Dexec.args=" .. esc(given) or ""), cwd = root, takes = takes })
 end
 
 --- Gradle's name for the module at `root`: `:app`, or "" for the top one.
@@ -160,6 +167,11 @@ local function gradle(ctx, root, class, done)
   if not cmd then return done({ error = err }) end
   local path = gradle_path(root)
   local text = project.read(root .. "/build.gradle.kts") or project.read(root .. "/build.gradle") or ""
+  -- The class it names, or the only one there is.
+  local found = not class and mains(root) or {}
+  local takes = class or vim.iter(found):find(function(name) return text:find('["\']' .. vim.pesc(name) .. '["\']') ~= nil end)
+    or #found == 1 and found[1] or nil
+  local given = ctx.given(takes)
   -- --console=plain: the progress bar would draw over the program's output.
   cmd = cmd .. " -q --console=plain " .. path .. ":"
   if class then
@@ -167,7 +179,7 @@ local function gradle(ctx, root, class, done)
     -- by it and started directly.
     if not text:find('"' .. vim.pesc(class) .. '"') and not text:find("'" .. vim.pesc(class) .. "'") then
       return done({ cmd = ("%sclasses && java -cp build/classes/java/main:build/resources/main %s%s"):format(cmd, class,
-          ctx.args ~= "" and " " .. ctx.args or ""), cwd = root,
+          given ~= "" and " " .. given or ""), cwd = root, takes = takes,
         note = "This is not the main class in Gradle's build file, so it runs without the project's libraries." })
     end
   end
@@ -177,7 +189,7 @@ local function gradle(ctx, root, class, done)
     return done({ error = "Running this module needs Gradle's `application` plugin: "
       .. "https://docs.gradle.org/current/userguide/application_plugin.html" })
   end
-  done({ cmd = cmd .. task .. (ctx.args ~= "" and " --args=" .. esc(ctx.args) or ""), cwd = root })
+  done({ cmd = cmd .. task .. (given ~= "" and " --args=" .. esc(given) or ""), cwd = root, takes = takes })
 end
 
 local function applies(root)
@@ -221,7 +233,7 @@ function M.file(ctx, done)
   -- The source launcher honours the file's own `package`, which `java -cp`
   -- after javac does not.
   if not root then
-    return done({ cmd = "java " .. esc(ctx.path) .. (ctx.args ~= "" and " " .. ctx.args or "") })
+    return done({ cmd = "java " .. esc(ctx.path) .. (ctx.args ~= "" and " " .. ctx.args or ""), takes = ctx.itself })
   end
   -- Maven and Gradle would say so in words of their own.
   if vim.fn.executable("java") ~= 1 and not (vim.env.JAVA_HOME and vim.uv.fs_stat(vim.env.JAVA_HOME)) then

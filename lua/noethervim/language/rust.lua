@@ -39,8 +39,6 @@ local function place(root)
   return top, " -p " .. name
 end
 
-local function args(ctx) return ctx.args ~= "" and " -- " .. ctx.args or "" end
-
 --- The binaries of the package at `root`, by Cargo's own rules: src/main.rs
 --- under the package's name, src/bin/*, and each [[bin]]. Read from files:
 --- `cargo metadata` would cost a subprocess on every run.
@@ -65,6 +63,12 @@ function M.binaries(root)
   return names, #names == 1 or toml:find("\ndefault%-run%s*=") ~= nil
 end
 
+---@param root string
+---@return string?
+local function default_run(root)
+  return ("\n" .. (project.read(root .. "/Cargo.toml") or "")):match("\ndefault%-run%s*=%s*[\"']([^\"']+)")
+end
+
 --- The program in what `cargo build --message-format=json` prints, one JSON
 --- object to a line.
 ---@param stdout string
@@ -81,12 +85,43 @@ local function built(stdout)
   return nil, #found == 0 and "Cargo built no program here." or "Cargo built several programs. Press `<F5>` in the file of the one you want."
 end
 
---- `target` is what Cargo is told to run: `--bin two`, or "" where it can
---- choose by itself.
-local function cargo(ctx, root, target)
+--- The features Cargo.toml says a program needs: `required-features`. Cargo
+--- does not turn them on, and refuses.
+---@param root string
+---@param kind "bin"|"example"
+---@param name string
+---@return string option  `` or ` --features a,b`
+local function features(root, kind, name)
+  local inside, called, needs = false, nil, nil
+  local function found() return inside and called == name and needs end
+  for line in ((project.read(root .. "/Cargo.toml") or "") .. "\n"):gmatch("(.-)\r?\n") do
+    if line:find("^%s*%[") then
+      if found() then break end
+      inside, called, needs = line:find("^%s*%[%[" .. kind .. "%]%]") ~= nil, nil, nil
+    elseif inside then
+      called = line:match('^%s*name%s*=%s*"([^"]+)"') or called
+      needs = line:match("^%s*required%-features%s*=%s*%[([^%]]*)%]") or needs
+    end
+  end
+  local list = {}
+  for feature in (found() or ""):gmatch('"([^"]+)"') do list[#list + 1] = feature end
+  return #list > 0 and " --features " .. table.concat(list, ",") or ""
+end
+
+--- The plan for the program `name` of the package at `root`. Cargo is told
+--- which one where it cannot choose by itself.
+---@param ctx noethervim.RunContext
+---@param root string
+---@param name string
+---@param tell boolean
+---@param kind? "bin"|"example"
+---@return noethervim.RunPlan
+local function cargo(ctx, root, name, tell, kind)
+  kind = kind or "bin"
   local cwd, package = place(root)
-  target = package .. (target ~= "" and " " .. target or "")
-  return { cmd = "cargo run" .. target .. args(ctx), cwd = cwd,
+  local target = package .. (tell and (" --%s %s"):format(kind, name) or "") .. features(root, kind, name)
+  local given = ctx.given(name)
+  return { cmd = "cargo run" .. target .. (given ~= "" and " -- " .. given or ""), cwd = cwd, takes = name,
     build = "cargo build --message-format=json" .. target, program = built }
 end
 
@@ -96,7 +131,7 @@ function M.file(ctx, done)
     local bin = require("noethervim.run").scratch(ctx.path)
     local build = ("rustc --edition 2024 -g %s -o %s"):format(esc(ctx.path), esc(bin))
     return done({ cmd = build .. " && " .. esc(bin) .. (ctx.args ~= "" and " " .. ctx.args or ""),
-      build = build, program = bin })
+      build = build, program = bin, takes = ctx.itself })
   end
   local rel = vim.fs.relpath(root, ctx.path) or ""
   local function named(dir)
@@ -104,13 +139,13 @@ function M.file(ctx, done)
     return rel:match("^" .. dir .. "/([^/]+)%.rs$") or rel:match("^" .. dir .. "/([^/]+)/")
   end
   -- examples/x.rs or examples/x/main.rs, and the same for the others.
-  if named("src/bin") then return done(cargo(ctx, root, "--bin " .. named("src/bin"))) end
-  if named("examples") then return done(cargo(ctx, root, "--example " .. named("examples"))) end
+  if named("src/bin") then return done(cargo(ctx, root, named("src/bin"), true)) end
+  if named("examples") then return done(cargo(ctx, root, named("examples"), true, "example")) end
   local cwd, package = place(root)
   if named("tests") then return done({ cmd = "cargo test" .. package .. " --test " .. named("tests"), cwd = cwd }) end
   if named("benches") then return done({ cmd = "cargo bench" .. package .. " --bench " .. named("benches"), cwd = cwd }) end
   local names, default = M.binaries(root)
-  if rel == "src/main.rs" and not default and names[1] then return done(cargo(ctx, root, "--bin " .. names[1])) end
+  if rel == "src/main.rs" and not default and names[1] then return done(cargo(ctx, root, names[1], true)) end
   -- A library has nothing to run; its tests are the nearest true reading.
   if #names == 0 then return done({ cmd = "cargo test" .. package, cwd = cwd }) end
   M.project(ctx, done)
@@ -126,7 +161,7 @@ local function programs(ctx, root)
   for _, dir in ipairs(text and project.members(top, text:match("%[workspace%].*"), "Cargo.toml") or {}) do
     local names, default = M.binaries(dir)
     for _, name in ipairs(names) do
-      items[#items + 1] = { label = name, plan = cargo(ctx, dir, (default and #names == 1) and "" or "--bin " .. name) }
+      items[#items + 1] = { label = name, plan = cargo(ctx, dir, name, not (default and #names == 1)) }
     end
   end
   return items
@@ -143,9 +178,9 @@ function M.project(ctx, done)
     local cwd, package = place(root)
     return done({ cmd = "cargo test" .. package, cwd = cwd })
   end
-  if default then return done(cargo(ctx, root, "")) end
+  if default then return done(cargo(ctx, root, default_run(root) or names[1], false)) end
   done({ choose = { prompt = "Which binary?", items = vim.tbl_map(function(name)
-    return { label = name, plan = cargo(ctx, root, "--bin " .. name) }
+    return { label = name, plan = cargo(ctx, root, name, true) }
   end, names) } })
 end
 

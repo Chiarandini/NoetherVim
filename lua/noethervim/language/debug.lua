@@ -159,7 +159,8 @@ function M.program(dap, config, check)
       if not program then return stop(err) end
     end
     result.program, result.cwd = program, plan.cwd
-    if ctx.args ~= "" then result.args = run.words(ctx.args, plan.cwd) end
+    local args = ctx.given(plan.takes)
+    if args ~= "" then result.args = run.words(args, plan.cwd) end
     return result
   end })
 end

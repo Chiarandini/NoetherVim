@@ -52,7 +52,8 @@ local function program(dap)
     local plan, why = require("noethervim.language.debug").plan(ctx, "program")
     if not plan then return stop(why) end
     config.program, config.cwd = plan.program, plan.cwd
-    if ctx.args ~= "" then config.args = run.words(ctx.args, plan.cwd) end
+    local args = ctx.given(plan.takes)
+    if args ~= "" then config.args = run.words(args, plan.cwd) end
     return config
   end })
 end

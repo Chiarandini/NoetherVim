@@ -125,6 +125,10 @@ local cases = {
     project = { "cargo run", "@" } },
   { "rs [[bin]]", { ["Cargo.toml"] = '[package]\nname = "d"\n[[bin]]\nname = "k"\npath = "k.rs"\n[dependencies]\n', ["k.rs"] = "", ["src/lib.rs"] = "" }, "src/lib.rs",
     project = { "cargo run", "@" } },
+  { "rs required features", { ["Cargo.toml"] = '[package]\nname = "d"\n[[bin]]\nname = "a"\npath = "src/bin/a.rs"\n[[bin]]\nname = "b"\nrequired-features = ["x", "y"]\n[[example]]\nname = "e"\nrequired-features = ["z"]',
+    ["src/bin/a.rs"] = "", ["src/bin/b.rs"] = "" }, "src/bin/b.rs", file = { "cargo run --bin b --features x,y", "@", takes = "b" }, project = "?a|b" },
+  { "rs a feature of another program", { ["Cargo.toml"] = '[package]\nname = "d"\n[[bin]]\nname = "a"\n[[bin]]\nname = "b"\nrequired-features = ["x"]',
+    ["src/bin/a.rs"] = "", ["src/bin/b.rs"] = "" }, "src/bin/a.rs", file = { "cargo run --bin a", "@", takes = "a" } },
   { "rs arguments", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/main.rs"] = "" }, "src/main.rs", args = "--n 3", file = { "cargo run -- --n 3", "@" } },
 
   { "rs workspace program", { ["Cargo.toml"] = '[workspace]\nmembers = ["crates/*"]', ["crates/l/Cargo.toml"] = '[package]\nname = "l"',
@@ -227,6 +231,7 @@ local cases = {
 }
 
 local run, project, config = require("noethervim.run"), require("noethervim.project"), require("noethervim.config")
+local kept_args = run.args
 -- The stubs resolve through PATH; /usr/bin has a real ruby on macOS.
 vim.o.eventignore = "all" -- only the filetype's name matters, not its plugins
 local executable = vim.fn.executable
@@ -278,6 +283,7 @@ for i, case in ipairs(cases) do
           if not plan.cmd or plain(plan.cmd) ~= cmd or plain(plan.cwd) ~= cwd then
             fail(label, ("wanted\n    %s  in %s\n  got\n    %s  in %s"):format(cmd, cwd, plan.cmd and plain(plan.cmd) or vim.inspect(plan), plan.cwd and plain(plan.cwd) or "-"))
           end
+          if want.takes and plan.takes ~= want.takes then fail(label, "wanted the arguments of " .. want.takes .. ", got " .. tostring(plan.takes)) end
           if want.note and not (plan.note or ""):find(want.note, 1, true) then fail(label, "wanted a note with " .. want.note .. ", got " .. tostring(plan.note)) end
         end
       end
@@ -393,6 +399,48 @@ do
   check("with one title", same["/a.test.ts::works"].status == "failed", same)
   local pattern = web.vitest_pattern(node("%i%% of $a (x)"))
   check("pattern", pattern == [[^\s?.*.*\sof\s.*\s\(x\)$]], pattern)
+end
+-- Arguments belong to a program, whichever file asks for them.
+do
+  local tree, mocked = tmp .. "/args", run.args
+  run.args = kept_args
+  write(tree .. "/go.mod", "module x")
+  for _, name in ipairs({ "one", "two" }) do write(tree .. "/cmd/" .. name .. "/main.go", "package main\nfunc main() {}\n") end
+  write(tree .. "/lib/lib.go", "package lib\n")
+  write(tree .. "/../alone.py", "")
+  user = {}
+  local asked, picks = {}, 0
+  local function give(file, text)
+    vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. file))
+    vim.bo.filetype = vim.filetype.match({ buf = 0 })
+    local input, select = vim.ui.input, vim.ui.select
+    vim.ui.input = function(opts, done) asked[#asked + 1] = opts.prompt .. opts.default done(text) end
+    vim.ui.select = function(items, _, done) picks = picks + 1 done(items[2]) end
+    local notify = vim.notify
+    vim.notify = function() end
+    run.ask_args(0)
+    vim.ui.input, vim.ui.select, vim.notify = input, select, notify
+  end
+  local function command(file, kind)
+    vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. file))
+    vim.bo.filetype = vim.filetype.match({ buf = 0 })
+    return run.command(kind, 0)
+  end
+  give("cmd/one/main.go", "-a")
+  give("lib/lib.go", "-b")
+  give("cmd/two/main.go", "-c")
+  give("../alone.py", "-d")
+  for _, case in ipairs({
+    { table.concat(asked, "|"), "Arguments for one: |Arguments for two: |Arguments for two: -b|Arguments for alone.py: " },
+    { picks, 1 },
+    { command("cmd/one/main.go", "file"), "go run './cmd/one' -a" },
+    { command("cmd/two/main.go", "file"), "go run './cmd/two' -c" },
+    { command("../alone.py", "file"):gsub(".* ", ""), "-d" },
+  }) do
+    ran = ran + 1
+    if case[1] ~= case[2] then fail("arguments of a program", ("wanted %s, got %s"):format(case[2], case[1])) end
+  end
+  run.args = mocked
 end
 -- The program picked is asked for once in a project, and a stray file's is its own.
 do

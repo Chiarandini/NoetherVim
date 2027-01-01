@@ -39,7 +39,12 @@ local function is_test(ctx)
   return (name:find("^test_.*%.py$") or name:find("_test%.py$")) and not ctx.text():find("__main__", 1, true)
 end
 
-local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
+---@param ctx noethervim.RunContext
+---@param takes string
+local function args(ctx, takes)
+  local given = ctx.given(takes)
+  return given ~= "" and " " .. given or ""
+end
 
 --- The module `path` is, and the directory to start it from.
 local function module_of(path)
@@ -110,7 +115,7 @@ function M.file(ctx, done)
     if vim.fn.executable("uv") ~= 1 then
       return done({ error = "This script lists its own dependencies, which needs uv: https://docs.astral.sh/uv/getting-started/installation/" })
     end
-    return done({ cmd = "uv run --script " .. esc(ctx.path) .. args(ctx) })
+    return done({ cmd = "uv run --script " .. esc(ctx.path) .. args(ctx, ctx.itself), takes = ctx.itself })
   end
   M.launch(ctx, function(how)
     if how.error then return done({ error = how.error }) end
@@ -118,9 +123,13 @@ function M.file(ctx, done)
       return done({ cmd = esc(how.python.exe) .. " -m pytest " .. esc(ctx.path), cwd = M.top(ctx.path) or ctx.dir })
     end
     local script = M.script_of(ctx, how)
-    if script then return done({ cmd = esc(script) .. args(ctx), cwd = how.cwd }) end
+    if script then
+      local name = vim.fs.basename(script)
+      return done({ cmd = esc(script) .. args(ctx, name), cwd = how.cwd, takes = name })
+    end
     local exe = through_uv(how.python) and "uv run python -u" or esc(how.python.exe) .. " -u"
-    done({ cmd = exe .. " " .. (how.module and "-m " .. how.module or esc(ctx.path)) .. args(ctx), cwd = how.cwd,
+    done({ cmd = exe .. " " .. (how.module and "-m " .. how.module or esc(ctx.path)) .. args(ctx, ctx.itself), cwd = how.cwd,
+      takes = ctx.itself,
       note = note(how.python) })
   end)
 end
@@ -261,7 +270,7 @@ function M.project(ctx, done)
       local bin = python.env and project.exists(python.env, "bin", name)
       local cmd = bin and esc(bin) or (python.manager == "uv" and vim.fn.executable("uv") == 1) and "uv run " .. name
         or python.manager == "poetry" and "poetry run " .. name
-      items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx), cwd = top, debug = bin and { program = bin } } or {
+      items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx, name), cwd = top, takes = name, debug = bin and { program = bin } } or {
         error = ("To run `%s`, install the project into its environment: "
           .. "`%s -m pip install -e .`"):format(name, vim.fn.fnamemodify(python.exe, ":~:.")) } }
     end
@@ -272,12 +281,14 @@ function M.project(ctx, done)
       local mains = vim.fn.glob(base .. "/*/__main__.py", true, true)
       if #mains == 1 then
         local name = vim.fs.basename(vim.fs.dirname(mains[1]))
-        return done({ cmd = exe .. " -m " .. name .. args(ctx), cwd = base, note = note(python), debug = { module = name } })
+        local takes = require("noethervim.run").itself(vim.fs.normalize(mains[1]), ctx.ft)
+        return done({ cmd = exe .. " -m " .. name .. args(ctx, takes), cwd = base, takes = takes, note = note(python), debug = { module = name } })
       end
     end
     for _, name in ipairs({ "__main__.py", "main.py" }) do
       if project.exists(root, name) then
-        return done({ cmd = exe .. " " .. name .. args(ctx), cwd = root, note = note(python), debug = { program = root .. "/" .. name } })
+        local takes = require("noethervim.run").itself(root .. "/" .. name, ctx.ft)
+        return done({ cmd = exe .. " " .. name .. args(ctx, takes), cwd = root, takes = takes, note = note(python), debug = { program = root .. "/" .. name } })
       end
     end
     done({ error = "Nothing to run: no [project.scripts], __main__.py or main.py. "

@@ -15,13 +15,16 @@ local M = {}
 ---@field path string   absolute path of the file
 ---@field dir string    directory holding it
 ---@field ft string
+---@field itself string the file as a program of its project: its path there
 ---@field args string   the arguments kept for it, as typed; "" for none
+---@field given fun(program?: string): string  the ones kept for a program, by its plan's `takes`, or for the project
 ---@field text fun(): string  the file's contents, read once
 
 --- One way to run something. `cmd` is a shell command.
 ---@class noethervim.RunPlan
 ---@field cmd? string
 ---@field cwd? string    where to run it; the file's directory by default
+---@field takes? string   the program it starts, by a name of its own in the project: what its arguments are kept for
 ---@field note? string   said beside it: what will not happen, and why
 ---@field error? string  why there is nothing to run, with what to do about it
 ---@field build? string    compiled languages: the command that builds the program for the debugger
@@ -66,7 +69,6 @@ local M = {}
 ---@field fts string[]
 ---@field root? fun(path: string): string?
 ---@field top? fun(path: string): string?  the workspace the package at `root` is one of, or `root`
----@field args_of? fun(path: string): string?  what arguments are kept for, where that is not the workspace
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field debugger? string  a debugger that runs native programs, by its executable
