@@ -94,6 +94,32 @@ local function show(task, focus)
 	end
 end
 
+--- The programs started from here that still run, and what each is called.
+local running = {} ---@type { task: table, name: string }[]
+
+--- The ones whose output no window shows: nothing else says they run.
+---@return { task: table, name: string }[]
+local function hidden()
+	return vim.tbl_filter(function(p)
+		local buf = p.task:get_bufnr()
+		return not buf or #vim.fn.win_findbuf(buf) == 0
+	end, running)
+end
+
+---@param task table
+---@param name string
+local function follow(task, name)
+	local this = { task = task, name = name }
+	running[#running + 1] = this
+	for _, event in ipairs({ "on_complete", "on_dispose" }) do
+		task:subscribe(event, function()
+			running = vim.tbl_filter(function(p) return p ~= this end, running)
+			vim.schedule(function() vim.cmd.redrawstatus({ bang = true }) end)
+			return true
+		end)
+	end
+end
+
 ---@param r noethervim.Run
 local function launch(r)
 	local task = require("overseer").new_task({
@@ -141,6 +167,8 @@ local function launch(r)
 		for _, event in ipairs({ "on_complete", "on_dispose" }) do
 			task:subscribe(event, function() done() return true end)
 		end
+	else
+		follow(task, vim.fs.basename(vim.trim(r.takes or r.name:gsub("^Run ", ""):gsub("^project ", ""))))
 	end
 	task:start()
 	show(task, r.focus)
@@ -157,6 +185,20 @@ return {
 			{ "<leader>rp", function() run.start("project", launch) end, desc = "Run this [p]roject" },
 			{ "<leader>rw", function() run.which(launch) end,            desc = "Run: choose [w]hich program" },
 			{ "<c-w><c-r>", "<cmd>OverseerToggle<cr>",            desc = "Task list and output" },
+		}, {
+			segments = { ["run.hidden"] = {
+				place = { side = "right" },
+				hl = "DiagnosticOk",
+				provider = function()
+					local there = hidden()
+					if #there == 0 then return nil end
+					return "▶ " .. (#there == 1 and there[1].name or #there .. " running") .. " "
+				end,
+				click = function()
+					local there = hidden()
+					vim.schedule(function() if #there > 0 then show(there[#there].task, true) end end)
+				end,
+			} },
 		}) } },
 		opts = {
 			task_list = {
