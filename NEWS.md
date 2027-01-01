@@ -7,6 +7,11 @@ read that as `lua/<file>`.
 
 ## 2027-01-01
 
+- **`<CR>` toggles a checkbox in markdown.** On a list item such as
+  `- [ ] eggs` it checks the box or clears it, from anywhere on the line; on
+  every other line it is Vim's `<CR>`. `<C-a>` toggles one too, and a whole
+  selection of them. A `<CR>` of your own stays. To have Vim's back,
+  add `{ "<CR>", false }` to dial.nvim's `keys` in `lua/plugins/`.
 - **`<C-a>` and `<C-x>` change heading levels in markdown**, as they were meant
   to: on `# Title`, `<C-a>` makes it `## Title`. Numbers, dates and the rest
   work there as before. A `markdown` group in dial.nvim's `opts.groups` is now

@@ -1733,7 +1733,17 @@ Other notable keymaps: ~
 
     Normal: ~
     `<C-a>` / `<C-x>` Enhanced increment/decrement (numbers, booleans,
-                      dates, operators, semver, via dial.nvim)
+                      dates, operators, semver, via dial.nvim); in
+                      markdown, heading levels and checkboxes too
+                                                       *noethervim-checkbox*
+    `<CR>`            In markdown, toggle the checkbox of the list item the
+                      cursor is on, `- [ ]` to `- [x]` and back; `.`
+                      repeats it. `<C-a>` does too, and over a selection
+                      toggles every item, but changes a number, date or
+                      word it knows first if one is at or after the cursor.
+                      In an Obsidian vault these are obsidian.nvim's keys
+                      (|noethervim-obsidian|): `<CR>` toggles there as
+                      well, `<C-a>` does not.
     `g<C-a>`/`g<C-x>` Sequential increment/decrement in visual selection
     `<C-/>`           Toggle comment (builtin gc/gcc, all modes)
     `<C-S-r>`         Comment lines and paste uncommented copy below
@@ -1992,6 +2002,9 @@ Shadowed defaults: ~
                     (default: go N-1 lines down, first non-blank)
     `+`             New tab on a scratch buffer
                     (default: go to next line, first non-blank)
+    `<CR>`          In markdown, on a list item with a checkbox: toggle it
+                    (|noethervim-checkbox|). Vim's own on any other line.
+                    (default: go to next line, first non-blank: use `j`)
     `<C-w>l`        Prefix for lazy.nvim's window and commands
                     (default: window right: use `<C-l>`)
     `<C-w><C-q>`    Open quickfix
