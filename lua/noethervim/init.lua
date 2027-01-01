@@ -265,6 +265,23 @@ function M.setup(opts)
     callback = function() require("noethervim.catalog.requires").setup() end,
   })
 
+  -- lazy.nvim's update check (`checker.enabled`) starts with a few git calls,
+  -- and outside one of its own async tasks it waits for each: a quarter of a
+  -- second in which keys do nothing, just after the first file shows. In a
+  -- task it does not. Its handler runs 10 ms after VeryLazy, this one at it.
+  vim.api.nvim_create_autocmd("User", {
+    pattern = "VeryLazy",
+    once = true,
+    callback = function()
+      if not vim.tbl_get(require("lazy.core.config"), "options", "checker", "enabled") then return end
+      local ok, checker = pcall(require, "lazy.manage.checker")
+      local has, async = pcall(require, "lazy.async")
+      if not (ok and has and async.new and checker.start) then return end
+      local start = checker.start
+      checker.start = function() async.new(function() start() end) end
+    end,
+  })
+
   -- Registrations units need from the start, in id order, once NoetherVim
   -- itself is set up.
   local startup = M._host.startup or {}

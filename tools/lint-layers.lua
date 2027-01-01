@@ -77,6 +77,8 @@ local R1_PLUGINS = {
   ["snippets/"] = { luasnip = true, snipdex = true },
   -- The shipped colorscheme's palette, which the statusline is tuned against.
   ["theme/palette.lua"] = { gruvbox = true },
+  -- lazy.nvim's own update check, started so that it does not hold up keys.
+  ["init.lua"] = { ["lazy.manage.checker"] = true, ["lazy.async"] = true },
   -- The contributor helper that installs a bundle's tools through Mason.
   ["util/mason_install.lua"] = { ["mason-registry"] = true },
 }
