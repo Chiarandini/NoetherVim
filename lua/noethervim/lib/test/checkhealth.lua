@@ -46,6 +46,11 @@ return function(h)
     end
   end
 
+  for what in vim.spairs(require("noethervim.lib.shared.tests").missed) do
+    h.warn(what .. ".\nNoetherVim corrects this plugin, and a newer version of it no longer has\n"
+      .. "the text that is corrected. Please report this to NoetherVim.")
+  end
+
   if vim.o.autochdir then
     h.info("'autochdir' is on, so the working directory is the current file's\n"
       .. "directory rather than wherever Neovim started. Discovery is resolved\n"

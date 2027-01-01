@@ -113,6 +113,15 @@ local SPECS = {
 		-- row exercises it against a real CMake project. Standing up a second
 		-- identical project here would duplicate, not add.
 		test = { na = "one CTest adapter serves both filetypes; graded on the c row" },
+		-- What the adapter has to find in the source of each framework: the
+		-- queries of the plugin are corrected in lib/c_cpp/test.lua.
+		finds = {
+			["doctest"] = { '#include <doctest/doctest.h>\nTEST_CASE("adds [math]") { CHECK(1 == 1); }\n', "adds [math]" },
+			["catch2"] = { '#include <catch2/catch_test_macros.hpp>\nTEST_CASE("adds", "[math]") { REQUIRE(1 == 1); }\n', "adds" },
+			["gtest"] = { '#include <gtest/gtest.h>\nTEST(Sum, Adds) { EXPECT_EQ(1, 1); }\n', "Sum.Adds" },
+			["TEST_P"] = { '#include <gtest/gtest.h>\nTEST_P(Sum, AddsAll) { EXPECT_EQ(GetParam(), 1); }\n'
+				.. 'INSTANTIATE_TEST_SUITE_P(All, Sum, testing::Values("a", "b"));\n', "Sum.AddsAll" },
+		},
 		debug = { line = 4, adapter = "codelldb", config = "", var = "a", value = "40" },
 		lint = { inject = "int __cap_broken() { return __cap_missing(); }" },
 	},
@@ -509,6 +518,29 @@ else
 				end
 			end
 		end
+	end
+	-- ── 5a. The tests in the source ───────────────────────────────────────
+	-- Red when: a test of one of the frameworks is not found in its source, or
+	-- is found more than once.
+	if spec.finds then
+		require("lazy").load({ plugins = { "neotest" } })
+		local adapter, wrong = require("neotest.config").adapters[1], {}
+		for name, case in vim.spairs(spec.finds) do
+			local path = vim.fn.tempname() .. "_test.cpp"
+			vim.fn.writefile(vim.split(case[1], "\n"), path)
+			local found
+			require("nio").run(function() return adapter.discover_positions(path) end, function(ok, tree)
+				found = {}
+				if not ok then found = { tostring(tree) } return end
+				for _, pos in tree:iter() do
+					if pos.type == "test" then found[#found + 1] = pos.name end
+				end
+			end)
+			poll(30000, function() return found ~= nil end)
+			if not vim.deep_equal(found, { case[2] }) then wrong[#wrong + 1] = name .. " " .. vim.inspect(found):gsub("%s+", " ") end
+		end
+		record("5a source", #wrong == 0 and "PASS" or "FAIL", #wrong == 0 and "the tests of each framework are found"
+			or table.concat(wrong, "; "))
 	end
 	-- ── 5c. The key the header advertises, not the API behind it ──────────
 	-- Checkpoint 5 calls `neotest.run.run(path)`. Nothing in this matrix presses

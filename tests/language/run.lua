@@ -499,6 +499,8 @@ do
     local tree = tmp .. "/own/" .. i
     for path, text in pairs(case[1]) do write(tree .. "/" .. path, text) end
     if not case[1][case[2]] then write(tree .. "/" .. case[2], "") end
+    -- Older than the CMake reply beside it, whatever order they were made in.
+    if case[1]["CMakeLists.txt"] then vim.uv.fs_utime(tree .. "/CMakeLists.txt", 1, 1) end
     vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. case[2]))
     vim.bo.filetype = vim.filetype.match({ buf = 0 })
     local ctx = assert(run.context(0))

@@ -243,6 +243,8 @@ function cases.bundles()
   check("BUNDLES-CMD", #dead == 0, "every key that runs a command has one to run", dead)
   check("BUNDLES-TYPE", #typed == 0, "no key delays or swallows typing in a terminal or over a selection", typed)
   check("BUNDLES-KEYS", #taken == 0, "no plugin replaces a key when it loads", taken)
+  local missed = vim.tbl_keys(require("noethervim.lib.shared.tests").missed)
+  check("BUNDLES-PATCH", #missed == 0 and package.loaded["neotest-ctest"] ~= nil, "what NoetherVim corrects in a plugin is still there", missed)
   local list = unexpected()
   check("BUNDLES", #list == 0, "every bundle on and every plugin loaded, without an error", list)
 end

@@ -8,6 +8,24 @@ local M = {}
 --- then about each file below it: one run, for which one build is enough.
 M.round = 0
 
+--- The changes below to what a plugin has in its files that found nothing to
+--- change: an update of the plugin brought another text. `:checkhealth
+--- noethervim` shows them.
+M.missed = {} ---@type table<string, string>
+
+--- Change a plugin's text where it has a defect.
+---@param plugin string
+---@param text string
+---@param find string  a Lua pattern
+---@param put string
+---@param else_ string  what does not work without it
+---@return string
+function M.patch(plugin, text, find, put, else_)
+  local changed, n = text:gsub(find, put)
+  M.missed[plugin .. ": " .. else_] = n == 0 and find or nil
+  return changed
+end
+
 --- For a key about one test, where the project only runs them all.
 ---@param plan noethervim.RunPlan  a language's `tests`
 ---@param debug? boolean

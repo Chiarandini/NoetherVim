@@ -38,6 +38,8 @@ local function build(path)
   return answer.dir
 end
 
+local patch = require("noethervim.lib.shared.tests").patch
+
 --- A TEST_P is one test here, and CTest has one for each of its values. The
 --- plugin works the values out from the source, which it can for a list of
 --- numbers; the others it called skipped, or did not show.
@@ -45,8 +47,9 @@ local function parametrised()
   local gtest, ctest = require("neotest-ctest.framework.gtest"), require("neotest-ctest.ctest")
   -- In the query, and not in the functions it is given to: neotest reads the
   -- files in a process of its own.
-  gtest.tests_query = gtest.tests_query:gsub('@namespace.name "TEST_P"', '@namespace.name "no macro"')
-    :gsub('"TEST" "TEST_F"', '"TEST" "TEST_F" "TEST_P"')
+  for find, put in pairs({ ['@namespace.name "TEST_P"'] = '@namespace.name "no macro"', ['"TEST" "TEST_F"'] = '"TEST" "TEST_F" "TEST_P"' }) do
+    gtest.tests_query = patch("neotest-ctest", gtest.tests_query, find, put, "GoogleTest's TEST_P is not found or not run")
+  end
   local errors = gtest.parse_errors
 
   --- The TEST_P a CTest name belongs to: "Values/Suite.Name/3".
@@ -112,8 +115,8 @@ function M.adapter()
   -- grammar, so no doctest or Catch2 test was found.
   for _, name in ipairs({ "doctest", "catch2" }) do
     local framework = require("neotest-ctest.framework." .. name)
-    framework.tests_query = framework.tests_query:gsub("%(argument_list%s+%.%s+%(identifier%)%s*%?",
-      "(argument_list (identifier) ?")
+    framework.tests_query = patch("neotest-ctest", framework.tests_query, "%(argument_list%s+%.%s+%(identifier%)%s*%?",
+      "(argument_list (identifier) ?", "tests written with " .. name .. " may not be found")
   end
 
   parametrised()

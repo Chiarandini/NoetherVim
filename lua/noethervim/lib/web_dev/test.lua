@@ -75,11 +75,13 @@ local function name_tests(adapter)
   adapter.build_spec = function(args)
     local spec, pattern = build_spec(args), args.tree and M.vitest_pattern(args.tree)
     if not spec or not pattern then return spec end
+    local found = false
     for _, words in ipairs({ spec.command, type(spec.strategy) == "table" and spec.strategy.args or {} }) do
       for i, word in ipairs(words) do
-        if word:find("^%-%-testNamePattern=") then words[i] = "--testNamePattern=" .. pattern end
+        if word:find("^%-%-testNamePattern=") then words[i], found = "--testNamePattern=" .. pattern, true end
       end
     end
+    require("noethervim.lib.shared.tests").missed["neotest-vitest: one test alone may be skipped"] = not found and "testNamePattern" or nil
     return spec
   end
 end
