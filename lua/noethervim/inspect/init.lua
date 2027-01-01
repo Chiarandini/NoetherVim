@@ -12,6 +12,8 @@ function M.bundles() return require("noethervim.inspect.bundles").bundles() end
 ---@param opts? table `{ only_changed?, file?, line?, collection?, origin? }`
 function M.snippets(opts) return require("noethervim.inspect.snippets").snippets(opts) end
 function M.snippet_collections() return require("noethervim.inspect.snippets").collections() end
+---@param name? string  a language, or the current file's
+function M.language(name) return require("noethervim.inspect.language").language(name) end
 function M.templates() return require("noethervim.inspect.templates").open() end
 function M.status() return require("noethervim.inspect.status").status() end
 ---@param opts? noethervim.inspect.DiffKeymapOpts
@@ -41,6 +43,7 @@ local subcommand_descriptions = {
   plugins           = "Browse installed plugins",
   bundles           = "Bundle picker (<C-y> enable, <C-x> disable)",
   snippets          = "Snippet picker (<C-x> off, <C-y> on, <C-e> edit); `snippets changed`: only what a choice of yours changed; `snippets collections`: the collections view",
+  language          = "This file's language: what is there, what is missing, the next step (`language rust`: how to begin)",
   templates         = "Write user-config templates into lua/ (<C-y>)",
   ["keymap-guide"]  = "Keymap namespace reference buffer",
   status            = "Show which user override files are loaded",
@@ -60,6 +63,7 @@ local subcommands = {
     if arg == "collections" then return M.snippet_collections() end
     M.snippets({ only_changed = arg == "changed" })
   end,
+  language          = M.language,
   templates         = M.templates,
   ["keymap-guide"]  = function() require("noethervim.guide").open() end,
   status            = M.status,
@@ -120,6 +124,10 @@ function M.complete(_, cmdline)
   end
   if args[2] == "snippets" and #args == 3 then
     return vim.tbl_filter(function(s) return s:find(args[3], 1, true) == 1 end, { "changed", "collections" })
+  end
+  if args[2] == "language" and #args == 3 then
+    return vim.tbl_filter(function(s) return s:find(args[3], 1, true) == 1 end,
+      require("noethervim.inspect.language").names())
   end
   -- Complete diff targets
   if args[2] == "diff" and #args == 3 then

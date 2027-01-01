@@ -6,7 +6,7 @@
 
 local M = {}
 
-local SYSTEMS = { "environment", "install", "config", "user", "bundles", "snippets", "statusline", "pick", "lsp" }
+local SYSTEMS = { "environment", "install", "config", "user", "bundles", "languages", "snippets", "statusline", "pick", "lsp" }
 
 function M.check()
   for _, name in ipairs(SYSTEMS) do

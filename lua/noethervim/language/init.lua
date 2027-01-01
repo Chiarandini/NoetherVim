@@ -28,14 +28,17 @@ local M = {}
 ---@field program? string|fun(stdout: string): string?, string?  what it builds: a path, or where to find it (or why not) from what the build printed
 ---@field choose? { prompt: string, items: { label: string, plan: noethervim.RunPlan }[] }
 
----@class noethervim.Check
----@field id string  `toolchain`, `environment`, `tests`, `debug`, ...
+---@class noethervim.Check  one line of the language card
+---@field id string  `toolchain`, `project`, `tests`, `debug`, ...
 ---@field state "ok"|"missing"|"waiting"|"note"
 ---@field text string
----@field why? string  what does not work without it
 ---@field cmd? string  the command that puts it right, typed into a terminal and not run
----@field cwd? string
----@field link? string
+---@field cwd? string  where; the file's directory by default
+---@field link? string  the official page, when no command does it
+---@field bundles? string[]  the bundles that put it right
+---@field key? string  the key that does it, for a line that is ok
+---@field absent? boolean  of a toolchain: none at all, so nothing else can work yet
+---@field outside? boolean  of a place: the file is in no project
 
 ---@class noethervim.Language
 ---@field name string
@@ -44,11 +47,15 @@ local M = {}
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field debugger? string  a debugger that runs native programs, by its executable
----@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?  what stops it before it starts
----@field check? fun(path: string): noethervim.Check[]
----@field install? { text: string, link: string }
----@field start? { label: string, here?: string, new?: string, open?: string, needs: string, link: string }[]
----@field learn? { [1]: string, [2]: string }[]
+---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?, string?  what stops it before it starts, and the command that helps
+---@field preview? fun(ctx: noethervim.RunContext): string?  what running means, where working out the command would start something
+---@field install { text: string, link: string }
+---@field toolchain fun(path?: string): noethervim.Check
+---@field server? fun(): noethervim.Check?  its language server, when that is not Mason's to install; nil when it is there
+---@field place fun(path: string): noethervim.Check  the project or environment of a file
+---@field start fun(dir?: string): { here?: string, new?: string, open?: string, link: string }  the first command of a project: in `dir`, or in a new folder
+---@field commands? { [1]: string, [2]: string }[]  what else its bundle can do
+---@field learn { [1]: string, [2]: string }[]
 
 local FILES = { python = "python", rust = "rust", go = "go", gomod = "go", c = "c", cpp = "c", objc = "c",
   cmake = "c", java = "java", javascript = "web", typescript = "web", javascriptreact = "web",
@@ -76,11 +83,44 @@ function M.bundle(ft)
   end
 end
 
+--- The first line of what `cmd --version` prints, or nil when it does not
+--- run.
+---@param cmd string[]
+---@return string?
+function M.version(cmd)
+  local ok, r = pcall(function() return vim.system(cmd, { text = true }):wait(3000) end)
+  if not ok or r.code ~= 0 then return nil end
+  return vim.trim((r.stdout or "") .. "\n" .. (r.stderr or "")):match("[^\n]+")
+end
+
+--- The languages, by name.
+---@return table<string, noethervim.Language>
+function M.all()
+  local out = {}
+  for _, file in pairs(FILES) do
+    local lang = require("noethervim.language." .. file)
+    out[lang.name] = lang
+  end
+  return out
+end
+
+--- The bundles that run, test and debug in every language: the ones whose
+--- header says `@companion languages`.
+---@return string[] keys
+function M.companions()
+  local meta = require("noethervim.catalog.meta")
+  local dir, out = meta.dir(), {}
+  for _, b in ipairs(dir and meta.scan(dir) or {}) do
+    if b.companion == "languages" then out[#out + 1] = b.category .. "." .. b.name end
+  end
+  return out
+end
+
 --- Why testing or debugging the buffer's file cannot start, in a sentence
 --- that says what to do; nil when nothing is known to be in the way.
 ---@param kind "test"|"debug"
 ---@param buf? integer
----@return string?
+---@return string? why, string? cmd  the command that puts it right, when there is one
 function M.ready(kind, buf)
   local ctx, err = require("noethervim.run").context(buf)
   if not ctx then return err end
@@ -99,7 +139,7 @@ function M.ready(kind, buf)
     local blocked = require("noethervim.language.debug").blocked()
     if blocked then return blocked end
   end
-  return lang.ready and lang.ready(kind, ctx) or nil
+  if lang.ready then return lang.ready(kind, ctx) end
 end
 
 --- The filetypes a language file covers.

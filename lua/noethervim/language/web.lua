@@ -124,14 +124,15 @@ function M.ready(kind, ctx)
   local root = M.root(ctx.path)
   if not root then return "JavaScript tests run in a project, and there is no package.json here." end
   local missing = M.not_installed(root)
-  if missing then return missing end
+  if missing then return missing, project.package_manager(root) .. " install" end
   if project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then return nil end
   for _, name in ipairs(OTHERS) do
     if project.up(root, { "node_modules/" .. name }) then return nil end
   end
   if ctx.text():find("node:test", 1, true) or ctx.text():find("bun:test", 1, true) then return nil end
-  return ("This project has no test runner yet. Vitest (https://vitest.dev/guide/) is the usual one: %s %s vitest"):format(
-    project.package_manager(root), project.package_manager(root) == "npm" and "install --save-dev" or "add --dev")
+  local pm = project.package_manager(root)
+  local add = ("%s %s vitest"):format(pm, pm == "npm" and "install --save-dev" or "add --dev")
+  return "This project has no test runner yet. Vitest (https://vitest.dev/guide/) is the usual one: " .. add, add
 end
 
 function M.project(ctx, done)
@@ -157,5 +158,39 @@ function M.project(ctx, done)
   done({ choose = { prompt = "Run which script?",
     items = vim.tbl_map(function(name) return { label = name, plan = plan(name) } end, names) } })
 end
+
+function M.toolchain()
+  local node = require("noethervim.language").version({ "node", "--version" })
+  if not node then
+    return { id = "toolchain", state = "missing", text = "Node is not installed", absent = true, link = M.install.link }
+  end
+  return { id = "toolchain", state = "ok", text = "Node " .. node:gsub("^v", "") }
+end
+
+function M.place(path)
+  local root = M.root(path)
+  if not root then
+    return { id = "project", state = "note", outside = true, text = "no package.json here: the file runs by itself, and cannot use a package",
+      cmd = "npm init -y", cwd = vim.fs.dirname(path) }
+  end
+  local pkg, pm = project.package(root), project.package_manager(root)
+  if not pkg then return { id = "project", state = "missing", text = "package.json could not be read as JSON", cwd = root } end
+  if M.not_installed(root) then
+    return { id = "project", state = "missing", text = "its packages are not installed yet", cmd = pm .. " install", cwd = root }
+  end
+  return { id = "project", state = "ok", text = ("%s (%s)"):format(type(pkg.name) == "string" and pkg.name or vim.fs.basename(root), pm),
+    cwd = root }
+end
+
+function M.start()
+  return { here = "npm init -y", new = "npm create vite@latest hello", open = "src/main.ts", link = "https://vite.dev/guide/" }
+end
+
+M.commands = { { ":LspTypescriptSourceAction", "organise imports, and other whole-file fixes" },
+  { ":LspEslintFixAll", "apply ESLint's fixes" } }
+
+M.learn = { { "Learn web development (MDN)", "https://developer.mozilla.org/en-US/docs/Learn_web_development" },
+  { "The TypeScript handbook", "https://www.typescriptlang.org/docs/handbook/intro.html" },
+  { "Getting started with Vite", "https://vite.dev/guide/" } }
 
 return M

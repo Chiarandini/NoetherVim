@@ -108,17 +108,18 @@ end
 --- What stops tests or the debugger before they start, with the way on.
 ---@param kind "test"|"debug"
 ---@param ctx noethervim.RunContext
----@return string?
+---@return string? why, string? cmd
 function M.ready(kind, ctx)
   local python = project.python(ctx.path)
   local gone = broken(python)
   if gone then return gone.error end
   if python.manager == "uv" and python.missing then
-    return "This uv project has no environment yet. `uv sync` in a terminal makes it, with everything the project needs."
+    return "This uv project has no environment yet. `uv sync` in a terminal makes it, with everything the project needs.",
+      "uv sync"
   end
   if kind == "test" and M.has(python, "pytest") == false and not ctx.text():find("unittest", 1, true) then
-    return ("pytest is not installed in %s: %s"):format(vim.fn.fnamemodify(python.env, ":~:."),
-      M.add_command(python, "pytest"))
+    local add = M.add_command(python, "pytest")
+    return ("pytest is not installed in %s: %s"):format(vim.fn.fnamemodify(python.env, ":~:."), add), add
   end
 end
 
@@ -170,5 +171,60 @@ function M.project(ctx, done)
       .. "main.py. <Leader>rf runs the file you are in." })
   end)
 end
+
+local function uv() return vim.fn.executable("uv") == 1 end
+
+function M.toolchain(path)
+  local version = require("noethervim.language").version
+  local python = version({ path and project.python(path).exe or "python3", "--version" })
+  local has_uv = uv() and version({ "uv", "--version" }) or nil
+  if not python and not has_uv then
+    return { id = "toolchain", state = "missing", text = "Python is not installed", absent = true, link = M.install.link }
+  end
+  return { id = "toolchain", state = "ok", text = table.concat({ python or "no python3 (uv fetches one)",
+    has_uv and has_uv:match("^uv [%d.]+") or nil }, ", ") }
+end
+
+--- How the project is set up, in the words of the tool that manages it.
+function M.place(path)
+  local python = project.python(path)
+  local gone = broken(python)
+  if gone then return { id = "environment", state = "missing", text = gone.error } end
+  local root = python.root or M.root(path)
+  local managed = python.manager and python.manager ~= "pip" and (python.manager .. " project") or nil
+  if python.env and not python.missing then
+    return { id = "environment", state = "ok", text = python.name .. (managed and (" (" .. managed .. ")") or ""),
+      cwd = root }
+  end
+  if python.pending then
+    return { id = "environment", state = "waiting", text = ("asking %s where its environment is"):format(python.manager) }
+  end
+  if root then
+    local make = python.manager == "uv" and "uv sync" or MAKE[python.manager]
+    if not make and project.exists(root, "requirements.txt") then
+      make = uv() and "uv venv && uv pip install -r requirements.txt"
+        or "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+    end
+    return { id = "environment", state = "missing", text = ("this %s has no environment yet, so packages are not found")
+      :format(managed or "project"), cmd = make or (uv() and "uv venv" or "python3 -m venv .venv"), cwd = root }
+  end
+  return { id = "environment", state = "note", outside = true, text = "no project here: the file runs with the system's Python, which is "
+    .. "enough until you need a package", cmd = M.start().here, cwd = vim.fs.dirname(path) }
+end
+
+function M.start()
+  if uv() then
+    return { here = "uv init", new = "uv init hello && cd hello", open = "main.py",
+      link = "https://docs.astral.sh/uv/guides/projects/" }
+  end
+  return { here = "python3 -m venv .venv", new = "mkdir hello && cd hello && python3 -m venv .venv", open = "main.py",
+    link = "https://docs.python.org/3/library/venv.html" }
+end
+
+M.commands = { { ":VenvSelect", "use another environment" } }
+
+M.learn = { { "The Python tutorial", "https://docs.python.org/3/tutorial/" },
+  { "Projects and packages with uv", "https://docs.astral.sh/uv/guides/projects/" },
+  { "Testing with pytest", "https://docs.pytest.org/en/stable/getting-started.html" } }
 
 return M

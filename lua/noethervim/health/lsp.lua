@@ -4,24 +4,29 @@ local h = vim.health
 
 -- ── LSP servers ──────────────────────────────────────────────────────
 local function servers()
-  -- The servers NoetherVim enables, and which of them are switched off.
-  -- Server binaries can come from Mason or the system; checking each
-  -- individually requires a server-name -> binary-name map we don't
-  -- maintain here, so defer detail to :Mason / :checkhealth vim.lsp.
+  -- The servers NoetherVim enables, which of those have their program, and
+  -- which are switched off. Core enables servers it does not install, for a
+  -- reader who has them, so a missing one is no warning.
   h.start("LSP servers")
   local ok_plugin, lspconfig = pcall(function()
     return require("lazy.core.config").plugins["nvim-lspconfig"]
   end)
   local servers = ok_plugin and lspconfig
     and require("lazy.core.plugin").values(lspconfig, "opts", false).servers or {}
-  local on, off = {}, {}
+  local present = require("noethervim.inspect.servers").present
+  local on, absent, off = {}, {}, {}
   for _, name in ipairs(servers) do
-    table.insert(vim.lsp.is_enabled(name) and on or off, name)
+    table.insert(not vim.lsp.is_enabled(name) and off or present(name) == false and absent or on, name)
   end
   table.sort(on)
+  table.sort(absent)
   table.sort(off)
   if #on > 0 then
-    h.ok(("Enabled (%d): %s"):format(#on, table.concat(on, ", ")))
+    h.ok(("Ready (%d): %s"):format(#on, table.concat(on, ", ")))
+  end
+  if #absent > 0 then
+    h.info(("Not installed, and started once they are: %s\n"
+      .. "A language's bundle installs its own; :Mason has the others."):format(table.concat(absent, ", ")))
   end
   if #off > 0 then
     h.info("Switched off: " .. table.concat(off, ", "))

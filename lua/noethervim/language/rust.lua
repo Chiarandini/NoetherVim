@@ -116,12 +116,50 @@ M.ANALYZER = "rust-analyzer, the Rust language server, is not installed, so this
 function M.ready(kind, ctx)
   if vim.fn.executable("cargo") ~= 1 then return "Cargo is not installed. " .. M.install.text .. ": " .. M.install.link end
   if not M.root(ctx.path) and kind == "test" then
-    return "Rust tests run through Cargo, and this file is in no project: `cargo init` makes its directory one."
+    return "Rust tests run through Cargo, and this file is in no project: `cargo init` makes its directory one.", "cargo init"
   end
   if kind == "test" and vim.fn.executable("cargo-nextest") ~= 1 then
     return "Tests in the editor run through cargo-nextest, which is not installed: cargo install cargo-nextest --locked "
-      .. "(or see https://nexte.st/docs/installation). `cargo test` in a terminal works without it."
+      .. "(or see https://nexte.st/docs/installation). `cargo test` in a terminal works without it.", "cargo install cargo-nextest --locked"
   end
 end
+
+function M.toolchain()
+  local cargo = require("noethervim.language").version({ "cargo", "--version" })
+  if not cargo then
+    return { id = "toolchain", state = "missing", text = "Rust is not installed: rustup installs the compiler, Cargo and the rest",
+      absent = true, link = M.install.link }
+  end
+  return { id = "toolchain", state = "ok", text = cargo:match("^cargo [%d.]+") or cargo }
+end
+
+--- rust-analyzer, which is part of the toolchain and not of Mason.
+function M.server()
+  if require("noethervim.language").version({ "rust-analyzer", "--version" }) then return nil end
+  return { id = "server", state = "missing", text = "rust-analyzer is not installed: no errors, completion or "
+    .. "go-to-definition", cmd = "rustup component add rust-analyzer" }
+end
+
+function M.place(path)
+  local root = M.root(path)
+  if root then
+    local name = ("\n" .. (project.read(root .. "/Cargo.toml") or "")):match("%[package%].-\n%s*name%s*=%s*[\"']([^\"']+)")
+    return { id = "project", state = "ok", text = name and ("the package " .. name) or "a Cargo workspace", cwd = root }
+  end
+  return { id = "project", state = "note", outside = true, text = "no Cargo project here: the file runs by itself, and cannot use a library",
+    cmd = "cargo init", cwd = vim.fs.dirname(path) }
+end
+
+function M.start()
+  return { here = "cargo init", new = "cargo new hello && cd hello", open = "src/main.rs",
+    link = "https://doc.rust-lang.org/cargo/getting-started/" }
+end
+
+M.commands = { { ":RustLsp explainError", "explain the error under the cursor" },
+  { ":RustLsp expandMacro", "show what a macro expands to" }, { ":RustLsp runnables", "everything that can run" },
+  { ":RustLsp openDocs", "the documentation of what is under the cursor" } }
+
+M.learn = { { "The Rust book", "https://doc.rust-lang.org/book/" },
+  { "Getting started with Cargo", "https://doc.rust-lang.org/cargo/getting-started/" } }
 
 return M

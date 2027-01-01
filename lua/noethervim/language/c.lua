@@ -8,7 +8,8 @@ local M = { name = "C/C++", fts = { "c", "cpp", "objc", "cmake" } }
 
 M.debugger = "codelldb"
 
-M.install = vim.fn.has("mac") == 1 and { text = "Apple's compilers: xcode-select --install", link = "https://developer.apple.com/xcode/resources/" }
+M.install = vim.fn.has("mac") == 1 and { text = "Apple's compilers: xcode-select --install",
+  cmd = "xcode-select --install", link = "https://developer.apple.com/xcode/resources/" }
   or { text = "GCC, usually your package manager's `gcc` and `g++`, or Clang", link = "https://gcc.gnu.org/install/binaries.html" }
 
 local MAKE = { "GNUmakefile", "Makefile", "makefile" }
@@ -358,5 +359,58 @@ function M.file(ctx, done)
     note = #others > 0 and ("Compiled together with %s, whose header it includes. A program of several files usually "
       .. "has a CMakeLists.txt."):format(table.concat(vim.tbl_map(vim.fs.basename, others), ", ")) or nil })
 end
+
+function M.preview(ctx)
+  if M.cmake_root(ctx.path) then return "builds with CMake, then starts the program this file is in" end
+  if project.up(ctx.path, MAKE) then return "builds with make, then starts the newest program" end
+end
+
+function M.toolchain()
+  local version = require("noethervim.language").version
+  local compiler = version({ vim.env.CC or "cc", "--version" })
+  if not compiler then
+    return { id = "toolchain", state = "missing", text = "No C compiler was found. " .. M.install.text, absent = true,
+      cmd = M.install.cmd, link = M.install.link }
+  end
+  local cmake = version({ "cmake", "--version" })
+  return { id = "toolchain", state = "ok",
+    text = compiler:gsub(" %(.*$", "") .. ", " .. (cmake and cmake:gsub(" version", "") or "no CMake") }
+end
+
+function M.place(path)
+  local root = M.cmake_root(path)
+  if root then
+    if vim.fn.executable("cmake") ~= 1 then
+      return { id = "project", state = "missing", text = "a CMake project, and CMake is not installed",
+        link = "https://cmake.org/download/", cwd = root }
+    end
+    local build = M.build_dir(root)
+    if not project.exists(build, "CMakeCache.txt") then
+      return { id = "project", state = "waiting", text = "a CMake project that has not been configured yet: running it, or this, does",
+        cmd = ("cmake -S . -B %s -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
+          :format(esc(vim.fs.relpath(root, build) or build)), cwd = root }
+    end
+    return { id = "project", state = "ok", text = "CMake, built in " .. (vim.fs.relpath(root, build) or build), cwd = root }
+  end
+  root = M.root(path)
+  if root then
+    if project.exists(root, "compile_commands.json") or project.exists(root, "compile_flags.txt") then
+      return { id = "project", state = "ok", text = "a project with its compile commands", cwd = root }
+    end
+    return { id = "project", state = "note", text = "a Makefile. clangd does not read it: when it underlines an #include, "
+      .. "Bear (https://github.com/rizsotto/Bear) writes down what make does", cmd = "bear -- make", cwd = root }
+  end
+  return { id = "project", state = "note", outside = true, text = "no project here: this file is compiled with the ones it includes, "
+    .. "which is enough until you need a library or tests", link = M.start().link }
+end
+
+function M.start()
+  return { link = "https://cmake.org/cmake/help/latest/guide/tutorial/index.html" }
+end
+
+M.commands = { { ":LspClangdSwitchSourceHeader", "from the source to its header, and back" } }
+
+M.learn = { { "Learn C++", "https://www.learncpp.com/" }, { "Beej's guide to C", "https://beej.us/guide/bgc/" },
+  { "The CMake tutorial", "https://cmake.org/cmake/help/latest/guide/tutorial/index.html" } }
 
 return M

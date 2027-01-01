@@ -189,4 +189,50 @@ function M.project(ctx, done)
   done({ choose = { prompt = "Run which class?", items = items } })
 end
 
+function M.toolchain()
+  local java = require("noethervim.language").version({ "java", "-version" })
+  if not java then
+    return { id = "toolchain", state = "missing", text = "There is no JDK", absent = true, link = M.install.link }
+  end
+  local version = java:match('"([^"]+)"') or java
+  local major = tonumber(version:match("^1%.(%d+)") or version:match("^%d+"))
+  -- What the language server runs on, whatever the project is written for.
+  if major and major < 25 then
+    return { id = "toolchain", state = "missing", text = ("Java %s. The language server needs 25 or newer, also for a project "
+      .. "written for an older one"):format(version), link = M.install.link }
+  end
+  return { id = "toolchain", state = "ok", text = "Java " .. version }
+end
+
+function M.place(path)
+  local root = M.root(path)
+  if not root then
+    return { id = "project", state = "note", outside = true, text = "no project here: the file runs by itself. Tests and libraries need "
+      .. "Maven or Gradle", link = M.start().link }
+  end
+  local maven = project.exists(root, "pom.xml")
+  local _, err = tool(root, maven and "mvnw" or "gradlew", maven and "mvn" or "gradle",
+    maven and "https://maven.apache.org/install.html" or "https://gradle.org/install/")
+  if err then return { id = "project", state = "missing", text = err, link = err:match("https://%S+"), cwd = root } end
+  return { id = "project", state = "ok", text = maven and "Maven" or "Gradle", cwd = M.workspace(path) }
+end
+
+function M.start()
+  if vim.fn.executable("gradle") ~= 1 and vim.fn.executable("mvn") == 1 then
+    return { new = "mvn archetype:generate -DgroupId=com.example -DartifactId=hello "
+      .. "-DarchetypeArtifactId=maven-archetype-quickstart -DarchetypeVersion=1.5 -DinteractiveMode=false && cd hello",
+      open = "src/main/java/com/example/App.java",
+      link = "https://maven.apache.org/guides/getting-started/maven-in-five-minutes.html" }
+  end
+  return { new = vim.fn.executable("gradle") == 1
+      and "mkdir hello && cd hello && gradle init --type java-application --package com.example --use-defaults" or nil,
+    open = "app/src/main/java/com/example/App.java", link = "https://docs.gradle.org/current/userguide/build_init_plugin.html" }
+end
+
+M.commands = { { ":JdtCompile", "compile, and list the errors" }, { ":JdtUpdateConfig", "read the build file again" },
+  { ":JdtJshell", "a shell with the project's classes" } }
+
+M.learn = { { "Learn Java", "https://dev.java/learn/" },
+  { "Getting started with Maven", "https://maven.apache.org/guides/getting-started/" } }
+
 return M

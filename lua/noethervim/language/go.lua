@@ -39,7 +39,8 @@ end
 function M.ready(kind, ctx)
   if vim.fn.executable("go") ~= 1 then return "Go is not installed: " .. M.install.link end
   if kind == "test" and not M.root(ctx.path) then
-    return "Go tests run in a module, and this file is in none: `go mod init example.com/name` makes its directory one."
+    return "Go tests run in a module, and this file is in none: `go mod init example.com/name` makes its directory one.",
+      M.start(ctx.dir).here
   end
 end
 
@@ -58,5 +59,37 @@ function M.project(ctx, done)
   if #items == 1 then return done(items[1].plan) end
   done({ choose = { prompt = "Run which command?", items = items } })
 end
+
+function M.toolchain()
+  local go = require("noethervim.language").version({ "go", "version" })
+  if not go then
+    return { id = "toolchain", state = "missing", text = "Go is not installed", absent = true, link = M.install.link }
+  end
+  return { id = "toolchain", state = "ok", text = (go:gsub("^go version go", "Go "):gsub(" %S+$", "")) }
+end
+
+function M.place(path)
+  local root = M.root(path)
+  if root then
+    local name = (project.read(root .. "/go.mod") or ""):match("module%s+(%S+)")
+    return { id = "project", state = "ok", text = "the module " .. (name or vim.fs.basename(root)), cwd = root }
+  end
+  return { id = "project", state = "missing", outside = true, text = "no module here: Go needs one for tests, libraries and a second file",
+    cmd = M.start(vim.fs.dirname(path)).here, cwd = vim.fs.dirname(path) }
+end
+
+function M.start(dir)
+  local name = dir and vim.fs.basename(dir):lower():gsub("[^%w_.-]", "-") or "hello"
+  return { here = "go mod init example.com/" .. (name ~= "" and name or "hello"),
+    new = "mkdir hello && cd hello && go mod init example.com/hello", open = "main.go",
+    link = "https://go.dev/doc/tutorial/getting-started" }
+end
+
+M.commands = { { ":GoIfErr", "write the `if err != nil`" }, { ":GoAddTag", "add tags to the fields of a struct" },
+  { ":GoImpl", "write the methods an interface asks for" }, { ":GoAddTest", "write the test of a function" },
+  { ":GoModTidy", "go mod tidy" } }
+
+M.learn = { { "A Tour of Go", "https://go.dev/tour/" },
+  { "How to lay out a module", "https://go.dev/doc/modules/layout" } }
 
 return M
