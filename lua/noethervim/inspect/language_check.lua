@@ -144,8 +144,8 @@ local function ready(kind, buf)
   if plugin and not plugin._.installed then
     return { id = check.id, state = "missing", text = "its plugins are not installed: :Lazy install fetches them" }
   end
-  local why, cmd = language.ready(kind, buf)
-  if why then check.state, check.text, check.cmd, check.keys = "missing", why, cmd, nil end
+  local why, cmd, soon = language.ready(kind, buf)
+  if why then check.state, check.text, check.cmd, check.keys = soon and "waiting" or "missing", why, cmd, nil end
   return check
 end
 

@@ -136,7 +136,7 @@ end
 --- that says what to do; nil when nothing is known to be in the way.
 ---@param kind "test"|"debug"
 ---@param buf? integer
----@return string? why, string? cmd  the command that puts it right, when there is one
+---@return string? why, string? cmd, boolean? soon  the command that puts it right, when there is one; whether it is on its way
 function M.ready(kind, buf)
   local ctx, err = require("noethervim.run").context(buf)
   if not ctx then return err end
@@ -148,10 +148,8 @@ function M.ready(kind, buf)
   end
   if not lang then return nil end
   if kind == "debug" and lang.debugger then
-    if vim.fn.executable(lang.debugger) ~= 1 then
-      return ("The debugger for %s, %s, is not installed. NoetherVim installs it by itself: :Mason shows how far it is.")
-        :format(lang.name, lang.debugger)
-    end
+    local absent, soon = require("noethervim.language.debug").absent(lang.name, lang.debugger)
+    if absent then return absent, nil, soon end
     local blocked = require("noethervim.language.debug").blocked()
     if blocked then return blocked end
   end

@@ -147,7 +147,7 @@ end
 --- What stops tests or the debugger before they start, with the way on.
 ---@param kind "test"|"debug"
 ---@param ctx noethervim.RunContext
----@return string? why, string? cmd
+---@return string? why, string? cmd, boolean? soon
 function M.ready(kind, ctx)
   local python = project.python(ctx.path)
   local gone = broken(python)
@@ -204,6 +204,10 @@ function M.project(ctx, done)
       items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx), cwd = root, debug = bin and { program = bin } } or {
         error = ("`%s` is a script of this project, and the project is not installed in its environment: "
           .. "%s -m pip install -e ."):format(name, vim.fn.fnamemodify(python.exe, ":~:.")) } }
+  if kind == "debug" and vim.fn.executable("debugpy") ~= 1 and not imports("python3", "debugpy") then
+    local absent, soon = require("noethervim.language.debug").absent("Python", "debugpy")
+    return absent, nil, soon
+  end
     end
     if #items == 1 then return done(items[1].plan) end
     if #items > 1 then return done({ choose = { prompt = "Run which script?", items = items } }) end

@@ -26,6 +26,9 @@ read that as `lua/<file>`.
   run what is on disk, or to stay in the code, set `run = { save = false }` or
   `run = { focus = false }` in `lua/config.lua`. `<Leader>ra` is new: the
   arguments the program is given.
+- **The tools of a bundle install on the start after you enable it**, the
+  formatters and debuggers too. They used to wait until you first formatted or
+  debugged.
 - **A choice is asked for once.** Which program of a project runs, and what
   `<F5>` starts, are remembered until you quit Neovim. `<Leader>rw` and
   `<Leader>dD` ask again.

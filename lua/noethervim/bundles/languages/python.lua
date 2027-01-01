@@ -99,9 +99,19 @@ return {
 				config = function(_, opts)
 					local mason_python = vim.fs.joinpath(vim.fn.stdpath("data"),
 						"mason", "packages", "debugpy", "venv", "bin", "python")
-					require("dap-python").setup(
-						vim.uv.fs_stat(mason_python) and mason_python or "python3",
-						vim.tbl_extend("keep", opts or {}, { include_configs = false }))
+					local function setup()
+						require("dap-python").setup(
+							vim.uv.fs_stat(mason_python) and mason_python or "python3",
+							vim.tbl_extend("keep", opts or {}, { include_configs = false }))
+					end
+					setup()
+					-- On a first start it arrives after this.
+					local ok, registry = pcall(require, "mason-registry")
+					if ok and not vim.uv.fs_stat(mason_python) then
+						registry:on("package:install:success", vim.schedule_wrap(function(pkg)
+							if pkg.name == "debugpy" then setup() end
+						end))
+					end
 					require("noethervim.lib.python.debug").setup()
 				end,
 			},

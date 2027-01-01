@@ -268,6 +268,7 @@ return {
 						if name and vim.lsp.is_enabled(name) then vim.lsp.enable(name) end
 					end))
 				end,
+						vim.defer_fn(require("noethervim.util.mason_install").ahead, 500)
 			})
 
 			vim.diagnostic.config({

@@ -125,8 +125,8 @@ function M.ready(kind, ctx)
   end
   if vim.fn.executable("node") ~= 1 then return "Node is not installed: " .. M.install.link end
   if kind == "debug" then
-    if vim.fn.executable("js-debug-adapter") == 1 then return nil end
-    return "The debugger, js-debug-adapter, is not installed yet. NoetherVim installs it by itself: :Mason shows how far it is."
+    local absent, soon = require("noethervim.language.debug").absent(M.name, "js-debug-adapter")
+    return absent, nil, soon
   end
   local root = M.root(ctx.path)
   if not root then return "JavaScript tests run in a project, and there is no package.json here." end

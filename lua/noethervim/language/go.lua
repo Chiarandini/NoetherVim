@@ -46,6 +46,10 @@ function M.ready(kind, ctx)
     return "Go tests run in a module, and this file is in none: `go mod init example.com/name` makes its directory one.",
       M.start(ctx.dir).here
   end
+  if kind == "debug" then
+    local absent, soon = require("noethervim.language.debug").absent("Go", "delve", "dlv")
+    return absent, nil, soon
+  end
 end
 
 function M.project(ctx, done)

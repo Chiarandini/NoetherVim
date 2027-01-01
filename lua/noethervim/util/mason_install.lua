@@ -137,4 +137,38 @@ function M.ensure(tools, package_of)
 	end))
 end
 
+---@param package string
+---@return boolean
+function M.installing(package)
+	local ok, registry = pcall(require, "mason-registry")
+	if not ok then return false end
+	local found, pkg = pcall(registry.get_package, package)
+	return found and pkg:is_installing()
+end
+
+--- Install what the bundles need before it is first used. A formatter or a
+--- debugger is named in the opts of a plugin that loads when you first format
+--- or debug, which is a bad moment to begin a download. So the plugins that
+--- take such a list (`mason_install` in their `opts_extend`) are loaded once
+--- for each set of enabled bundles, until all they name is there.
+function M.ahead()
+	if vim.g.noethervim_auto_install == false or #vim.api.nvim_list_uis() == 0 then return end
+	local enabled = vim.tbl_keys(require("noethervim.catalog.meta").enabled())
+	table.sort(enabled)
+	local key = "tools-installed:" .. vim.fn.sha256(table.concat(enabled, " ")):sub(1, 12)
+	if notice.seen(key) then return end
+	local names = {}
+	for name, plugin in pairs(require("lazy.core.config").plugins) do
+		if vim.tbl_contains(plugin.opts_extend or {}, "mason_install") and plugin._.installed then names[#names + 1] = name end
+	end
+	require("lazy.core.loader").load(names, { cmd = "NoetherVim tools" })
+	require("mason-registry").refresh(vim.schedule_wrap(function()
+		local registry = require("mason-registry")
+		for tool in pairs(M.asked) do
+			if registry.has_package(tool) and not registry.is_installed(tool) then return end
+		end
+		notice.mark(key)
+	end))
+end
+
 return M
