@@ -716,13 +716,13 @@ do
     { "its bundle off", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "off"), bundle("test", "off"), bundle("repl", "off", true) } } },
       "Go is not turned on", { "no language server" }, { "turn on 2 bundles: go, testing.", "○ go           [Turn on]  does go", "does test", "· repl", "does repl (optional)" } },
     { "one of them off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("test", "off") } } },
-      "Not all of it is turned on", { "turn on 1" }, { "[Turn on]  does test" } },
+      "Everything is in place", { "turn on 1", "○ test" }, { "· test", "[Turn on]  does test (optional)" } },
     { "just turned on", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "restart"), bundle("test", "off") } } },
       "Restart Neovim to load what you turned on", { "does go", "no language server" }, { "does test" } },
     { "only the optional one off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("repl", "off", true) } } },
       "Everything is in place", {}, { "does repl (optional)" } },
     { "something missing", { keys, { id = "tests", state = "missing", text = "no pytest", cmd = "get it" } },
-      "Missing: tests", { "Everything" }, { "✗ tests", "no pytest", "[Run]  get it", "✓ run", "<F5>" } },
+      "Everything is in place, except: tests", { "Missing", "✗" }, { "· tests", "no pytest", "[Run]  get it", "✓ run", "<F5>" } },
     { "in no project", { keys, { id = "project", state = "note", outside = true, text = "no module" }, { id = "tests", state = "note", text = "need a module" } },
       "This file runs by itself", { "Everything", "Missing" }, { "· tests", "· project" } },
     { "in no project, and something missing", { { id = "server", state = "missing", text = "gone" }, { id = "project", state = "note", outside = true, text = "no module" } },
@@ -732,7 +732,7 @@ do
       "Everything is in place", { "`" }, { "[Add a library]  go get ...", "[Write a test]  in a_test.go" } },
     { "a command in the text and on the button", { { id = "tests", state = "missing", text = "pytest is not installed in .venv: `get it`", cmd = "get it" },
       { id = "environment", state = "missing", text = "None yet. Create it with `make it`.", cmd = "make it" } },
-      "Missing: tests, environment", { ": get it", "Create it with" }, { "pytest is not installed in .venv", "None yet.", "[Run]  get it", "[Run]  make it" } },
+      "Missing: environment", { ": get it", "Create it with" }, { "pytest is not installed in .venv", "None yet.", "[Run]  get it", "[Run]  make it" } },
     { "one part for the two run keys", { keys, { id = "run project", state = "ok", text = "ready", keys = { { "<F6>", "all of it" } } } },
       "Everything is in place", { "run project" }, { "✓ run", "<F5>", "<F6>" } },
   }) do
@@ -964,6 +964,33 @@ do
     vim.fn.mkdir(tmp .. path, "p")
     if yours(tmp .. path) ~= want then fail("set up on opening", path) end
   end
+end
+
+-- Setting a project up is asked for, with the command, until told otherwise.
+do
+  local ask, notice = require("noethervim.lib.c_cpp.compile_commands").ask, require("noethervim.util.notice")
+  local select, config = vim.ui.select, run.config
+  local seen, answer, set, first = {}, nil, nil, nil
+  vim.ui.select = function(items, opts, done)
+    seen[#seen + 1] = "asked"
+    first = opts.format_item(items[1])
+    done(items[answer])
+  end
+  run.config = function() return { configure = set } end
+  local function try(a, b, root)
+    answer, set = a, b
+    root = root or "/p/a"
+    ask(root, "CMake", ("cmake -S %s -B %s/build"):format(root, root), function() seen[#seen + 1] = "ran" end)
+    seen[#seen + 1] = ";"
+  end
+  try(nil) try(1) try(1, true) try(1, false) try(3) try(1) try(2, nil, "/p/b") try(nil, nil, "/p/c") try(1, nil, "/p/a")
+  vim.ui.select, run.config = select, config
+  ran = ran + 2
+  if first ~= "Yes, run `cmake -S . -B build`" then fail("the command it asks about", tostring(first)) end
+  -- Always wins for the projects that were not refused.
+  local want = "asked ; asked ran ; ran ; ; asked ; ; asked ran ; ran ; ;"
+  if table.concat(seen, " ") ~= want then fail("asking to set up", table.concat(seen, " ")) end
+  notice.forget("configure-always")
 end
 
 -- CMake configures once for all who ask meanwhile.

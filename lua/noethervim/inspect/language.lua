@@ -61,6 +61,8 @@ end
 local WIDTH = 86 -- as narrow as the screen asks, set when the card opens
 
 --- The bundles as one speaks of them.
+--- What a language is used with, and can do without: never called missing.
+local EXTRA = { tests = true, debug = true }
 local CALLED = { ["task-runner"] = "runner", test = "testing", debug = "debugging" }
 
 --- What a button is called when its check does not say.
@@ -168,6 +170,12 @@ local function render(checks, lang, buf, again)
   for _, c in ipairs(checks) do
     bundles, absent = bundles or c.list, absent or c.absent == true
   end
+  -- With its own bundle on, the language is set up, and the rest is an offer.
+  if vim.iter(bundles or {}):any(function(b) return b.state == "on" and b.key:find("^languages%.") ~= nil end) then
+    bundles = vim.tbl_map(function(b)
+      return vim.tbl_extend("force", b, { optional = b.optional or b.state == "off" })
+    end, bundles)
+  end
   local off = vim.tbl_filter(function(b) return b.state ~= "on" end, bundles or {})
   local wanted = vim.tbl_filter(function(b) return b.state == "off" and not b.optional end, off)
   local restart, without = false, nil ---@type boolean, string?
@@ -199,8 +207,12 @@ local function render(checks, lang, buf, again)
   end
 
   -- In a word, first.
-  local missing, waiting, alone = {}, {}, false
+  local missing, waiting, without_extra, alone = {}, {}, {}, false
   for _, c in ipairs(parts) do
+    if c.state == "missing" and EXTRA[c.id] then
+      c.state = "note"
+      without_extra[#without_extra + 1] = c.id
+    end
     if c.state == "missing" then missing[#missing + 1] = c.id end
     alone = alone or c.outside == true
     if c.state == "waiting" and c.text ~= "..." then waiting[#waiting + 1] = c.id end
@@ -214,7 +226,8 @@ local function render(checks, lang, buf, again)
   elseif #waiting > 0 then
     add({ { "  Not ready yet: " .. table.concat(waiting, ", "), "DiagnosticWarn" } })
   elseif buf then
-    add({ { alone and "  This file runs by itself" or "  Everything is in place", "DiagnosticOk" } })
+    add({ { (alone and "  This file runs by itself" or "  Everything is in place")
+      .. (#without_extra > 0 and ", except: " .. table.concat(without_extra, ", ") or ""), "DiagnosticOk" } })
   end
   if #wanted > 1 then
     local names = vim.tbl_map(function(b) return CALLED[b.name] or b.name end, wanted)
