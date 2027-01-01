@@ -539,13 +539,25 @@ return {
 					end
 					-- Not closed when the program ends: its output is in there, and a
 					-- run that never stopped has nothing else to show.
-					dap.listeners.after.event_exited["dapui_config"] = function(_, body)
-						local code = body and body.exitCode
+					local said = -math.huge
+					local function ended(code)
+						-- Once: JavaScript's has two sessions for a program.
+						if vim.uv.now() - said < 1000 then return end
+						said = vim.uv.now()
 						local free = vim.tbl_isempty(require("dap.breakpoints").get())
 						vim.notify(("The program ended%s.%s %sdu closes the panels."):format(
 							code and code ~= 0 and (" with exit code " .. code) or "",
 							free and (" It had no breakpoint to stop at: %sdb sets one."):format(vim.g.mapleader) or "", vim.g.mapleader),
 							vim.log.levels.INFO, { title = "Debugger" })
+					end
+					dap.listeners.after.event_exited["dapui_config"] = function(session, body)
+						if not session.parent then ended(body and body.exitCode) end
+					end
+					-- The debuggers of Java and JavaScript send only this one. The
+					-- others send both, in either order, and the first has the code.
+					dap.listeners.after.event_terminated["dapui_config"] = function(session)
+						if session.parent then return end
+						vim.defer_fn(ended, 200)
 					end
 				end,
 			},
