@@ -121,24 +121,32 @@ function M.words(args, cwd)
   return words
 end
 
---- The program of the file, or else of its project: the one picked before,
---- or the reader is asked.
+--- The program of the file or of its project. Where those are two, or one is
+--- to be chosen, the reader is asked.
 ---@param ctx noethervim.RunContext
 ---@param buf integer
 ---@param done fun(program: string?)  nil when the project has one way to run, or none
 local function program_of(ctx, buf, done)
-  local function try(kinds)
-    local kind = table.remove(kinds, 1)
-    if not kind then return done() end
-    M.resolve(kind, buf, function(plan)
-      if plan.choose then
-        return M.pick(ctx, plan.choose, function(item) if item then done(item.plan.takes) end end)
+  local function pick(choose) M.pick(ctx, choose, function(item) if item then done(item.plan.takes) end end) end
+  M.resolve("file", buf, function(own)
+    if own.choose then return pick(own.choose) end
+    M.resolve("project", buf, function(whole)
+      if not own.takes then
+        if whole.choose then return pick(whole.choose) end
+        return done(whole.takes)
       end
-      if plan.takes then return done(plan.takes) end
-      try(kinds)
+      local items = { { takes = own.takes, key = "<Leader>rf" } }
+      for _, plan in ipairs(whole.choose and vim.tbl_map(function(i) return i.plan end, whole.choose.items) or { whole }) do
+        -- The project runs the same program.
+        if plan.takes == own.takes then return done(own.takes) end
+        if plan.takes then table.insert(items, #items, { takes = plan.takes, key = "<Leader>rp" }) end
+      end
+      if #items == 1 then return done(own.takes) end
+      vim.ui.select(items, { prompt = "Arguments for which program?", format_item = function(i)
+        return require("noethervim.util").shown(("%s   (`%s`)"):format(vim.fs.basename(vim.trim(i.takes)), i.key))
+      end }, function(item) if item then done(item.takes) end end)
     end)
-  end
-  try({ "file", "project" })
+  end)
 end
 
 --- Ask for them. Kept across sessions, and used by the debugger as well.
