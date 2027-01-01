@@ -127,7 +127,8 @@ local warned = {} ---@type table<string, true>
 
 --- The missing tools `pred` picks that this session has not named yet, and
 --- none that `tool_warnings` silences. Marks them named. What is missing is
---- worked out once a session, on first use.
+--- worked out once a session, on first use, and looked for once more before it
+--- is named: you may have installed it since.
 ---@param pred fun(r: noethervim.BundleRequirement): boolean
 ---@return { bundle: noethervim.BundleMeta, req: noethervim.BundleRequirement }[]
 local function due(pred)
@@ -136,7 +137,7 @@ local function due(pred)
   for _, m in ipairs(missing_cache) do
     -- By tool, not by bundle: curl is needed by two, and is one thing to install.
     local key = m.req.kind .. ':' .. m.req.value
-    if not warned[key] and not M.silenced(m.req) and pred(m.req) then
+    if not warned[key] and not M.silenced(m.req) and pred(m.req) and M.present(m.req) == false then
       warned[key] = true
       out[#out + 1] = m
     end

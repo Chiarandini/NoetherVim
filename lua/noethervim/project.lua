@@ -94,21 +94,24 @@ end
 local GENERAL = { "mise", "asdf" }
 local SINGLE = { python3 = "pyenv", python = "pyenv", ruby = "rbenv", node = "nodenv", go = "goenv" }
 
-local tools = {} ---@type table<string, string>
+local tools = {} ---@type table<string, { path: string, at: integer }>
 
 --- `bin` as the version manager governing `dir` resolves it: a full path,
---- or `bin` itself when none does. Remembered for the session.
+--- or `bin` itself when none does. Remembered for a few seconds, which
+--- spares one action from asking twice: you may switch versions at any time.
 ---@param bin string
 ---@param dir string
 ---@return string
 function M.tool(bin, dir)
   local key = bin .. "\0" .. dir
-  if tools[key] then return tools[key] end
+  if tools[key] and uv.now() - tools[key].at < 5000 then return tools[key].path end
   local found = bin
   for _, manager in ipairs({ GENERAL[1], GENERAL[2], SINGLE[bin] }) do
     if vim.fn.executable(manager) == 1 then
       local ok, r = pcall(function()
-        return vim.system({ manager, "which", bin }, { cwd = dir, text = true }):wait(3000)
+        -- Offline: the answer is on this disk, and mise looks online for any
+        -- tool of its configuration that is not installed, 3 seconds each time.
+        return vim.system({ manager, "which", bin }, { cwd = dir, text = true, env = { MISE_OFFLINE = "1" } }):wait(3000)
       end)
       local out = ok and r.code == 0 and vim.trim(r.stdout or "") or ""
       if out ~= "" then
@@ -117,7 +120,7 @@ function M.tool(bin, dir)
       end
     end
   end
-  tools[key] = found
+  tools[key] = { path = found, at = uv.now() }
   return found
 end
 

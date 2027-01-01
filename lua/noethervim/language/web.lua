@@ -78,18 +78,17 @@ end
 
 local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
 
-local versions = {} ---@type table<string, vim.Version|false>
-
---- Whether this Node runs TypeScript as it is: 22.18, or 23.6 and later.
-local function strips_types(node)
-  if versions[node] == nil then
-    local ok, r = pcall(function() return vim.system({ node, "--version" }, { text = true }):wait(3000) end)
-    versions[node] = ok and vim.version.parse(vim.trim(r.stdout or "")) or false
-  end
-  local v = versions[node]
+--- The version of this Node when it cannot run TypeScript as it is, which
+--- 22.18 can, and 23.6 and later. Asked each time: updating Node is what the
+--- message says to do.
+---@param node string
+---@return string? version
+local function too_old(node)
+  local ok, r = pcall(function() return vim.system({ node, "--version" }, { text = true }):wait(3000) end)
+  local v = ok and vim.version.parse(vim.trim(r.stdout or ""))
   -- Not to be asked is not a reason to refuse.
-  if not v then return true end
-  return vim.version.ge(v, { 23, 6, 0 }) or (v.major == 22 and v.minor >= 18)
+  if not v or vim.version.ge(v, { 23, 6, 0 }) or (v.major == 22 and v.minor >= 18) then return nil end
+  return tostring(v)
 end
 
 --- What to say when the packages have not been installed, or nil.
@@ -111,9 +110,10 @@ function M.runner(ctx)
   local tsx = typescript and project.node_bin(ctx.path, "tsx")
   if tsx then return tsx end
   local node = project.tool("node", ctx.dir)
-  if typescript and not strips_types(node) then
+  local old = typescript and too_old(node)
+  if old then
     return nil, ("Node %s is too old to run TypeScript. Update Node, or add tsx: `npm install --save-dev tsx`")
-      :format(tostring(versions[node]))
+      :format(old)
   end
   return node
 end

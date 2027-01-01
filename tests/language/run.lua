@@ -605,6 +605,30 @@ do
   vim.g.python3_host_prog = nil
 end
 
+-- What a message says of a tool is true now, not when the session began.
+do
+  local web, project = require("noethervim.language.web"), require("noethervim.project")
+  local ctx = { ft = "typescript", path = tmp .. "/now/a.ts", dir = tmp }
+  for _, case in ipairs({ { "20.11.1", false }, { "23.5.0", false }, { "24.1.0", true }, { "22.17.0", false }, { "22.18.0", true } }) do
+    ran = ran + 1
+    stub("node", "echo v" .. case[1])
+    local exe, err = web.runner(ctx)
+    if (exe ~= nil) ~= case[2] or (err and not err:find(case[1], 1, true)) then fail("node " .. case[1], tostring(exe or err)) end
+  end
+  ran = ran + 1
+  write(tmp .. "/now/a.ts")
+  local now, later = vim.uv.now, 0
+  vim.uv.now = function() return now() + later end
+  stub("mise", 'test -n "$MISE_OFFLINE" && echo /one/node')
+  local first = project.tool("node", tmp .. "/now")
+  stub("mise", "echo /two/node")
+  later = 6000
+  local second = project.tool("node", tmp .. "/now")
+  vim.uv.now = now
+  os.remove(tmp .. "/bin/mise")
+  if first ~= "/one/node" or second ~= "/two/node" then fail("version switched", first .. ", " .. second) end
+end
+
 -- The major version of Java, asked for without waiting.
 for _, case in ipairs({ { 'openjdk version "27.0.1" 2026-10-21', 27 }, { 'java version "1.8.0_392"', 8 }, { "no such thing", nil } }) do
   ran = ran + 1
