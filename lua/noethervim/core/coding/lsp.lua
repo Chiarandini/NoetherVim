@@ -237,6 +237,7 @@ return {
 			-- Any later, and a file named on the command line has asked for
 			-- its server, not found it, and does not ask again.
 			pcall(require, "mason")
+			require("noethervim.util.lsp_idle").setup(opts.servers)
 			vim.lsp.enable(opts.servers)
 
 			-- Installing the servers in `ensure_installed` waits for the editor

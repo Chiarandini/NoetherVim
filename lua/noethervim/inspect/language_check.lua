@@ -70,6 +70,11 @@ local function format(buf)
   end
   if #there > 0 then return { id = "format", state = "ok", text = table.concat(there, ", "), key = key } end
   if #absent > 0 then
+    -- Asking about it loaded the formatter plugin, which installs them.
+    if vim.g.noethervim_auto_install ~= false then
+      return { id = "format", state = "waiting", key = key, text = table.concat(absent, ", ")
+        .. " is not installed yet. NoetherVim does that now; :Mason shows how far it is" }
+    end
     return { id = "format", state = "missing", text = table.concat(absent, ", ") .. " is not installed (:Mason)" }
   end
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do

@@ -17,12 +17,13 @@ function M.native(root)
 end
 
 --- Set up the servers this bundle enables. nvim-lspconfig has to be loaded.
+---@return string[] more  servers to enable besides
 function M.setup()
   -- Without this it starts for files in no project that uses it.
   vim.lsp.config("oxlint", { workspace_required = true })
 
   local classic = vim.lsp.config.ts_ls
-  if not (classic and vim.lsp.config.tsc and type(classic.root_dir) == "function") then return end
+  if not (classic and vim.lsp.config.tsc and type(classic.root_dir) == "function") then return {} end
   local root_of = classic.root_dir
   ---@param native boolean
   local function only(native)
@@ -39,7 +40,7 @@ function M.setup()
       return vim.lsp.rpc.start({ config.root_dir .. "/node_modules/.bin/tsc", "--lsp", "--stdio" }, dispatchers)
     end,
   })
-  vim.lsp.enable("tsc")
+  return { "tsc" }
 end
 
 return M

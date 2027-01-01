@@ -43,7 +43,7 @@ return {
 			opts.ensure_installed = opts.ensure_installed or {}
 			vim.list_extend(opts.ensure_installed, { "ts_ls", "html", "cssls", "eslint" })
 			opts.servers = vim.list_extend(opts.servers or {}, { "html", "biome", "oxlint" })
-			require("noethervim.lib.web_dev.server").setup()
+			vim.list_extend(opts.servers, require("noethervim.lib.web_dev.server").setup())
 		end,
 	},
 
