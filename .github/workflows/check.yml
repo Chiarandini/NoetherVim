@@ -105,6 +105,9 @@ jobs:
       - name: What would run in each kind of project
         run: nvim --clean --headless -l tests/language/run.lua
 
+      - name: Turning bundles on edits init.lua correctly
+        run: nvim --clean --headless -l tests/catalog/toggle.lua
+
   sentinels:
     name: starts quietly, and a user's settings win (${{ matrix.neovim }})
     runs-on: ubuntu-latest

@@ -59,39 +59,65 @@ function M.find_active_import(lines, module_path)
   return nil
 end
 
----Locate the closing `}` of the first `spec = { ... }` table. Walks lines
----with a brace counter starting at the `spec = {` opener. Returns the line
----index of the closing brace, or nil if the structure is unrecognizable.
----@param lines string[]
----@return integer | nil
-function M.find_spec_block_end(lines)
-  local start_idx
-  for i, line in ipairs(lines) do
-    if line:match("spec%s*=%s*{") then start_idx = i; break end
-  end
-  if not start_idx then return nil end
-
-  -- Count braces from the spec opener onward, ignoring text after `--`.
-  local function strip_comment(s) return (s:gsub("%-%-.*$", "")) end
-  local depth = 0
-  -- Initialize from the rest of the spec opener line.
-  local rest = lines[start_idx]:match("spec%s*=%s*{(.*)$") or ""
-  rest = strip_comment(rest)
-  -- Account for the opening brace.
-  depth = 1
-  for c in rest:gmatch("[{}]") do
-    if c == "{" then depth = depth + 1 else depth = depth - 1 end
-  end
-  if depth == 0 then return start_idx end -- single-line spec table
-
-  for i = start_idx + 1, #lines do
-    local stripped = strip_comment(lines[i])
-    for c in stripped:gmatch("[{}]") do
-      if c == "{" then depth = depth + 1 else depth = depth - 1 end
-      if depth == 0 then return i end
+---The code of a Lua source with every comment and string blanked out, at the
+---same length, so that a brace found in it is a brace of the code.
+---@param text string
+---@return string
+local function code_only(text)
+  local function blank(part) return (part:gsub("[^\n]", " ")) end
+  local out, i = {}, 1
+  while i <= #text do
+    local rest_at = text:find("[%-\"'%[]", i)
+    if not rest_at then out[#out + 1] = text:sub(i); break end
+    out[#out + 1] = text:sub(i, rest_at - 1)
+    local stop ---@type integer? the last character of the comment or string
+    local long = text:match("^%-%-%[(=*)%[", rest_at) or text:match("^%[(=*)%[", rest_at)
+    local quote = text:match("^[\"']", rest_at)
+    if long then
+      stop = select(2, text:find("]" .. long .. "]", rest_at, true)) or #text
+    elseif text:sub(rest_at, rest_at + 1) == "--" then
+      stop = (text:find("\n", rest_at, true) or #text + 1) - 1
+    elseif quote then
+      stop = rest_at + 1
+      while stop <= #text and text:sub(stop, stop) ~= quote do
+        stop = stop + (text:sub(stop, stop) == "\\" and 2 or 1)
+      end
     end
+    stop = stop and math.min(stop, #text) or rest_at
+    local part = text:sub(rest_at, stop)
+    out[#out + 1] = stop == rest_at and part or blank(part)
+    i = stop + 1
   end
-  return nil
+  return table.concat(out)
+end
+
+---Put `new_lines` at the end of the first `spec = { ... }` table of `text`.
+---The entry before them gets the comma it may lack, and a table written on
+---one line is opened up.
+---@param text string
+---@param new_lines string[]  without indentation
+---@return string?
+function M.insert_into_spec(text, new_lines)
+  local code = code_only(text)
+  local _, open = code:find("%f[%w_]spec%s*=%s*{")
+  if not open then return nil end
+  local depth, close = 1, open ---@type integer, integer?
+  while depth > 0 do
+    close = code:find("[{}]", close + 1)
+    if not close then return nil end
+    depth = depth + (code:sub(close --[[@as integer]], close) == "{" and 1 or -1)
+  end
+
+  local head, tail = text:sub(1, close - 1), text:sub(close)
+  local last = code:sub(1, close - 1):find("[^%s][%s]*$") --[[@as integer]]
+  if not code:sub(last, last):find("[,;{]") then head = head:sub(1, last) .. "," .. head:sub(last + 1) end
+
+  local indent = M.detect_spec_indent(vim.split(text, "\n", { plain = true }))
+  local block = indent .. table.concat(new_lines, "\n" .. indent) .. "\n"
+  local own_line = head:match("\n([ \t]*)$")
+  if own_line then return head:sub(1, #head - #own_line) .. block .. own_line .. tail end
+  local base = text:sub(1, open):match("([ \t]*)[^\n]*$")
+  return (head:gsub("%s+$", "")) .. "\n" .. block .. base .. tail
 end
 
 ---Pick an indent string that matches existing entries inside the spec block.
@@ -133,15 +159,6 @@ function M.comment_line(lines, idx)
   return out
 end
 
----Insert `new_line` so it occupies position `before_idx` (existing line slides
----down).
-function M.insert_before(lines, before_idx, new_line)
-  local out = {}
-  for i, l in ipairs(lines) do out[i] = l end
-  table.insert(out, before_idx, new_line)
-  return out
-end
-
 ---Render a unified diff between two line lists. Adds a `--- path` / `+++ path`
 ---header.
 ---@param before string[]
@@ -175,74 +192,87 @@ local function join_lines(lines, trailing_nl)
   return out
 end
 
----Try to enable a bundle. Runs the ladder: uncomment-in-place ->
----spec-block insert -> fallback to copy. Shows a diff modal for the first
----two; the fallback writes to registers and notifies.
----@param category string
----@param name     string
-function M.enable(category, name)
-  local module_path = M.module_path(category, name)
+---The text of init.lua with every bundle of `keys` enabled: a commented
+---import is uncommented, any other goes to the end of the spec table.
+---@param content string
+---@param keys string[]  `languages.python`
+---@return string? new  nil when the file has a shape this cannot edit safely
+function M.with_bundles(content, keys)
+  local lines = vim.split(content, "\n", { plain = true })
+  local rest = {}
+  for _, key in ipairs(keys) do
+    local module_path = "noethervim.bundles." .. key
+    if not M.find_active_import(lines, module_path) then
+      local hit = M.find_commented_import(lines, module_path)
+      if hit then
+        lines = M.uncomment_line(lines, hit.idx)
+      else
+        rest[#rest + 1] = M.build_import_line(module_path)
+      end
+    end
+  end
+  local new = table.concat(lines, "\n") ---@type string?
+  if #rest > 0 then new = M.insert_into_spec(new --[[@as string]], rest) end
+  -- Never offer a file that Neovim could not start from, where it could
+  -- before.
+  if not new or (loadstring(content) and not loadstring(new)) then return nil end
+  return new
+end
+
+---Enable several bundles in one change: show its diff, and write it when
+---accepted. Where the file cannot be edited, the lines to add are copied.
+---@param keys string[]  `languages.python`
+function M.enable_all(keys)
   local path = M.init_lua_path()
   local content, err = read_file(path)
   if not content then
     return vim.notify("NoetherVim: " .. err, vim.log.levels.ERROR)
   end
-  local lines, trailing_nl = split_lines(content)
-
+  local lines = split_lines(content)
+  local on = require("noethervim.catalog.meta").enabled()
   -- init.lua first: a bundle switched off there a moment ago still runs in
   -- this session, and its line is only commented.
-  local hit = M.find_commented_import(lines, module_path)
-  if M.find_active_import(lines, module_path)
-      or not hit and require("noethervim.catalog.meta").enabled()[category .. "." .. name] then
-    return vim.notify(("NoetherVim: bundle %q is already enabled"):format(name), vim.log.levels.INFO)
+  keys = vim.tbl_filter(function(key)
+    local module_path = "noethervim.bundles." .. key
+    return not M.find_active_import(lines, module_path)
+      and not (on[key] and not M.find_commented_import(lines, module_path))
+  end, keys)
+  if #keys == 0 then
+    return vim.notify("NoetherVim: enabled already. A bundle enabled a moment ago loads when Neovim starts again.",
+      vim.log.levels.INFO)
   end
+  local names = table.concat(vim.tbl_map(function(key) return key:match("[^.]+$") end, keys), ", ")
 
-  local new_lines, op
-  if hit then
-    new_lines = M.uncomment_line(lines, hit.idx)
-    op = "uncomment"
-  else
-    local end_idx = M.find_spec_block_end(lines)
-    if end_idx then
-      local indent = M.detect_spec_indent(lines)
-      local new_line = M.build_import_line(module_path, indent)
-      new_lines = M.insert_before(lines, end_idx, new_line)
-      op = "insert"
-    end
-  end
-
-  if not new_lines then
-    -- Fallback: copy the import line to registers.
-    local snippet = M.build_import_line(module_path, "")
+  local new = M.with_bundles(content, keys)
+  if not new then
+    local snippet = table.concat(vim.tbl_map(function(key)
+      return M.build_import_line("noethervim.bundles." .. key)
+    end, keys), "\n")
     vim.fn.setreg("+", snippet)
     vim.fn.setreg('"', snippet)
-    vim.notify(
-      ("NoetherVim: could not modify init.lua automatically.\n" ..
-       "Add this line to your spec block (copied to + and \" registers):\n  %s"):format(snippet),
-      vim.log.levels.WARN
-    )
-    return
+    return vim.notify(("NoetherVim: could not modify init.lua automatically.\n"
+      .. "Add this to your spec block (copied to + and \" registers):\n%s"):format(snippet), vim.log.levels.WARN)
   end
 
-  local diff = M.unified_diff(lines, new_lines, path)
   require("noethervim.inspect.diff_modal").confirm({
-    title   = ("Enable bundle: %s (%s)"):format(name, op),
-    diff    = diff,
+    title   = (#keys == 1 and "Enable bundle: %s" or "Enable bundles: %s"):format(names),
+    diff    = M.unified_diff(lines, (split_lines(new)), path),
     on_done = function(accepted)
       if not accepted then
-        vim.notify("NoetherVim: bundle enable cancelled", vim.log.levels.INFO)
-        return
+        return vim.notify("NoetherVim: nothing was changed", vim.log.levels.INFO)
       end
-      local ok, werr = write_file(path, join_lines(new_lines, trailing_nl))
+      local ok, werr = write_file(path, new)
       if not ok then return vim.notify("NoetherVim: " .. werr, vim.log.levels.ERROR) end
-      vim.notify(
-        ("NoetherVim: bundle %q enabled.\n" ..
-         "Restart Neovim to load it (or :Lazy reload if you know what you're doing)."):format(name),
-        vim.log.levels.INFO
-      )
+      vim.notify(("NoetherVim: enabled %s.\nQuit Neovim and start it again to load %s. The first start installs "
+        .. "what %s, which takes a minute."):format(names, #keys == 1 and "it" or "them",
+        #keys == 1 and "it needs" or "they need"), vim.log.levels.INFO)
     end,
   })
 end
+
+---@param category string
+---@param name     string
+function M.enable(category, name) M.enable_all({ category .. "." .. name }) end
 
 ---Disable a bundle by re-commenting its active import line.
 ---@param category string

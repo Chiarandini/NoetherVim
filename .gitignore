@@ -20,6 +20,8 @@ tests/*
 !tests/sentinel/
 # What would run in each project layout: fake trees, no toolchains.
 !tests/language/
+# Turning bundles on edits the user's init.lua.
+!tests/catalog/
 !tests/install_check.lua
 !tests/fixtures/
 tests/fixtures/*
