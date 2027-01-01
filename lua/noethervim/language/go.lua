@@ -51,12 +51,12 @@ end
 function M.project(ctx, done)
   local root = M.root(ctx.path)
   if not root then return done({ error = "No Go module here (looked for go.mod)." }) end
-  if is_main(root) then return done({ cmd = "go run ." .. args(ctx), cwd = root }) end
+  if is_main(root) then return done({ cmd = "go run ." .. args(ctx), cwd = root, program = root }) end
   local items = {}
   for _, dir in ipairs(vim.fn.glob(root .. "/cmd/*", true, true)) do
     if is_main(dir) then
       local name = vim.fs.basename(dir)
-      items[#items + 1] = { label = name, plan = { cmd = "go run ./cmd/" .. name .. args(ctx), cwd = root } }
+      items[#items + 1] = { label = name, plan = { cmd = "go run ./cmd/" .. name .. args(ctx), cwd = root, program = dir } }
     end
   end
   if #items == 0 then return done({ cmd = "go test ./...", cwd = root }) end

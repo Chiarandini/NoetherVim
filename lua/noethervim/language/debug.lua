@@ -79,6 +79,28 @@ function M.codelldb(dap)
   end
 end
 
+--- What to debug for the current file, from a coroutine: the program
+--- <Leader>rf runs, or for a file that is part of none, like a library's, the
+--- project's. `field` is what such a plan has, `build` or `program`.
+---@param ctx noethervim.RunContext
+---@param field "build"|"program"
+---@return noethervim.RunPlan? plan, string? why  neither when the reader picked nothing
+function M.plan(ctx, field)
+  local run = require("noethervim.run")
+  local first ---@type string?
+  for _, kind in ipairs({ "file", "project" }) do
+    local plan = run.await(function(done) run.resolve(kind, 0, done) end) ---@type noethervim.RunPlan
+    if plan.choose then
+      local picked = run.await(function(done) run.pick("debug" .. ctx.path, plan.choose, done) end)
+      if not picked then return nil end
+      plan = picked.plan
+    end
+    if plan[field] then return plan end
+    first = first or plan.error
+  end
+  return nil, first or "There is no program to debug for this file. In a test, <Leader>td debugs the one under the cursor."
+end
+
 --- An nvim-dap configuration for the program of the current file. nvim-dap
 --- calls it, in a coroutine, when it is picked.
 ---@param dap table  the plugin, from the bundle that has it
@@ -99,16 +121,8 @@ function M.program(dap, config, check)
 
     local ctx, err = run.context(0)
     if not ctx then return stop(err) end
-    local plan = run.await(function(done) run.resolve("file", 0, done) end) ---@type noethervim.RunPlan
-    if plan.choose then
-      local picked = run.await(function(done) run.pick("debug" .. ctx.path, plan.choose, done) end)
-      if not picked then return stop() end
-      plan = picked.plan
-    end
-    if plan.error then return stop(plan.error) end
-    if not plan.build then
-      return stop("There is no program to debug for this file. In a test, <Leader>td debugs the one under the cursor.")
-    end
+    local plan, none = M.plan(ctx, "build")
+    if not plan then return stop(none) end
     local why = check and check(ctx.path)
     if why then return stop(why) end
 

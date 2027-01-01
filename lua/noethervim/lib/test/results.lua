@@ -64,7 +64,14 @@ function M.consumer(client)
       local path, row = vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0)[1] - 1
       require("nio").run(function()
         local id = failed_at(path, row)
-        vim.schedule(function() require("neotest").output.open({ enter = true, position_id = id }) end)
+        vim.schedule(function()
+          require("neotest").output.open({ enter = true, position_id = id })
+          -- Where the building is in the output too, start at what failed.
+          vim.defer_fn(function()
+            if vim.bo.filetype ~= "neotest-output" then return end
+            if vim.fn.search([[panicked at]], "w") > 0 then vim.cmd("normal! zt") end
+          end, 150)
+        end)
       end)
     end,
   }

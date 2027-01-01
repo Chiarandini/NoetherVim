@@ -35,7 +35,8 @@ local function in_console(dap, stock)
   end
 end
 
---- The program of the current file's package, as <Leader>rf runs it.
+--- The program of the current file's package, as <Leader>rf runs it, or the
+--- module's where that package is a library.
 ---@param dap table
 local function program(dap)
   return setmetatable({ type = "go", request = "launch", name = "This program" }, { __call = function(self)
@@ -43,17 +44,13 @@ local function program(dap)
     local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal" }
     local ctx, err = run.context(0)
     local function stop(why)
-      vim.notify(why, vim.log.levels.WARN, { title = "Debugger" })
+      if why then vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
       config.program = dap.ABORT
       return config
     end
     if not ctx then return stop(err) end
-    local plan = run.await(function(done) run.resolve("file", 0, done) end) ---@type noethervim.RunPlan
-    if plan.error then return stop(plan.error) end
-    if not plan.program then
-      return stop("This file's package is a library, or its tests: there is no program to start. In a test, "
-        .. "<Leader>td debugs the one under the cursor.")
-    end
+    local plan, why = require("noethervim.language.debug").plan(ctx, "program")
+    if not plan then return stop(why) end
     config.program, config.cwd = plan.program, plan.cwd
     if ctx.args ~= "" then config.args = run.words(ctx.args, plan.cwd) end
     return config
