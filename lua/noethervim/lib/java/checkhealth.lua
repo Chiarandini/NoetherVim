@@ -5,7 +5,9 @@ return function(h)
   if not require("lazy.core.config").plugins["nvim-jdtls"] then return end
   h.start("Java (languages.java bundle)")
   local java = require("noethervim.lib.java")
-  local major = java.major()
+  local major, answered
+  java.major(function(v) major, answered = v, true end)
+  vim.wait(5000, function() return answered end, 10)
   if not major then
     h.warn("no java found ($JAVA_HOME, else PATH): jdtls cannot start", { java.REMEDY })
   elseif major < java.MIN then

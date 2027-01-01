@@ -85,12 +85,14 @@ return {
 				-- jdtls's launcher accepts an older Java and then never comes up,
 				-- with nothing on screen to say why. Not a refusal: a jdtls pinned
 				-- to an older release still runs there.
-				local java = require("noethervim.lib.java")
-				local major = java.major()
-				if not warned and major and major < java.MIN then
+				if not warned then
 					warned = true
-					vim.notify(("jdtls needs Java %d or newer and finds Java %d, so the Java language server may not start: %s.")
-						:format(java.MIN, major, java.REMEDY), vim.log.levels.WARN)
+					local java = require("noethervim.lib.java")
+					java.major(function(major)
+						if not major or major >= java.MIN then return end
+						vim.notify(("jdtls needs Java %d or newer and finds Java %d, so the Java language server may not start: %s.")
+							:format(java.MIN, major, java.REMEDY), vim.log.levels.WARN)
+					end)
 				end
 				local exe = server.exe()
 				if not exe and not (opts and opts.cmd) then return server.install() end

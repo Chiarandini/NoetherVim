@@ -580,5 +580,39 @@ do
     if wrong then fail("card: " .. case[1], wrong .. "\n" .. text) end
   end
 end
+-- Opening a Python file asks no Python whether it is a provider, and leaves
+-- the question open for a plugin that needs the answer.
+do
+  -- Stands where Neovim's own script does: after NoetherVim's, before `after`.
+  write(tmp .. "/rt/ftplugin/python.lua", "vim.g.would_ask = vim.g.loaded_python3_provider == nil")
+  vim.opt.rtp:append(tmp .. "/rt")
+  vim.opt.rtp:append(root .. "/after")
+  local function open(host)
+    vim.g.loaded_python3_provider, vim.g.python3_host_prog = nil, host
+    vim.cmd("runtime! ftplugin/python.lua")
+    return vim.g.would_ask, vim.g.loaded_python3_provider
+  end
+  for _, case in ipairs({ { "no host set", nil, false }, { "a host set", "/usr/bin/python3", true } }) do
+    ran = ran + 1
+    local asked, left = open(case[2])
+    if asked ~= case[3] or left ~= nil then
+      fail("python provider: " .. case[1], ("asked %s, left %s"):format(tostring(asked), tostring(left)))
+    end
+  end
+  vim.g.python3_host_prog = nil
+end
+
+-- The major version of Java, asked for without waiting.
+for _, case in ipairs({ { 'openjdk version "27.0.1" 2026-10-21', 27 }, { 'java version "1.8.0_392"', 8 }, { "no such thing", nil } }) do
+  ran = ran + 1
+  stub("java", "echo '" .. case[1] .. "' >&2")
+  vim.env.JAVA_HOME = nil
+  local major, answered
+  require("noethervim.lib.java").major(function(v) major, answered = v, true end)
+  local early = answered
+  vim.wait(3000, function() return answered end, 5)
+  if early or not answered or major ~= case[2] then fail("java major: " .. case[1], tostring(major)) end
+end
+
 print(("%d checks, %d failing"):format(ran, failed))
 vim.cmd(failed > 0 and "cquit 1" or "quitall!")
