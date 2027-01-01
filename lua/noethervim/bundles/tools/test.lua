@@ -1,5 +1,5 @@
 ---@bundle test
----@desc run tests and see the results beside the code (needs a language bundle)
+---@desc run tests, with the results beside the code (needs a language bundle)
 ---@companion languages
 ---@about The neotest framework, with results shown beside the code they
 ---       cover. The runner itself is language-agnostic; each language
@@ -44,7 +44,7 @@ local function test(fn, debug)
 		local run = require("noethervim.run")
 		local language = require("noethervim.language")
 		local why = language.ready("test") or (debug and language.ready("debug")) or run.save(vim.api.nvim_get_current_buf())
-		if why then return vim.notify(why, vim.log.levels.WARN) end
+		if why then return vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN) end
 		local file, ctx = vim.api.nvim_buf_get_name(0), run.context(0)
 		local lang = ctx and language.get(ctx.ft)
 		if not (ctx and lang and lang.plain_tests) then return fn(require("neotest"), file) end
@@ -53,8 +53,8 @@ local function test(fn, debug)
 		lang.plain_tests(ctx, function(plan)
 			if not plan then return fn(require("neotest"), file) end
 			if plan.error or debug then
-				return vim.notify(plan.error or "These tests are plain programs: <F5> in the source of one debugs it, and "
-					.. "<Leader>ra sets its arguments.", vim.log.levels.WARN, { title = "Tests" })
+				return vim.notify(require("noethervim.util").shown(plan.error
+					or "These tests are plain programs. Press `<F5>` in the source of one to debug it."), vim.log.levels.WARN, { title = "Tests" })
 			end
 			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
 				name = "Tests of " .. vim.fs.basename(plan.cwd) }))
@@ -68,6 +68,10 @@ end
 local function project_of(file)
 	return require("noethervim.project").top(file, vim.bo.filetype) or vim.uv.cwd()
 end
+
+local CODE = vim.tbl_filter(function(ft) return not vim.tbl_contains({ "html", "cmake", "gomod" }, ft) end,
+	vim.tbl_keys(require("noethervim.language").files()))
+table.sort(CODE)
 
 return {
 	{
@@ -99,9 +103,8 @@ return {
 		-- bundles reaching for the same six keys is a clash a user cannot
 		-- resolve per bundle.
 		--
-		-- Nothing under SearchLeader. That namespace is for pickers, and
-		-- neotest has none: its surfaces are a summary tree and an output
-		-- panel, neither of which is a searchable list.
+		-- SearchLeader+t is the one key outside: SearchLeader is for pickers,
+		-- and neotest has none, so lib/test/find.lua makes one.
 		specs = { { "which-key.nvim", optional = true, opts = require("noethervim.util").labels({ { "<leader>t", icon = { icon = require("noethervim.util").icons.checkmark, color = "green" }, group = "Test" } }) },
 			{ "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("neotest", {
 			{ "<leader>tt", test(function(neotest) neotest.run.run() end),                      desc = "run nearest [t]est" },
@@ -112,6 +115,11 @@ return {
 			{ "<leader>ts", function() require("neotest").summary.toggle() end,                 desc = "toggle [s]ummary" },
 			{ "<leader>to", function() require("neotest").noethervim.output() end,              desc = "show test [o]utput" },
 			{ "<leader>tO", function() require("neotest").output_panel.toggle() end,            desc = "toggle [O]utput panel" },
+			{ "<leader>tg", function() require("noethervim.lib.test.find").go() end,            desc = "[g]o to this file's tests, or back" },
+			-- In code only: in prose the same key finds a heading, which is
+			-- what one looks for there.
+			{ require("noethervim.util").search_leader .. "t", function() require("neotest").noethervim.find() end,
+			  ft = CODE, desc = "[t]ests" },
 			{ "<leader>tw", test(function(neotest, file) neotest.watch.toggle(file) end),       desc = "toggle [w]atch on file" },
 		}, {
 			-- ── Clicking a glyph ──────────────────────────────────────────

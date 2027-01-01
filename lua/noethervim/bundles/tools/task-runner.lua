@@ -1,5 +1,5 @@
 ---@bundle task-runner
----@desc run a file or a project, builds and tasks, from the editor
+---@desc run files and projects, builds and other tasks
 ---@companion languages
 ---@about overseer.nvim runs and tracks tasks, compiler.nvim wraps it in a
 ---       project compiler UI, and <leader>rf and <leader>rp run the current
@@ -86,10 +86,10 @@ local function show(task, focus)
 	if win then
 		vim.api.nvim_set_current_win(win)
 		if task:is_running() then vim.cmd.startinsert() end
-		require("noethervim.util.notice").teach("run-focus", "What you type now goes to the program.", "Run", {
+		require("noethervim.util.notice").teach("run-focus", "You are typing into the program.", "Run", {
 			{ "<Esc><Esc><C-w>p", "back to your code" },
 			{ "q", "close it, when it has ended" },
-			{ "<C-w><C-r>", "bring it back, or hide it" },
+			{ "<C-w><C-r>", "show or hide the output" },
 		})
 	end
 end

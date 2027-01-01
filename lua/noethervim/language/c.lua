@@ -357,8 +357,7 @@ end
 function M.ready(kind, ctx)
   if kind ~= "test" then return nil end
   if not M.cmake_root(ctx.path) then
-    return "Tests in the editor run through CMake and CTest, and this file is in no CMake project: "
-      .. "`:help noethervim-cmake` has one to start from."
+    return "C and C++ tests need a CMake project. `:help noethervim-cmake` has an example to copy."
   end
   if vim.fn.executable("ctest") ~= 1 then return "CMake, whose `ctest` runs tests, is not installed: https://cmake.org/download/" end
 end
@@ -457,8 +456,29 @@ function M.place(path)
     return { id = "project", state = "note", text = "a Makefile. clangd does not read it: when it underlines an #include, "
       .. "Bear (https://github.com/rizsotto/Bear) writes down what make does", cmd = "bear -- make", cwd = root }
   end
-  return { id = "project", state = "note", outside = true, text = "no project here: this file is compiled with the ones it includes, "
-    .. "which is enough until you need a library or tests", link = M.start().link }
+  return { id = "project", state = "note", outside = true, text = "no project: this file is compiled by itself. Note: libraries and tests "
+    .. "need a project", link = M.start().link }
+end
+
+local SOURCES = { ".c", ".cpp", ".cc", ".cxx" }
+
+--- There is no one place for them, so what is there is found by its name.
+---@param ctx noethervim.RunContext
+function M.test_file(ctx)
+  local stem = vim.fs.basename(ctx.path):gsub("%.[^.]+$", "")
+  local names = {}
+  for _, ext in ipairs(SOURCES) do
+    vim.list_extend(names, { "test_" .. stem .. ext, stem .. "_test" .. ext, stem .. "_tests" .. ext, stem .. "Test" .. ext })
+  end
+  local path = project.find(M.root(ctx.path) or ctx.dir, names)
+  return path and { path = path } or nil
+end
+
+function M.code_file(ctx)
+  local name = vim.fs.basename(ctx.path):gsub("%.[^.]+$", "")
+  local stem = name:match("^test_(.+)$") or name:match("^(.+)_tests?$") or name:match("^(.+)Test$")
+  if not stem then return nil end
+  return project.find(M.root(ctx.path) or ctx.dir, vim.tbl_map(function(ext) return stem .. ext end, SOURCES)) or false
 end
 
 function M.start()

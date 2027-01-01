@@ -1,5 +1,5 @@
 ---@bundle debug
----@desc breakpoints and stepping, with panels (needs a language bundle)
+---@desc breakpoints and stepping (needs a language bundle)
 ---@companion languages
 ---@about nvim-dap with a multi-panel sidebar and inline virtual text for
 ---       variable values, plus snacks pickers over commands, breakpoints,
@@ -360,6 +360,26 @@ local function session_report()
 	report(table.concat(lines, "\n"))
 end
 
+---The statusline's debugger, clicked: what one can do now, each with its key.
+local function menu()
+	local dap = require("dap")
+	local session = dap.session()
+	if not session then return end
+	local frame = session.stopped_thread_id and session.current_frame
+	local items = frame and {
+		{ "Go to that line", "<Leader>dj", dap.focus_frame },
+		{ "Continue", "<F5>", dap.continue },
+		{ "Next line", "<F10>", dap.step_over },
+	} or { { "Pause", "<Leader>dp", dap.pause } }
+	vim.list_extend(items, { { "Show or hide panels", "<C-w><C-d>", function() require("dapui").toggle() end },
+		{ "Stop", "<S-F5>", terminate } })
+	local file = frame and frame.source and (frame.source.path or frame.source.name)
+	vim.ui.select(items, {
+		prompt = "Debugger: " .. (file and ("stopped at %s, line %d"):format(vim.fs.basename(file), frame.line) or frame and "stopped" or "running"),
+		format_item = function(i) return ("%-22s %s"):format(i[1], require("noethervim.util").shown(i[2])) end,
+	}, function(item) if item then item[3]() end end)
+end
+
 -- ─── The stepping tier ─────────────────────────────────────────────────────
 -- Function keys, because these six are pressed dozens of times per session
 -- and every other debugger in the world puts them here.
@@ -436,7 +456,7 @@ end
 local function start(again)
 	local why = require("noethervim.language").ready("debug")
 		or require("noethervim.run").save(vim.api.nvim_get_current_buf())
-	if why then return vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+	if why then return vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
 	require("noethervim.language.debug").start(require("dap"), again)
 end
 
@@ -450,7 +470,7 @@ end
 ---Start something else than the last time.
 local function choose()
 	if next(require("dap").sessions()) then
-		return vim.notify(require("noethervim.util").shown("A program is being debugged: `<Leader>dT` ends it."),
+		return vim.notify(require("noethervim.util").shown("A program is being debugged. Press `<Leader>dT` to stop it."),
 			vim.log.levels.WARN, { title = "Debugger" })
 	end
 	start(true)
@@ -586,13 +606,12 @@ return {
 							dapui.open({})
 						end
 						require("noethervim.util.notice").teach("debug-console",
-							"The program runs in the Console, the panel at the bottom right. "
-							.. "If it asks for input, go there, press `i` and answer.", "Debugger", {
-								{ "<F10>", "one line on" },
-								{ "<F11>", "into the call" },
-								{ "<F5>", "to the next stop" },
-								{ "<S-F5>", "end it and close the panels; so does `" .. require("noethervim.util").shown("<Leader>dT") .. "`" },
-								{ "<C-w><C-d>", "close or open the panels" },
+							"The program runs in the Console, bottom right. To give it input, go there and press `i`.", "Debugger", {
+								{ "<F10>", "next line" },
+								{ "<F11>", "step into the call" },
+								{ "<F5>", "continue" },
+								{ "<S-F5>", "stop, and close the panels (or `" .. require("noethervim.util").shown("<Leader>dT") .. "`)" },
+								{ "<C-w><C-d>", "show or hide the panels" },
 							})
 					end
 					-- Not closed when the program ends: its output is in there, and a
@@ -602,15 +621,11 @@ return {
 						-- Once: JavaScript's has two sessions for a program.
 						if by_you or vim.uv.now() - said < 1000 then return end
 						said = vim.uv.now()
-						local notice = require("noethervim.util.notice")
-						local text = "The program ended" .. (code and code ~= 0 and (" with exit code " .. code) or "") .. "."
+						local text = "The program ended" .. (code and code ~= 0 and (" with exit code " .. code) or "")
 						if vim.tbl_isempty(require("dap.breakpoints").get()) then
-							text = text .. " It had no breakpoint to stop at: `<Leader>db` sets one."
+							text = text .. " without reaching a breakpoint.\nPress `<Leader>db` on a line to set one"
 						end
-						if not notice.seen("debug-panels") then
-							notice.mark("debug-panels")
-							text = text .. " `<C-w><C-d>` closes or opens the panels."
-						end
+						text = text .. "."
 						vim.notify(require("noethervim.util").shown(text), vim.log.levels.INFO, { title = "Debugger" })
 					end
 					dap.listeners.after.event_exited["dapui_config"] = function(session, body)
@@ -688,6 +703,8 @@ return {
 					for _ = 1, 12 do text = dap.status() end
 					return " " .. text
 				end,
+				-- Deferred so the click is over before the menu takes the cursor.
+				click = function() vim.defer_fn(menu, 50) end,
 			} },
 		}) } },
 		config = function(_, opts)

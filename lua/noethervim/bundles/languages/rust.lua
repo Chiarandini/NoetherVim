@@ -78,7 +78,7 @@ return {
 					if vim.fn.executable("rust-analyzer") ~= 1 then return end
 					local rust = require("noethervim.language.rust")
 					rust.analyzer(function(fine)
-						if not fine then vim.notify(rust.ANALYZER, vim.log.levels.WARN) end
+						if not fine then vim.notify(require("noethervim.util").shown(rust.ANALYZER), vim.log.levels.WARN) end
 					end)
 				end })
 			end,

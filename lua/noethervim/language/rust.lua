@@ -162,8 +162,7 @@ function M.analyzer(done)
   end))
 end
 
-M.ANALYZER = "rust-analyzer, the Rust language server, is not installed, so this file gets no errors, completion or "
-  .. "go-to-definition: rustup component add rust-analyzer"
+M.ANALYZER = "rust-analyzer, the Rust language server, is not installed: `rustup component add rust-analyzer`"
 
 function M.ready(kind, ctx)
   if vim.fn.executable("cargo") ~= 1 then return "Cargo is not installed. " .. M.install.text .. ": " .. M.install.link end
@@ -171,8 +170,7 @@ function M.ready(kind, ctx)
     return "Rust tests run through Cargo, and this file is in no project: `cargo init` makes its directory one.", "cargo init"
   end
   if kind == "test" and vim.fn.executable("cargo-nextest") ~= 1 then
-    return "Tests in the editor run through cargo-nextest, which is not installed: cargo install cargo-nextest --locked "
-      .. "(or see https://nexte.st/docs/installation). `cargo test` in a terminal works without it.", "cargo install cargo-nextest --locked"
+    return "Running tests needs cargo-nextest: `cargo install cargo-nextest --locked`", "cargo install cargo-nextest --locked"
   end
 end
 
@@ -201,7 +199,7 @@ function M.place(path)
       and "the package " .. project.described(name, top ~= root and (package_name(top) or vim.fs.basename(top)) or nil)
       or "the workspace " .. vim.fs.basename(root) }
   end
-  return { id = "project", state = "note", outside = true, text = "no Cargo project here: the file runs by itself, and cannot use a library",
+  return { id = "project", state = "note", outside = true, text = "no project: this file runs by itself, without libraries",
     cmd = "cargo init", cwd = vim.fs.dirname(path) }
 end
 
@@ -214,7 +212,16 @@ function M.test_file(ctx)
     ("    fn %s_works() {"):format(fn), "        assert_eq!(1 + 1, 2);", "    }", "}" } }
 end
 
-function M.library() return { type = "cargo add ", example = "rand" } end
+M.tests_inside = "^%s*#%[cfg%(test%)%]"
+
+--- Tests in `tests/` are for the whole package.
+function M.code_file(ctx)
+  local root = M.root(ctx.path)
+  if not root or not vim.startswith(ctx.path, root .. "/tests/") then return nil end
+  return project.exists(root, "src", "lib.rs") or project.exists(root, "src", "main.rs") or false
+end
+
+function M.library() return { type = "cargo add " } end
 
 function M.start()
   return { here = "cargo init", new = "cargo new hello && cd hello", open = "src/main.rs",

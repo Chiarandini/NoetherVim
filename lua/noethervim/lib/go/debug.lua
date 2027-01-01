@@ -44,7 +44,7 @@ local function program(dap)
     local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal" }
     local ctx, err = run.context(0)
     local function stop(why)
-      if why then vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+      if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
       config.program = dap.ABORT
       return config
     end

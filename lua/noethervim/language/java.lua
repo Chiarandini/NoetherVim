@@ -82,7 +82,7 @@ function M.ready(kind, ctx)
   -- Two minutes: a server that never says it is done is not waited for.
   local server = M.servers[client.id]
   if server and not server.ready and vim.uv.now() - server.started < 120000 then
-    return "The Java language server is still reading the project. Try again in a moment."
+    return "The Java language server is still starting. Try again in a moment."
   end
   if kind == "debug" then
     local jars = vim.tbl_get(client.config, "init_options", "bundles") or {}
@@ -290,8 +290,7 @@ function M.toolchain()
   local major = tonumber(version:match("^1%.(%d+)") or version:match("^%d+"))
   -- What the language server runs on, whatever the project is written for.
   if major and major < 25 then
-    return { id = "toolchain", state = "missing", text = ("Java %s. The language server needs 25 or newer, also for a project "
-      .. "written for an older one"):format(version), link = M.install.link }
+    return { id = "toolchain", state = "missing", text = ("Java %s. The language server needs Java 25 or newer"):format(version), link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = "Java " .. version }
 end
@@ -299,8 +298,7 @@ end
 function M.place(path)
   local root = M.root(path)
   if not root then
-    return { id = "project", state = "note", outside = true, text = "no project here: the file runs by itself. Tests and libraries need "
-      .. "Maven or Gradle", link = M.start().link }
+    return { id = "project", state = "note", outside = true, text = "no project: this file runs by itself, without tests or libraries", link = M.start().link }
   end
   local maven = project.exists(root, "pom.xml")
   local _, err = tool(root, maven and "mvnw" or "gradlew", maven and "mvn" or "gradle",
@@ -329,10 +327,20 @@ function M.test_file(ctx)
     ("class %sTest {"):format(class), "  @Test", "  void works() {", "    assertEquals(2, 1 + 1);", "  }", "}" }) }
 end
 
+function M.code_file(ctx)
+  local path, n = ctx.path:gsub("/src/test/java/", "/src/main/java/")
+  if n == 0 then return nil end
+  for _, ending in ipairs({ "Tests?%.java$", "IT%.java$" }) do
+    local code = path:gsub(ending, ".java")
+    if code ~= path and vim.uv.fs_stat(code) then return code end
+  end
+  return false
+end
+
 function M.library(path)
   local maven = project.exists(M.root(path) --[[@as string]], "pom.xml")
-  return { text = ("its lines from https://central.sonatype.com go in %s, and :JdtUpdateConfig reads them"):format(
-    maven and "pom.xml, under <dependencies>" or "the build file, under dependencies") }
+  return { does = "Find a library", link = "https://central.sonatype.com",
+    what = ("central.sonatype.com   (then add it to %s, and run :JdtUpdateConfig)"):format(maven and "pom.xml" or "the build file") }
 end
 
 function M.start()

@@ -321,6 +321,24 @@ function M.package_manager(root)
   return "npm"
 end
 
+local SKIP = { node_modules = true, target = true, build = true, dist = true, __pycache__ = true, venv = true }
+
+--- The first file below `dir` with one of these names, past the directories
+--- that hold what was built or installed.
+---@param dir string
+---@param names string[]
+---@return string?
+function M.find(dir, names)
+  local wanted = {}
+  for _, name in ipairs(names) do wanted[name] = true end
+  for path, kind in vim.fs.dir(dir, { depth = 8, skip = function(d)
+    local name = vim.fs.basename(d)
+    if SKIP[name] or name:sub(1, 1) == "." then return false end
+  end }) do
+    if kind == "file" and wanted[vim.fs.basename(path)] then return vim.fs.normalize(dir .. "/" .. path) end
+  end
+end
+
 --- package.json at `root`, decoded.
 ---@param root string
 ---@return table?

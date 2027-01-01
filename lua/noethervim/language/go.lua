@@ -47,7 +47,7 @@ end
 function M.ready(kind, ctx)
   if vim.fn.executable("go") ~= 1 then return "Go is not installed: " .. M.install.link end
   if kind == "test" and not M.root(ctx.path) then
-    return "Go tests run in a module, and this file is in none: `go mod init example.com/name` makes its directory one.",
+    return "Go tests need a module: `go mod init example.com/name`",
       M.start(ctx.dir).here
   end
   if kind == "debug" then
@@ -86,7 +86,7 @@ function M.place(path)
     local name = (project.read(root .. "/go.mod") or ""):match("module%s+(%S+)")
     return { id = "project", state = "ok", text = "the module " .. (name or vim.fs.basename(root)), cwd = root }
   end
-  return { id = "project", state = "missing", outside = true, text = "no module here: Go needs one for tests, libraries and a second file",
+  return { id = "project", state = "missing", outside = true, text = "no module: this file runs by itself, without tests, libraries or other files",
     cmd = M.start(vim.fs.dirname(path)).here, cwd = vim.fs.dirname(path) }
 end
 
@@ -98,7 +98,12 @@ function M.test_file(ctx)
     ('\tt.Error("say here what %s should do")'):format(fn), "}" } }
 end
 
-function M.library() return { type = "go get ", example = "github.com/fatih/color" } end
+function M.code_file(ctx)
+  local path, n = ctx.path:gsub("_test%.go$", ".go")
+  return n > 0 and (vim.uv.fs_stat(path) and path or false) or nil
+end
+
+function M.library() return { type = "go get " } end
 
 function M.start(dir)
   local name = dir and vim.fs.basename(dir):lower():gsub("[^%w_.-]", "-") or "hello"

@@ -6,7 +6,7 @@
 local M = {}
 
 local function say(text)
-  vim.notify(text, vim.log.levels.WARN, { title = "Tests" })
+  vim.notify(require("noethervim.util").shown(text), vim.log.levels.WARN, { title = "Tests" })
 end
 
 --- The language server of the project `path` is in.
@@ -54,7 +54,7 @@ local function compiled(path, roots)
   if #items == 0 then return true end
   vim.fn.setqflist({}, " ", { title = "Compiling for the tests", items = vim.diagnostic.toqflist(items) })
   vim.cmd("botright copen | wincmd p")
-  say("No tests ran: the code does not compile. Its errors are in the list below; ]q goes to the next.")
+  say("Build failed, no tests ran. Press `]q` / `[q` to navigate errors.")
   return false
 end
 

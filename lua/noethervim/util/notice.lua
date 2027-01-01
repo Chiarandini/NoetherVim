@@ -63,7 +63,7 @@ function M.teach(key, text, title, keys)
   keys = vim.tbl_map(function(k) return { require("noethervim.util").shown(k[1]), k[2] } end, keys or {})
   for _, k in ipairs(keys) do wide = math.max(wide, #k[1]) end
   for _, k in ipairs(keys) do lines[#lines + 1] = ("`%s`%s  %s"):format(k[1], (" "):rep(wide - #k[1]), k[2]) end
-  vim.notify(table.concat(lines, "\n") .. "\n\nThis shows once. `<Esc>` in Normal mode closes it.", vim.log.levels.INFO,
+  vim.notify(table.concat(lines, "\n") .. "\n\nShown once. `<Esc>` closes it.", vim.log.levels.INFO,
     { title = title or "NoetherVim", timeout = 0 })
 end
 

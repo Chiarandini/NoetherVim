@@ -41,17 +41,25 @@ local M = {}
 ---@field state "ok"|"missing"|"waiting"|"note"
 ---@field text string
 ---@field cmd? string  the command that puts it right, typed into a terminal and not run
----@field type? string  a command you finish yourself: typed up to where your part begins
----@field example? string  what one would put there
----@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
 ---@field project? string  of a place that is about something else: the project's name, and its workspace's
 ---@field cwd? string  where; the file's directory by default
 ---@field link? string  the official page, when no command does it
 ---@field list? { key: string, name: string, desc: string, state: "on"|"off"|"restart", optional: boolean }[]  the bundles
----@field does? string  what <CR> does on the line, in words; the command or the page follows
+---@field does? string  what its button is called; the command or the page follows
+---@field buttons? noethervim.CheckButton[]  what else can be done there
 ---@field keys? noethervim.CardKey[]  the keys for it, for a line that is ok
 ---@field absent? boolean  of a toolchain: none at all, so nothing else can work yet
 ---@field outside? boolean  of a place: the file is in no project
+
+---@class noethervim.CheckButton  something to press on the card: one of `cmd`, `type`, `open`, `help` and `link`
+---@field does? string  what it is called
+---@field what? string  what stands beside it, in the place of the command or the page
+---@field cmd? string  typed into a terminal and not run
+---@field type? string  a command you finish yourself: typed up to where your part begins
+---@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
+---@field help? string
+---@field link? string
+---@field cwd? string
 
 ---@class noethervim.Language
 ---@field name string
@@ -75,7 +83,9 @@ local M = {}
 ---@field plain_tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))  tests neotest cannot see, as a command; nil when it can
 ---@field test_file? fun(ctx: noethervim.RunContext): { path: string, lines?: string[] }?  where the tests of a file go, and how they begin; nil for a test itself
 ---@field repl? table<string, string>  filetypes with an interpreter to send code to, and its name
----@field library? fun(path: string): { type?: string, example?: string, text?: string }  how a project takes in a library: the command up to its name, or in words
+---@field library? fun(path: string): noethervim.CheckButton  how a project takes in a library
+---@field code_file? fun(ctx: noethervim.RunContext): string|false|nil  of a test file, the code it tests, or false when that is not found; nil for any other file
+---@field tests_inside? string  the line where the tests in a file of code begin, as a pattern
 ---@field commands? { [1]: string, [2]: string }[]  what else its bundle can do
 ---@field learn { [1]: string, [2]: string }[]
 
@@ -150,7 +160,7 @@ function M.ready(kind, buf)
   local lang = M.get(ctx.ft)
   local bundle, on = M.bundle(ctx.ft)
   if bundle and not on then
-    return ("%s %s needs the %s bundle, which is off. :NoetherVim language turns it on."):format(
+    return ("%s %s needs the %s bundle. `:NoetherVim language` turns it on."):format(
       kind == "test" and "Testing" or "Debugging", lang and lang.name or ctx.ft, bundle:match("[^.]+$"))
   end
   if not lang then return nil end

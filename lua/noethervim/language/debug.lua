@@ -13,8 +13,7 @@ function M.blocked()
   if vim.fn.has("mac") ~= 1 or M._allowed then return nil end
   local ok, r = pcall(function() return vim.system({ "DevToolsSecurity", "-status" }, { text = true }):wait(2000) end)
   if ok and (r.stdout or ""):find("disabled", 1, true) then
-    return "macOS does not let debuggers attach to programs until Developer Mode is on. In a terminal: "
-      .. "sudo DevToolsSecurity -enable (it asks for your password; `-disable` turns it off again)."
+    return "Debugging on macOS needs Developer Mode: `sudo DevToolsSecurity -enable`"
   end
   M._allowed = true
 end
@@ -134,7 +133,7 @@ function M.program(dap, config, check)
     for k, v in pairs(self) do result[k] = v end
 
     local function stop(why)
-      if why then vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+      if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
       result.program = dap.ABORT
       return result
     end
@@ -152,7 +151,7 @@ function M.program(dap, config, check)
     end) ---@type vim.SystemCompleted
     if out.code ~= 0 then
       M.show_errors(out, plan.cwd --[[@as string]])
-      return stop("Not started: the build failed. Its errors are in the list below; ]q goes to the next.")
+      return stop("Build failed. Press `]q` / `[q` to navigate errors.")
     end
     local program = plan.program
     if type(program) == "function" then
@@ -218,8 +217,8 @@ function M.start(dap, again)
       end, started)
       table.insert(started, 1, { name = config.name, where = where })
       if config ~= last then
-        vim.notify(("`<F5>` starts \"%s\" %s until you quit. `%s` asks again."):format(config.name,
-          own and "in this file" or "in this project", require("noethervim.util").shown("<Leader>dD")), vim.log.levels.INFO, { title = "Debugger" })
+        vim.notify(("`<F5>` now starts \"%s\". Press `%s` to choose another."):format(config.name,
+          require("noethervim.util").shown("<Leader>dD")), vim.log.levels.INFO, { title = "Debugger" })
       end
       go(config)
     end)

@@ -56,10 +56,10 @@ local function server(buf, lang)
   end
   table.sort(absent)
   if vim.iter(absent):any(servers.installing) then
-    return { id = "server", state = "waiting", text = table.concat(absent, ", ") .. " is being installed" }
+    return { id = "server", state = "waiting", text = table.concat(absent, ", ") .. " is being installed (:Mason)" }
   end
-  return { id = "server", state = "missing", text = table.concat(absent, ", ") .. " is not installed. NoetherVim installs "
-    .. "it when it starts with a connection; :Mason shows how far it is" }
+  return { id = "server", state = "missing", text = table.concat(absent, ", ") .. " is not installed (:Mason). "
+    .. "It installs at the next start with a connection" }
 end
 
 ---@param buf integer
@@ -77,8 +77,7 @@ local function format(buf)
   if #absent > 0 then
     -- Asking about it loaded the formatter plugin, which installs them.
     if vim.g.noethervim_auto_install ~= false then
-      return { id = "format", state = "waiting", text = table.concat(absent, ", ")
-        .. " is not installed yet. NoetherVim does that now; :Mason shows how far it is" }
+      return { id = "format", state = "waiting", text = table.concat(absent, ", ") .. " is being installed (:Mason)" }
     end
     return { id = "format", state = "missing", text = table.concat(absent, ", ") .. " is not installed (:Mason)" }
   end
@@ -136,34 +135,29 @@ end
 ---@return noethervim.Check
 local function ready(kind, buf)
   local check = { id = kind == "test" and "tests" or "debug", state = "ok", text = "ready",
-    keys = kind == "test" and { { shown("<Leader>tt"), "run the test under the cursor" }, { shown("<Leader>ta"), "run all the tests" } }
-      or { { shown("<Leader>db"), "stop at this line when debugging, or no longer" }, { "<F5>", "start the debugger" } } } ---@type noethervim.Check
+    keys = kind == "test" and { { shown("<Leader>tt"), "run the test under the cursor" }, { shown("<Leader>ta"), "run all the tests" },
+      { shown("<Leader>tg"), "go to this file's tests, or back to the code" }, { shown("<SearchLeader>t"), "find a test" } }
+      or { { shown("<Leader>db"), "set a breakpoint on this line, or remove it" }, { "<F5>", "start the debugger" } } } ---@type noethervim.Check
   -- On in init.lua and not there: the first start had no connection.
   local plugin = require("lazy.core.config").plugins[kind == "test" and "neotest" or "nvim-dap"]
   if plugin and not plugin._.installed then
-    return { id = check.id, state = "missing", text = "its plugins are not installed: :Lazy install fetches them" }
+    return { id = check.id, state = "missing", text = "its plugins are not installed (:Lazy install)" }
   end
   local why, cmd, soon = language.ready(kind, buf)
   if why then check.state, check.text, check.cmd, check.keys = soon and "waiting" or "missing", why, cmd, nil end
   return check
 end
 
---- The test file that goes with this one: opened, or begun in a buffer that
+--- The first test of this file, where it has none yet: begun in a buffer that
 --- is nothing on disk until you save it.
 ---@param lang noethervim.Language
 ---@param ctx noethervim.RunContext
----@return noethervim.Check?
-local function offer_test(lang, ctx)
+---@return noethervim.CheckButton?
+local function first_test(lang, ctx)
   local file = lang.test_file and lang.test_file(ctx)
-  if not file then return nil end
-  local there = vim.uv.fs_stat(file.path) ~= nil
-  local name = vim.fs.basename(file.path)
-  if there and file.path ~= ctx.path then
-    return { id = "its tests", state = "note", text = "opens " .. name, open = { path = file.path } }
-  elseif file.lines then
-    return { id = "its tests", state = "note", open = file,
-      text = file.path == ctx.path and "begins some at the end of this file" or "begins " .. name }
-  end
+  if not (file and file.lines) or file.path ~= ctx.path and vim.uv.fs_stat(file.path) then return nil end
+  return { does = "Write a test", what = file.path == ctx.path and "at the end of this file" or "in " .. vim.fs.basename(file.path),
+    open = file }
 end
 
 --- The keys for sending code to a running interpreter.
@@ -211,7 +205,7 @@ function M.file(buf, lang, update)
   add(place)
   if lang.library and place.state == "ok" then
     local library = lang.library(ctx.path)
-    add({ id = "add library", state = "note", text = library.text or "", type = library.type, example = library.example, cwd = place.cwd })
+    place.buttons = { { does = library.does, what = library.what, type = library.type, link = library.link, cwd = place.cwd } }
   end
   local serving = server(buf, lang)
   serving.keys = edit(buf)
@@ -234,8 +228,7 @@ function M.file(buf, lang, update)
     if not bundle or on[bundle] then
       local check = ready(kind, buf)
       add(check)
-      local its = kind == "test" and check.state == "ok" and offer_test(lang, ctx)
-      if its then add(its) end
+      if kind == "test" and check.state == "ok" then check.buttons = { first_test(lang, ctx) } end
     end
   end
   local interpreter = repl(lang, ft)

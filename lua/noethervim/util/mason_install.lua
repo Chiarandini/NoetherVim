@@ -41,9 +41,8 @@ local function finish()
 	local parts = {}
 	if #done > 0 then parts[1] = "Installed: " .. table.concat(done, ", ") .. "." end
 	if #failed > 0 then
-		parts[#parts + 1] = "Not installed: " .. table.concat(failed, ", ")
-			.. ". Without a connection that is expected, and otherwise :MasonLog says why. "
-			.. "Every start tries again, without repeating this."
+		parts[#parts + 1] = "Could not install " .. table.concat(failed, ", ")
+			.. " (`:MasonLog` says why). The next start tries again."
 	end
 	if #parts == 0 then return end
 	announce:stop()
@@ -73,8 +72,7 @@ local function started(tool)
 	announce:start(300, 0, vim.schedule_wrap(function()
 		if #round.started == 0 then return end
 		table.sort(round.started)
-		say("Installing " .. table.concat(round.started, ", ")
-			.. ". Each works as soon as it is there; :Mason shows how far they are.", vim.log.levels.INFO)
+		say("Installing " .. table.concat(round.started, ", ") .. " (`:Mason` shows progress).", vim.log.levels.INFO)
 	end))
 end
 

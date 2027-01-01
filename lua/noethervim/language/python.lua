@@ -91,7 +91,7 @@ local function note(python)
     if not listed then return nil end
     cmd = make
   end
-  return cmd and ("No environment for this project yet, so this is the system's Python: %s"):format(cmd)
+  return cmd and ("Running with the system's Python: this project has no environment yet (`%s`)."):format(cmd)
     or ("NoetherVim cannot tell where %s keeps this project's environment: :VenvSelect picks it."):format(python.manager)
 end
 
@@ -186,7 +186,7 @@ function M.ready(kind, ctx)
   local gone = broken(python)
   if gone then return gone.error end
   if python.manager == "uv" and python.missing then
-    return "This uv project has no environment yet. `uv sync` in a terminal makes it, with everything the project needs.",
+    return "This project has no environment yet. Create it with `uv sync`.",
       "uv sync"
   end
   if kind == "test" and not python.env and python.root and python.missing and not imports(python.exe, "pytest") then
@@ -281,8 +281,8 @@ function M.project(ctx, done)
         return done({ cmd = exe .. " " .. name .. args(ctx), cwd = root, note = note(python), debug = { program = root .. "/" .. name } })
       end
     end
-    done({ error = "This project does not say what running it means: no [project.scripts], no __main__.py and no "
-      .. "main.py. <Leader>rf runs the file you are in." })
+    done({ error = "Nothing to run: no [project.scripts], __main__.py or main.py. "
+      .. "`<Leader>rf` runs this file." })
   end)
 end
 
@@ -323,11 +323,9 @@ function M.place(path)
     return { id = "environment", state = "waiting", text = ("asking %s where its environment is"):format(python.manager), project = whole }
   end
   if root then
-    return { id = "environment", state = "missing", text = ("this %s has no environment yet, so packages are not found")
-      :format(managed or "project"), cmd = (make_environment(python, root)), cwd = root, project = whole }
+    return { id = "environment", state = "missing", text = "no environment yet", cmd = (make_environment(python, root)), cwd = root, project = whole }
   end
-  return { id = "environment", state = "note", outside = true, text = "no project here: the file runs with the system's Python, which is "
-    .. "enough until you need a package", cmd = M.start().here, cwd = vim.fs.dirname(path) }
+  return { id = "environment", state = "note", outside = true, text = "no project: this file uses the system's Python, without packages", cmd = M.start().here, cwd = vim.fs.dirname(path) }
 end
 
 --- Beside the file, where pytest's own way of importing finds the module; in
@@ -352,8 +350,14 @@ function M.test_file(ctx)
     ("def test_%s():"):format(fn:lower()), ("    assert %s(...) == ..."):format(fn) } }
 end
 
+function M.code_file(ctx)
+  local name = vim.fs.basename(ctx.path)
+  local stem = name:match("^test_(.+)%.py$") or name:match("^(.+)_test%.py$")
+  return stem and (project.find(M.root(ctx.path) or ctx.dir, { stem .. ".py" }) or false)
+end
+
 function M.library(path)
-  return { type = (M.add_command(project.python(path), ""):gsub(" %-%-dev", ""):gsub(" %-%-group dev", ""):gsub(" %-dG dev", "")), example = "requests" }
+  return { type = (M.add_command(project.python(path), ""):gsub(" %-%-dev", ""):gsub(" %-%-group dev", ""):gsub(" %-dG dev", "")) }
 end
 
 function M.start()

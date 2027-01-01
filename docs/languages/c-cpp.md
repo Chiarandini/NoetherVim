@@ -41,6 +41,8 @@ its tests then run under the same keys.
 | `<Leader>ff` | format |
 | `<Leader>tt` | run the test under the cursor; `<Leader>to` shows its output |
 | `<Leader>ta` | run every test |
+| `<Leader>tg` | go to the tests of this file, and back |
+| `SearchLeader+t` | find a test |
 | `<Leader>td` | debug the test under the cursor |
 | `<Leader>db` | breakpoint on or off |
 | `<F5>` | start the debugger, and continue |

@@ -35,7 +35,7 @@ for _, key in ipairs(require("noethervim.catalog.keys")) do
 		local names = table.concat(vim.tbl_map(function(b) return b:match("[^.]+$") end, off), " and ")
 		local bundles = names .. (#off > 1 and " bundles" or " bundle")
 		vim.keymap.set(key.mode, key.lhs, function()
-			vim.notify(("%s (%s) needs the %s. :NoetherVim language sets up run, test and debug for this file's language.")
+			vim.notify(("`%s` (%s) needs the %s. `:NoetherVim language` turns it on.")
 				:format(require("noethervim.util").shown(key.lhs), purpose(key.desc), bundles), vim.log.levels.WARN,
 				{ title = "NoetherVim" })
 		end, { desc = ("%s (needs the %s)"):format(purpose(key.desc), bundles) })

@@ -24,14 +24,13 @@ local function check(buf)
   local how
   if c.cmake_root(path) then
     local dir = c.build_dir(root)
-    how = vim.fs.basename(dir) == "build" and "<Leader>rp configures the project, which writes it."
-      or ("It is written to %s; link it into the project's top directory: ln -s %s/compile_commands.json ."):format(
+    how = vim.fs.basename(dir) == "build" and "`<Leader>rp` creates it."
+      or ("It is in %s. Link it: `ln -s %s/compile_commands.json .`"):format(
         vim.fn.fnamemodify(dir, ":~:."), vim.fs.relpath(root, dir) or dir)
   else
-    how = "For a Makefile, `bear -- make` writes it (https://github.com/rizsotto/Bear)."
+    how = "`bear -- make` creates it (https://github.com/rizsotto/Bear)."
   end
-  vim.notify("clangd does not know where this project's headers are, so some of these errors are not real. It reads "
-    .. "that from compile_commands.json. " .. how)
+  vim.notify(require("noethervim.util").shown("Some errors here may be false: clangd needs compile_commands.json. " .. how))
 end
 
 --- Start clangd again for the project at `root`: it read its files with no

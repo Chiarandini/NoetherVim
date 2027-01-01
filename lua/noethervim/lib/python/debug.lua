@@ -15,7 +15,7 @@ local function this_file(extra)
       args = self.args }
     local ctx, err = require("noethervim.run").context(0)
     if not ctx then
-      vim.notify(err --[[@as string]], vim.log.levels.WARN)
+      vim.notify(require("noethervim.util").shown(err --[[@as string]]), vim.log.levels.WARN)
       config.program = dap.ABORT
       return config
     end
@@ -25,7 +25,7 @@ local function this_file(extra)
     end)
     config.pythonPath, config.cwd = how.python.exe, how.cwd
     if how.error then
-      vim.notify(how.error, vim.log.levels.WARN)
+      vim.notify(require("noethervim.util").shown(how.error), vim.log.levels.WARN)
       config.program = dap.ABORT
     elseif require("noethervim.language.python").script_of(ctx, how) then
       config.program = require("noethervim.language.python").script_of(ctx, how)
@@ -45,7 +45,7 @@ local function the_project()
     local dap, run = require("dap"), require("noethervim.run")
     local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal" }
     local function stop(why)
-      if why then vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+      if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
       config.program = dap.ABORT
       return config
     end

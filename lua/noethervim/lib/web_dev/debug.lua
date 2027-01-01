@@ -17,7 +17,7 @@ local function entry(dap, base, fill)
     local ctx, why = require("noethervim.run").context(0)
     if ctx then why = fill(config, ctx) end
     if why then
-      vim.notify(why, vim.log.levels.WARN, { title = "Debugger" })
+      vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" })
       config.program = dap.ABORT
     end
     return config
@@ -128,7 +128,7 @@ local function page(config, ctx, plan)
     if plan.error then return plan.error end
     if not run.serve then return ("Nothing answers at %s. Start the project first."):format(url) end
     local served = run.await(function(done) serve(plan, ctx, done) end)
-    if not served then return "The project printed no address to open. Its output is below." end
+    if not served then return "The project printed no address to open. See the output below." end
     url, root = served, plan.cwd
   end
   url = vim.fn.input("Address: ", url)

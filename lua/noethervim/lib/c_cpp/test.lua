@@ -5,7 +5,7 @@
 local M = {}
 
 local function say(text, level)
-  vim.schedule(function() vim.notify(text, level or vim.log.levels.WARN, { title = "Tests" }) end)
+  vim.schedule(function() vim.notify(require("noethervim.util").shown(text), level or vim.log.levels.WARN, { title = "Tests" }) end)
 end
 
 --- Configure and build the CMake project of `path`, from one of neotest's
@@ -28,7 +28,7 @@ local function build(path)
   nio.scheduler()
   if out.code ~= 0 then
     require("noethervim.language.debug").show_errors(out, answer.dir, "Build for the tests")
-    return say("No tests ran: the build failed. Its errors are in the list below; ]q goes to the next.")
+    return say("Build failed, no tests ran. Press `]q` / `[q` to navigate errors.")
   end
   if not vim.uv.fs_stat(answer.dir .. "/CTestTestfile.cmake") then
     return say("This CMake project registers no tests with CTest: its top CMakeLists.txt needs enable_testing(), and "

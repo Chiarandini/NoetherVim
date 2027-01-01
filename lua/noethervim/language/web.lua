@@ -182,7 +182,7 @@ function M.ready(kind, ctx)
   if ctx.text():find("node:test", 1, true) or ctx.text():find("bun:test", 1, true) then return nil end
   local pm = project.package_manager(root)
   local add = ("%s %s vitest"):format(pm, pm == "npm" and "install --save-dev" or "add --dev")
-  return "This project has no test runner yet. Vitest (https://vitest.dev/guide/) is the usual one: " .. add, add
+  return "This project has no test runner. To add Vitest: `" .. add .. "`", add
 end
 
 function M.project(ctx, done)
@@ -223,7 +223,7 @@ function M.project(ctx, done)
   if #items > 1 then return done({ choose = { prompt = "Start which package?", items = items } }) end
   local names = vim.tbl_keys(scripts)
   table.sort(names)
-  if #names == 0 then return done({ error = "package.json has no scripts, so running this project means nothing yet." }) end
+  if #names == 0 then return done({ error = "Nothing to run: package.json has no scripts." }) end
   done({ choose = { prompt = "Run which script?",
     items = vim.tbl_map(function(name) return { label = name, plan = plan(name) } end, names) } })
 end
@@ -239,7 +239,7 @@ end
 function M.place(path)
   local root = M.root(path)
   if not root then
-    return { id = "project", state = "note", outside = true, text = "no package.json here: the file runs by itself, and cannot use a package",
+    return { id = "project", state = "note", outside = true, text = "no package.json: this file runs by itself, without packages",
       cmd = INIT, cwd = vim.fs.dirname(path) }
   end
   local pkg, pm = project.package(root), project.package_manager(root)
@@ -274,9 +274,21 @@ function M.test_file(ctx)
   return { path = stem .. ".test." .. ext, lines = lines }
 end
 
+function M.code_file(ctx)
+  local stem, ext = ctx.path:match("^(.+)%.test%.([cm]?[jt]sx?)$")
+  if not stem then stem, ext = ctx.path:match("^(.+)%.spec%.([cm]?[jt]sx?)$") end
+  if not stem then return nil end
+  for _, base in ipairs({ stem, (stem:gsub("/__tests__/", "/")) }) do
+    for _, e in ipairs({ ext, "ts", "tsx", "js", "jsx" }) do
+      if vim.uv.fs_stat(base .. "." .. e) then return base .. "." .. e end
+    end
+  end
+  return false
+end
+
 function M.library(path)
   local pm = project.package_manager(M.root(path) --[[@as string]])
-  return { type = ("%s %s "):format(pm, pm == "npm" and "install" or "add"), example = "zod" }
+  return { type = ("%s %s "):format(pm, pm == "npm" and "install" or "add") }
 end
 
 function M.start()

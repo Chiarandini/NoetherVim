@@ -273,9 +273,7 @@ function M.enable_all(keys, after)
       end
       local ok, werr = write_file(path, new)
       if not ok then return vim.notify("NoetherVim: " .. werr, vim.log.levels.ERROR) end
-      vim.notify(("NoetherVim: enabled %s.\nQuit Neovim and start it again to load %s. The first start installs "
-        .. "what %s, which takes a minute."):format(names, #keys == 1 and "it" or "them",
-        #keys == 1 and "it needs" or "they need"), vim.log.levels.INFO)
+      vim.notify(("Turned on %s. Restart Neovim to load %s."):format(names, #keys == 1 and "it" or "them"), vim.log.levels.INFO)
     end,
   })
 end

@@ -108,7 +108,7 @@ local cases = {
     ["p/l/src/l/m.py"] = "" }, "p/l/src/l/m.py", project = { "'@/.venv/bin/run-it'", "@" } },
   { "py tests", { ["pyproject.toml"] = "", [V] = "", [".venv/lib/python3.12/site-packages/pytest/__init__.py"] = "", ["tests/test_a.py"] = "def test_a(): pass\n" },
     "tests/test_a.py", file = { "'@/.venv/bin/python' -m pytest '@/tests/test_a.py'", "@" } },
-  { "py no entry point", { ["pyproject.toml"] = "", ["x.py"] = "" }, "x.py", project = "!does not say what running it means" },
+  { "py no entry point", { ["pyproject.toml"] = "", ["x.py"] = "" }, "x.py", project = "!Nothing to run" },
   { "py under package.json", { ["package.json"] = "{}", ["tools/a.py"] = "" }, "tools/a.py", project = "!No Python project" },
 
   -- Rust
@@ -474,6 +474,26 @@ do
   end
   vim.cmd.bwipeout()
 end
+-- From a test file to the code it tests: false when that is not there, nil
+-- when it is no test file.
+do
+  for _, f in ipairs({ "pyp/pyproject.toml", "pyp/src/a/order.py", "pyp/.venv/order.py", "pyp/tests/test_order.py", "gop/go.mod",
+    "gop/a.go", "gop/a_test.go", "web/src/a.tsx", "web/src/__tests__/a.test.tsx", "jav/src/main/java/s/A.java",
+    "jav/src/test/java/s/ATest.java", "rus/Cargo.toml", "rus/src/lib.rs", "rus/tests/all.rs",
+    "cpp/lib/order.cpp", "cpp/tests/order_test.cpp" }) do write(tmp .. "/back/" .. f) end
+  write(tmp .. "/back/cpp/CMakeLists.txt", "project(x)\n")
+  for _, case in ipairs({ { "python", "pyp/tests/test_order.py", "pyp/src/a/order.py" }, { "python", "pyp/tests/test_gone.py", false },
+    { "python", "pyp/src/a/order.py" }, { "go", "gop/a_test.go", "gop/a.go" }, { "go", "gop/a.go" },
+    { "typescriptreact", "web/src/__tests__/a.test.tsx", "web/src/a.tsx" }, { "java", "jav/src/test/java/s/ATest.java", "jav/src/main/java/s/A.java" },
+    { "rust", "rus/tests/all.rs", "rus/src/lib.rs" }, { "rust", "rus/src/lib.rs" }, { "cpp", "cpp/tests/order_test.cpp", "cpp/lib/order.cpp" } }) do
+    ran = ran + 1
+    local path = vim.fs.normalize(vim.uv.fs_realpath(tmp) .. "/back/" .. case[2])
+    local got = require("noethervim.language").get(case[1]).code_file({ path = path, dir = vim.fs.dirname(path), ft = case[1],
+      args = "", text = function() return "" end })
+    local want = case[3] and vim.fs.normalize(vim.uv.fs_realpath(tmp) .. "/back/" .. case[3]) or case[3]
+    if got ~= want then fail("the code of " .. case[2], vim.inspect(got)) end
+  end
+end
 -- A key in a message is the one you press.
 for _, case in ipairs({ { "\\", "<space>", "`\\dT` <Space>cl <F5>" }, { " ", "|", "`<Space>dT` |cl <F5>" } }) do
   ran = ran + 1
@@ -522,20 +542,20 @@ do
   local keys = { id = "run", state = "ok", text = "ready", keys = { { "<F5>", "start", "go" } } }
   for _, case in ipairs({
     { "all there", { keys, { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("test", "on") } } },
-      "Everything is in place", { "turn on" }, { "✓ run", "<F5>" } },
+      "Everything is in place", { "urn on" }, { "✓ run", "<F5>" } },
     { "its bundle off", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "off"), bundle("test", "off"), bundle("repl", "off", true) } } },
-      "Go is not turned on", { "no language server" }, { "turn on all 2", "○ go", "does test", "· repl", "does repl (optional)" } },
+      "Go is not turned on", { "no language server" }, { "turn on 2 bundles: go, testing.", "○ go           [Turn on]  does go", "does test", "· repl", "does repl (optional)" } },
     { "one of them off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("test", "off") } } },
-      "Not all of it is turned on", { "turn on all" }, { "does test" } },
+      "Not all of it is turned on", { "turn on 1" }, { "[Turn on]  does test" } },
     { "just turned on", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "restart"), bundle("test", "off") } } },
-      "Quit Neovim and start it again to load what you turned on", { "does go", "no language server" }, { "does test" } },
+      "Restart Neovim to load what you turned on", { "does go", "no language server" }, { "does test" } },
     { "only the optional one off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("repl", "off", true) } } },
       "Everything is in place", {}, { "does repl (optional)" } },
     { "something missing", { keys, { id = "tests", state = "missing", text = "no pytest", cmd = "get it" } },
-      "Missing: tests", { "Everything" }, { "✗ tests", "no pytest", "get it", "✓ run", "<F5>" } },
-    { "a line that does something itself", { keys, { id = "its tests", state = "note", text = "opens a_test.go", open = { path = "/a_test.go" } },
-      { id = "add library", state = "note", text = "", type = "go get ", example = "x/y" } },
-      "Everything is in place", {}, { "its tests    <CR> on this line opens a_test.go", "<CR> on this line begins go get ...   (x/y, for example)" } },
+      "Missing: tests", { "Everything" }, { "✗ tests", "no pytest", "[Run]  get it", "✓ run", "<F5>" } },
+    { "buttons", { { id = "project", state = "ok", text = "`x`", buttons = { { type = "go get " } } },
+      { id = "tests", state = "ok", text = "ready", keys = { { "<F7>", "all" } }, buttons = { { does = "Write a test", what = "in a_test.go", open = { path = "/a_test.go" } } } } },
+      "Everything is in place", { "`" }, { "[Add a library]  go get ...", "[Write a test]  in a_test.go" } },
     { "one part for the two run keys", { keys, { id = "run project", state = "ok", text = "ready", keys = { { "<F6>", "all of it" } } } },
       "Everything is in place", { "run project" }, { "✓ run", "<F5>", "<F6>" } },
   }) do

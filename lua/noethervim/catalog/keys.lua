@@ -54,6 +54,7 @@ return {
   { lhs = "<leader>ta", mode = "n", desc = "run [a]ll the project's tests", needs = { "tools.test" } },
   { lhs = "<leader>td", mode = "n", desc = "[d]ebug nearest test", needs = { "tools.test", "tools.debug" } },
   { lhs = "<leader>tf", mode = "n", desc = "run test [f]ile", needs = { "tools.test" } },
+  { lhs = "<leader>tg", mode = "n", desc = "[g]o to this file's tests, or back", needs = { "tools.test" } },
   { lhs = "<leader>tl", mode = "n", desc = "run [l]ast test", needs = { "tools.test" } },
   { lhs = "<leader>to", mode = "n", desc = "show test [o]utput", needs = { "tools.test" } },
   { lhs = "<leader>tq", mode = "n", desc = "[q]uit running test", needs = { "tools.test" } },

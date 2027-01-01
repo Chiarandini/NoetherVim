@@ -384,8 +384,8 @@ function M.pick(ctx, choose, done)
     if item then
       picked[key] = item.label
       if item.label ~= before[key] then
-        vim.notify(("%s is what runs in this project until you quit. `%s` asks again."):format(item.label,
-          require("noethervim.util").shown("<Leader>rw")))
+        vim.notify(require("noethervim.util").shown(("`%s` now runs %s. Press `<Leader>rw` to choose another."):format(
+          choose.own and "<Leader>rf" or "<Leader>rp", item.label)))
       end
     end
     done(item)
@@ -416,14 +416,14 @@ end
 function M.start(kind, launch)
   local buf = vim.api.nvim_get_current_buf()
   local err = M.save(buf)
-  if err then return vim.notify(err, vim.log.levels.ERROR) end
+  if err then return vim.notify(require("noethervim.util").shown(err), vim.log.levels.ERROR) end
   local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
   local ft = vim.bo[buf].filetype
 
   local answered = false
   local function go(plan, label)
-    if plan.error then return vim.notify(plan.error, vim.log.levels.WARN) end
-    if plan.note then vim.notify(plan.note) end
+    if plan.error then return vim.notify(require("noethervim.util").shown(plan.error), vim.log.levels.WARN) end
+    if plan.note then vim.notify(require("noethervim.util").shown(plan.note)) end
     local root = project.root(path, ft)
     local what = kind == "project" and "project " .. vim.fs.basename(root or plan.cwd)
       or vim.fs.basename(vim.fs.dirname(path)) .. "/" .. vim.fs.basename(path)
@@ -453,7 +453,7 @@ end
 function M.which(launch)
   local buf = vim.api.nvim_get_current_buf()
   local ctx, err = M.context(buf)
-  if not ctx then return vim.notify(err --[[@as string]], vim.log.levels.WARN) end
+  if not ctx then return vim.notify(require("noethervim.util").shown(err --[[@as string]]), vim.log.levels.WARN) end
   local function try(kinds)
     local kind = table.remove(kinds, 1)
     if not kind then

@@ -33,9 +33,8 @@ function M.consumer(client)
     if #failed == 0 then
       text = passed == 1 and "The test passed." or ("All %d tests passed."):format(passed)
     else
-      local names = table.concat(failed, ", ", 1, math.min(3, #failed)) .. (#failed > 3 and ", ..." or "")
-      text = ("%d failed, %d passed: %s. `%s` on a failed test shows why."):format(#failed, passed, names,
-        require("noethervim.util").shown("<Leader>to"))
+      text = require("noethervim.util").shown(("%d failed, %d passed. Press `<SearchLeader>t` to find them, and "
+        .. "`<Leader>to` on one to see why."):format(#failed, passed))
     end
     vim.schedule(function()
       vim.notify(text, #failed > 0 and vim.log.levels.WARN or vim.log.levels.INFO,
@@ -61,6 +60,7 @@ function M.consumer(client)
   end
 
   return {
+    find = function() require("noethervim.lib.test.find").pick(client) end,
     output = function()
       local path, row = vim.api.nvim_buf_get_name(0), vim.api.nvim_win_get_cursor(0)[1] - 1
       require("nio").run(function()

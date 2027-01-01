@@ -59,7 +59,7 @@ function M.install()
     local found, pkg = pcall(registry.get_package, "jdtls")
     if not found then return say("The Java language server, jdtls, is not in Mason's list. " .. M.REMEDY) end
     if pkg:is_installing() then return end
-    say("Installing the Java language server, about 50 MB. It starts by itself when it is there.", vim.log.levels.INFO)
+    say("Installing the Java language server (about 50 MB).", vim.log.levels.INFO)
     local function failed()
       say("The Java language server could not be installed; :MasonLog says why. The next start tries again. " .. M.REMEDY)
     end

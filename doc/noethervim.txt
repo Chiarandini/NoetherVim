@@ -1033,12 +1033,13 @@ false` in `lua/config.lua` shows no such window.
     - the commands the bundle adds, and where to learn the language
 
 `✓` is ready and `✗` is missing, with what to do about it below; the top
-line names what is missing. `○` is a bundle that is off: each has a line that
-turns on that one.
+line names what is missing. `○` is a bundle that is off, with a button that
+turns it on.
 
-`<CR>` on a line does what the line says: it presses the key, turns a
-bundle on, opens a page, or opens a terminal with the command typed, for
-you to read and run. `r` looks again, `q` closes.
+What stands in brackets, `[Install]`, is a button: `<Tab>` goes to the next
+one and `<CR>` selects it. It turns a bundle on, opens a page, or opens a
+terminal with the command typed, for you to read and run. `<CR>` on a key
+presses that key. `r` refreshes, `q` closes.
 `:NoetherVim language rust` is about a language you have no file of yet.
 
                                             *noethervim-bundle-toggle*
@@ -1261,6 +1262,11 @@ Keymaps live under `<Leader>t`, the sibling of `<Leader>d` for debug: ~
     `<Leader>tO`   toggle the output panel
     `<Leader>tw`   toggle watch mode on the current file
     `<Leader>td`   debug the nearest test (needs the `debug` bundle too)
+    `<Leader>tg`   go to the tests of this file, and from there back to the
+                   code. Where there are none it offers to begin one
+    SearchLeader+t a picker of the project's tests, the failed ones first:
+                   `<CR>` goes to one, `<C-r>` runs it. In files of code;
+                   in LaTeX, Markdown and Org it lists the headings
 
 Adapters: ~
 

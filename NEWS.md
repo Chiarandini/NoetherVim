@@ -10,11 +10,15 @@ read that as `lua/<file>`.
 - **`:NoetherVim language` says what your file's language has, and what it
   lacks.** The compiler, the project, the language server, the formatter,
   running, tests and debugging each have a mark, and their keys below them.
-  `<CR>` on a line does what it says: opens the page, types the command for
-  you, turns on a bundle, or begins the file's tests. `SearchLeader+cl` opens
-  it.
+  The buttons among them open a page, type a command for you, turn on a bundle
+  or begin the file's tests. `SearchLeader+cl` opens it.
   Each language also has a page in
   [docs/languages](docs/languages/README.md).
+- **`SearchLeader+t` finds tests in files of code** when the test bundle is on,
+  the failed ones first. In LaTeX, Markdown and Org it still lists the
+  headings. `<Leader>tg` goes to the tests of a file and back.
+- **The debugger in the statusline answers to a click** with what you can do
+  now: continue, go to the stopped line, stop.
 - **Every language bundle is offered, once,** on the first file of its
   language, together with the bundles that run, test and debug code. To have no
   such windows, set `bundle_offers = false` in `lua/config.lua`.

@@ -36,9 +36,8 @@ function M.type_command(cmd, cwd, finish)
   shell = { buf = vim.api.nvim_get_current_buf(), job = job, cwd = cwd }
   vim.api.nvim_create_autocmd("TermClose", { buffer = shell.buf, once = true, callback = function() shell = nil end })
   vim.cmd.startinsert()
-  vim.notify((finish and "The command is begun: type the name after it. `<CR>` runs it," or "The command is typed and waits for you: `<CR>` runs it,")
-    .. " `<Esc><Esc>` leaves the terminal. Then look again with "
-    .. "`:NoetherVim language`.", vim.log.levels.INFO, { title = "NoetherVim" })
+  vim.notify((finish and "Type the library's name, then press `<CR>`." or "`<CR>` runs the command,")
+    .. " `<Esc><Esc>` leaves the terminal.", vim.log.levels.INFO, { title = "NoetherVim" })
 end
 
 --- Open a file, or begin it with `lines` in a buffer you can still drop.
@@ -49,16 +48,31 @@ function M.open_file(file)
   local empty = vim.api.nvim_buf_line_count(0) == 1 and vim.api.nvim_get_current_line() == ""
   vim.api.nvim_buf_set_lines(0, empty and 0 or -1, -1, false, file.lines)
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(0), 0 })
-  vim.notify(require("noethervim.util").shown("Nothing is saved yet: `:w` keeps it. `<Leader>ta` runs the tests."))
+  vim.notify(require("noethervim.util").shown("Not saved yet. Run `:w` to save it, then press `<Leader>ta` to run the tests."))
 end
 
 ---@class noethervim.CardLine
 ---@field text string
 ---@field marks? { [1]: integer, [2]: integer, [3]: string }[]  first column, last column, highlight
 ---@field act? fun()  what <CR> does there
+---@field button? boolean  one of the stops of the Tab key
 ---@field first? boolean  the cursor begins here
 
 local WIDTH = 86 -- as narrow as the screen asks, set when the card opens
+
+--- The bundles as one speaks of them.
+local CALLED = { ["task-runner"] = "runner", test = "testing", debug = "debugging" }
+
+--- What a button is called when its check does not say.
+---@param c noethervim.CheckButton
+---@return string
+function M.verb(c)
+  if not c.cmd then return c.type and "Add a library" or "Open the page" end
+  if c.cmd:find("install") or c.cmd:find("%f[%a]add%f[%A]") then return "Install" end
+  if c.cmd:find("sync") or c.cmd:find("venv") then return "Create it" end
+  if c.cmd:find("^cmake") then return "Configure" end
+  return "Run"
+end
 
 local function open_link(link) return function() vim.ui.open(link) end end
 
@@ -89,10 +103,16 @@ local function render(checks, lang, buf, again)
     add({ { "" } })
     add({ { "  " .. text, "Title" }, beside and { "   " .. beside, "Comment" } or nil })
   end
-  --- What <CR> does, under the line it belongs to.
-  local function offer(indent, does, what, act)
-    add({ { (" "):rep(indent) }, { "<CR>", "Special" }, { " " .. does .. (what and ": " or "") }, { what or "", "String" } }, act)
+  --- Something to press: what it does in brackets, and with what.
+  ---@param before { [1]: string, [2]: string? }[]
+  ---@param does string
+  ---@param what? string
+  ---@param act fun()
+  local function button(before, does, what, act)
+    add(vim.list_extend(before, { { "[" .. does .. "]", "Special" }, { "  " .. (what or ""), "Comment" } }), act)
+    lines[#lines].button = true
   end
+  local UNDER = (" "):rep(19)
   --- A key or a command, what it does, and with what.
   local function row(lhs, does, what, act)
     local left = ("      %-12s "):format(lhs)
@@ -102,38 +122,38 @@ local function render(checks, lang, buf, again)
     add({ { left, "Special" }, { middle }, { what or "", "Comment" } }, act)
   end
 
-  ---@param c noethervim.Check
-  local function action(c)
+  --- What can be done about a check, as a button under it.
+  ---@param c noethervim.CheckButton
+  ---@param first? boolean
+  local function offer(c, first)
+    local what, act
     if c.cmd then
-      return c.does or "in a terminal", c.cmd, function() M.type_command(c.cmd --[[@as string]], c.cwd or dir) end
+      what, act = c.cmd, function() M.type_command(c.cmd --[[@as string]], c.cwd or dir) end
+    elseif c.type then
+      what, act = c.type .. "...", function() M.type_command(c.type --[[@as string]], c.cwd or dir, "finish") end
+    elseif c.open then
+      act = function() M.open_file(c.open --[[@as table]]) end
+    elseif c.help then
+      what, act = ":help " .. c.help, function() vim.cmd.help(c.help) end
     elseif c.link then
-      return c.does or "open", c.link, open_link(c.link)
+      what, act = c.link:gsub("^https://", ""):gsub("/$", ""), open_link(c.link)
+    else
+      return
     end
+    button({ { UNDER } }, c.does or M.verb(c), c.what or what, act)
+    lines[#lines].first = first
   end
-  --- A line that does something itself, and says so: among keys for the file,
-  --- a bare <CR> reads as one of them.
-  ---@param c noethervim.Check
-  ---@param rest { [1]: string, [2]: string? }[]
-  ---@param act fun()
-  local function here(c, rest, act)
-    add(vim.list_extend({ { "    " }, ICON[c.state], { " " }, { ("%-12s "):format(c.id), "Title" }, { "<CR>", "Special" },
-      { " on this line " } }, rest), act)
-  end
+  --- The line of a check, and what puts it right.
   ---@param c noethervim.Check
   local function status(c)
-    local icon = ICON[c.state]
-    if c.open then return here(c, { { c.text } }, function() M.open_file(c.open --[[@as table]]) end) end
-    local does, what, act = action(c)
-    for i, part in ipairs(wrap(c.text, WIDTH - 20)) do
-      add(i == 1 and { { "    " }, icon, { " " }, { ("%-12s "):format(c.id), "Title" }, { part } }
-        or { { (" "):rep(19) .. part } }, act)
-      if i == 1 and c.state == "missing" then lines[#lines].first = true end
+    local icon, text = ICON[c.state], (c.text:gsub("`", ""))
+    for i, part in ipairs(wrap(text, WIDTH - 20)) do
+      add(i == 1 and { { "    " }, icon, { " " }, { ("%-12s "):format(c.id), "Title" }, { part } } or { { UNDER .. part } })
     end
-    if does and not c.outside then offer(19, does, what, act) end
-    if c.type then
-      here(c, { { "begins " }, { c.type .. "...", "String" }, { ("   (%s, for example)"):format(c.example), "Comment" } },
-        function() M.type_command(c.type --[[@as string]], c.cwd or dir, "finish") end)
-    end
+    if c.outside then return end
+    local at = #lines
+    offer(c --[[@as noethervim.CheckButton]], c.state == "missing")
+    if c.state == "missing" and #lines == at then lines[at].first = true end
   end
 
   local bundles ---@type { key: string, name: string, desc: string, state: "on"|"off"|"restart", optional: boolean }[]?
@@ -182,14 +202,17 @@ local function render(checks, lang, buf, again)
     add({ { "  Missing: " .. table.concat(missing, ", "), "DiagnosticError" } })
   elseif #wanted > 0 or restart then
     add({ { "  " .. (without == "off" and lang.name .. " is not turned on"
-      or restart and "Quit Neovim and start it again to load what you turned on" or "Not all of it is turned on"), "DiagnosticWarn" } })
+      or restart and "Restart Neovim to load what you turned on" or "Not all of it is turned on"), "DiagnosticWarn" } })
   elseif #waiting > 0 then
     add({ { "  Not ready yet: " .. table.concat(waiting, ", "), "DiagnosticWarn" } })
   elseif buf then
     add({ { "  Everything is in place", "DiagnosticOk" } })
   end
   if #wanted > 1 then
-    offer(2, ("turn on all %d bundles that are off, after showing the change to your init.lua"):format(#wanted), nil, enable(wanted))
+    local names = vim.tbl_map(function(b) return CALLED[b.name] or b.name end, wanted)
+    add({ { "  Press " }, { "<CR>", "Special" }, { (" on this line to turn on %d bundles: %s."):format(#wanted, table.concat(names, ", ")) } },
+      enable(wanted))
+    lines[#lines].button = true
   end
   add({ { "" } })
 
@@ -197,25 +220,22 @@ local function render(checks, lang, buf, again)
   ---@param c noethervim.Check
   local function begin(c)
     local start = lang.start(dir)
-    if c.cmd then
-      local _, what, act = action(c)
-      offer(19, "start one in this folder", what, act)
-    end
+    if c.cmd then offer({ does = "Start one here", cmd = c.cmd, cwd = c.cwd }, c.state == "missing") end
     if start.new then
-      offer(19, "start one in a new folder", start.new, function() M.type_command(start.new --[[@as string]], dir) end)
-      if start.open then add({ { (" "):rep(24) .. "and then open " .. start.open, "Comment" } }) end
+      offer({ does = "Start one in a new folder", cmd = start.new, cwd = dir })
+      if start.open then add({ { UNDER .. "  then open " .. start.open, "Comment" } }) end
     end
-    if start.help then offer(19, "the file to begin with", ":help " .. start.help, function() vim.cmd.help(start.help) end) end
-    offer(19, "how it works", start.link, open_link(start.link))
+    if start.help then offer({ does = "See an example to copy", help = start.help }) end
+    offer({ does = "Read how it works", link = start.link })
   end
   --- A bundle that is off, in one line.
   local function bundle(b, id)
     local desc = b.desc:gsub("%s*%b()", ""):gsub("^[^:]+:%s+", "")
     if b.state == "restart" then
-      add({ { "    " }, ICON.waiting, { " " }, { ("%-12s "):format(id), "Title" }, { "on, once you quit Neovim and start it again" } })
+      add({ { "    " }, ICON.waiting, { " " }, { ("%-12s "):format(id), "Title" }, { "on after a restart" } })
     else
-      add({ { "    " }, b.optional and ICON.note or ICON.off, { " " }, { ("%-12s "):format(id), "Title" }, { "<CR>", "Special" },
-        { " turn on: " }, { desc .. (b.optional and " (optional)" or ""), "Comment" } }, enable({ b }))
+      button({ { "    " }, b.optional and ICON.note or ICON.off, { " " }, { ("%-12s "):format(id), "Title" } }, "Turn on",
+        desc .. (b.optional and " (optional)" or ""), enable({ b }))
     end
   end
 
@@ -232,7 +252,8 @@ local function render(checks, lang, buf, again)
     for _, key in ipairs(c.keys or {}) do
       row(key[1], key[2], key[3], function() vim.api.nvim_feedkeys(vim.keycode(key[1]), "m", false) end)
     end
-    if c.absent then add({ { (" "):rep(19) .. "Then start Neovim from a new terminal.", "Comment" } }) end
+    for _, b in ipairs(c.buttons or {}) do offer(b) end
+    if c.absent then add({ { UNDER .. "Then restart Neovim from a new terminal.", "Comment" } }) end
     if i == 1 then
       for _, b in ipairs(off) do
         if b.key:find("^languages%.") then bundle(b, b.name) end
@@ -307,7 +328,7 @@ local function open(lang, buf)
     end
     win = vim.api.nvim_open_win(float, true, vim.tbl_extend("error", place, { style = "minimal", border = "rounded",
       title = (" %s%s "):format(lang.name, path and " · " .. vim.fn.fnamemodify(path, ":~:.") or ""), title_pos = "center",
-      footer = " <CR> do what the line says   r look again   q close ", footer_pos = "center" }))
+      footer = " <CR> select   <Tab> next   r refresh   q close ", footer_pos = "center" }))
     vim.wo[win].cursorline, vim.wo[win].wrap = true, true
     -- A float's background is often the cursor line's too.
     vim.wo[win].winhighlight = "CursorLine:Visual"
@@ -327,8 +348,18 @@ local function open(lang, buf)
     if not (line and line.act) then return end
     close()
     line.act()
-  end, "do what the line says")
-  key("r", look, "look again")
+  end, "select")
+  --- To the next button, or the one before, and around.
+  local function go(by)
+    local at, n = vim.api.nvim_win_get_cursor(0)[1], #lines
+    for i = 1, n do
+      local to = (at - 1 + by * i) % n + 1
+      if lines[to].button then return vim.api.nvim_win_set_cursor(0, { to, 0 }) end
+    end
+  end
+  key("<Tab>", function() go(1) end, "next")
+  key("<S-Tab>", function() go(-1) end, "previous")
+  key("r", look, "refresh")
   key("q", close, "close")
   key("<Esc>", close, "close")
   look()
@@ -376,10 +407,10 @@ function M.language(name)
   local key, on = nil, nil
   if ft ~= "" then key, on = language.bundle(ft) end
   if key and not on then return require("noethervim.catalog.toggle").enable_all({ key }) end
-  if key then return vim.notify(("The %s bundle is on. :NoetherVim bundles shows what it has."):format(key:match("[^.]+$"))) end
+  if key then return vim.notify(("The %s bundle is on. `:NoetherVim bundles` shows what it has."):format(key:match("[^.]+$"))) end
   if ft ~= "" then
-    return vim.notify(("NoetherVim has no setup of its own for %s. Highlighting, a language server and a formatter may "
-      .. "still work: :checkhealth vim.lsp, :ConformInfo."):format(ft))
+    return vim.notify(("NoetherVim has no setup of its own for %s. A language server and a formatter may still work: "
+      .. "`:checkhealth vim.lsp`, `:ConformInfo`."):format(ft))
   end
   local all = language.all()
   local names = vim.tbl_keys(all)

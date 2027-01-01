@@ -221,13 +221,12 @@ function M.explain(ctx)
   local width = math.min(64, vim.o.columns - 8)
   local lines = {}
   if modules then
-    lines = notice.wrap("The language server cannot find: " .. table.concat(modules, ", ") .. ".", width)
+    lines = notice.wrap("Not found: " .. table.concat(modules, ", ") .. ".", width)
     lines[#lines + 1] = ""
   end
-  vim.list_extend(lines, notice.wrap("No virtual environment is in use here. "
-    .. (python.manager == "uv" and "`uv sync` in a terminal makes this project's. " or "")
-    .. "If its packages are installed in one, pick it: the choice is remembered for this project.", width))
-  vim.list_extend(lines, { "", "<CR>   :VenvSelect", "<Esc>  close" })
+  vim.list_extend(lines, notice.wrap("This project has no virtual environment in use."
+    .. (python.manager == "uv" and " `uv sync` creates one." or ""), width))
+  vim.list_extend(lines, { "", "<CR>   choose an existing one", "<Esc>  close" })
   notice.float({
     lines = lines,
     width = width,

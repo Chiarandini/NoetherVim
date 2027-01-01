@@ -62,7 +62,7 @@ local function show(meta)
   mark(key)
   local width = math.min(72, vim.o.columns - 8)
   local function enable(keys) return function() require("noethervim.catalog.toggle").enable_all(keys) end end
-  local once = "This shows once. `bundle_offers = false` in lua/config.lua turns such offers off."
+  local once = "Shown once per %s. `bundle_offers = false` in lua/config.lua turns this off for all %ss."
 
   local language = require("noethervim.language")
   local lang = language.get(vim.bo.filetype)
@@ -73,31 +73,31 @@ local function show(meta)
     vim.list_extend(lines, notice.wrap(meta.about or meta.desc or "", width))
     vim.list_extend(lines, { "", "<CR>   show the change to init.lua that enables it",
       "<Esc>  close; :NoetherVim bundles lists every bundle", "" })
-    vim.list_extend(lines, notice.wrap(once, width))
+    vim.list_extend(lines, notice.wrap(once:format("bundle", "bundle"), width))
     return notice.float({ lines = lines, width = width,
       keys = { { "<CR>", enable({ key }), desc = "review and enable the bundle" } } })
   end
 
-  local names = vim.tbl_map(function(k) return k:match("[^.]+$") end, companions)
-  local lines = { ("%s has a bundle, which is off. It adds:"):format(lang.name), "" }
-  vim.list_extend(lines, notice.wrap(meta.about or meta.desc or "", width))
-  table.insert(lines, "")
-  vim.list_extend(lines, notice.wrap(("Running, testing and debugging from the editor are bundles too, for every language: %s.")
-    :format(table.concat(names, ", ")), width))
-  if (lang.repl or {})[vim.bo.filetype] then
-    vim.list_extend(lines, notice.wrap("The repl bundle is apart: it is for trying out lines one at a time, which not every "
-      .. "language can.", width))
+  local lines = { ("Set up %s?"):format(lang.name), "" }
+  local desc = { [key] = meta.desc }
+  local dir = require("noethervim.catalog.meta").dir()
+  for _, b in ipairs(dir and require("noethervim.catalog.meta").scan(dir) or {}) do desc[b.category .. "." .. b.name] = b.desc end
+  for _, k in ipairs(vim.list_extend({ key }, companions)) do
+    local does = (desc[k] or ""):gsub("%s*%b()", ""):gsub("^[^:]+:%s+", "")
+    for i, part in ipairs(notice.wrap(does, width - 16)) do
+      lines[#lines + 1] = ("  %-13s %s"):format(i == 1 and k:match("[^.]+$") or "", part)
+    end
   end
   local first = lang.toolchain()
   if first.state == "missing" then
     table.insert(lines, "")
-    vim.list_extend(lines, notice.wrap(("First, though: %s. %s"):format(first.text, first.link or ""), width))
+    vim.list_extend(lines, notice.wrap(("%s: %s"):format(first.text, first.link or ""), width))
   end
   vim.list_extend(lines, { "",
-    "<CR>   turn all of it on: shows the change to your init.lua first",
-    ("o      only the %s bundle"):format(meta.name),
-    require("noethervim.util").shown("<Esc>  not now; <SearchLeader>cl turns them on one by one"), "" })
-  vim.list_extend(lines, notice.wrap(once, width))
+    ("<CR>   turn on all %d"):format(#companions + 1),
+    ("o      only %s"):format(meta.name),
+    require("noethervim.util").shown("<Esc>  not now (<SearchLeader>cl opens this later)"), "" })
+  vim.list_extend(lines, notice.wrap(once:format("language", "language"), width))
   notice.float({
     lines = lines,
     width = width,
@@ -119,7 +119,7 @@ local function name_card(ft)
   local key = "language-card:" .. lang.name
   if not on or notice.seen(key) then return end
   notice.mark(key)
-  vim.notify((":NoetherVim language shows how to run, test and debug this file, and what is still missing for %s.")
+  vim.notify(("`:NoetherVim language` shows how to run, test and debug %s.")
     :format(lang.name), vim.log.levels.INFO, { title = "NoetherVim" })
 end
 

@@ -31,7 +31,7 @@ for _, ft in ipairs(run.filetypes()) do
 		local cmd, cwd, reason
 		if not err then cmd, cwd, reason = run.command("file", 0) end
 		if not cmd then
-			vim.notify(err or reason or "Nothing to run here.", vim.log.levels.WARN)
+			vim.notify(require("noethervim.util").shown(err or reason or "Nothing to run here."), vim.log.levels.WARN)
 			return nil
 		end
 		---@cast cwd string run.command returns a directory with every command
