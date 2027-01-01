@@ -51,7 +51,7 @@ local function the_project()
     if not ctx then return stop(err) end
     local plan = run.await(function(done) run.resolve("project", 0, done) end) ---@type noethervim.RunPlan
     if plan.choose then
-      local picked = run.await(function(done) run.pick("debug project" .. ctx.path, plan.choose, done) end)
+      local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
       if not picked then return stop() end
       plan = picked.plan
     end

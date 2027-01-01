@@ -18,7 +18,8 @@
 -- Keymaps:
 --   <leader>rf    run the current file
 --   <leader>rp    run the project around it (cargo, go.mod, npm, Maven, make)
---   <c-w><c-r>   toggle task list
+--   <leader>rw    choose again which program, where a project has several
+--   <c-w><c-r>    show or hide the task list and the output
 
 -- What each language runs comes from `noethervim.run`, shared with core's
 -- <leader>rc. What is local to this bundle is running it through overseer.
@@ -49,7 +50,7 @@ local function show(task, focus)
 	end)
 	vim.keymap.set("n", "q", function()
 		if task:is_running() then
-			vim.notify("Still running. <C-w>p goes back to your code; :OverseerToggle hides this.")
+			vim.notify("Still running. <C-w>p goes back to your code; <C-w><C-r> hides this.")
 			return
 		end
 		vim.cmd.wincmd("p")
@@ -60,12 +61,10 @@ local function show(task, focus)
 	if win then
 		vim.api.nvim_set_current_win(win)
 		if task:is_running() then vim.cmd.startinsert() end
-		local notice = require("noethervim.util.notice")
-		if not notice.seen("run-focus") then
-			notice.mark("run-focus")
-			vim.notify("You are in the program's output, so what you type goes to it. <Esc><Esc><C-w>p goes back to "
-				.. "your code; once the program has ended, q closes the output. (This shows once.)")
-		end
+		require("noethervim.util.notice").teach("run-focus", "What you type now goes to the program.\n"
+			.. "<Esc><Esc><C-w>p  back to your code\n"
+			.. "q                 close it, when it has ended\n"
+			.. "<C-w><C-r>        bring it back, or hide it", "Run")
 	end
 end
 
@@ -116,7 +115,8 @@ return {
 		specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("overseer.nvim", {
 			{ "<leader>rf", function() run.start("file", launch) end,    desc = "Run this [f]ile" },
 			{ "<leader>rp", function() run.start("project", launch) end, desc = "Run this [p]roject" },
-			{ "<c-w><c-r>", "<cmd>OverseerToggle<cr>",            desc = "Task list" },
+			{ "<leader>rw", function() run.which(launch) end,            desc = "Run: choose [w]hich program" },
+			{ "<c-w><c-r>", "<cmd>OverseerToggle<cr>",            desc = "Task list and output" },
 		}) } },
 		opts = {
 			task_list = {

@@ -404,16 +404,30 @@ local function follow(buf)
 	}) or nil
 end
 
----Start, or continue a stopped session. Starting saves first, since what is
+---Start, after asking what when `again`. Starting saves first, since what is
 ---debugged is what is on disk, and says what is known to be in the way.
+---@param again? boolean
+local function start(again)
+	local why = require("noethervim.language").ready("debug")
+		or require("noethervim.run").save(vim.api.nvim_get_current_buf())
+	if why then return vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+	require("noethervim.language.debug").start(require("dap"), again)
+end
+
+---Start, or continue a stopped session.
 local function continue()
 	local dap = require("dap")
-	if not dap.session() then
-		local why = require("noethervim.language").ready("debug")
-			or require("noethervim.run").save(vim.api.nvim_get_current_buf())
-		if why then return vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+	if next(dap.sessions()) then return dap.continue() end
+	start()
+end
+
+---Start something else than the last time.
+local function choose()
+	if next(require("dap").sessions()) then
+		return vim.notify(("A program is being debugged: %sdT ends it."):format(vim.g.mapleader),
+			vim.log.levels.WARN, { title = "Debugger" })
 	end
-	dap.continue()
+	start(true)
 end
 
 ---@param action string
@@ -543,11 +557,13 @@ return {
 							pcall(dapui.close, {})
 							dapui.open({})
 						end
-						local notice = require("noethervim.util.notice")
-						if notice.seen("debug-console") then return end
-						notice.mark("debug-console")
-						vim.notify("The program runs in the Console, the panel at the bottom right. If it asks for input, "
-							.. "go there, press i and answer.", vim.log.levels.INFO, { title = "Debugger" })
+						local leader = vim.g.mapleader
+						require("noethervim.util.notice").teach("debug-console",
+							"The program runs in the Console, the panel at the bottom right.\n"
+							.. "If it asks for input, go there, press i and answer.\n"
+							.. "<F10>  one line on      <F11>  into the call\n"
+							.. ("<F5>   to the next stop  %sdT   end it\n"):format(leader)
+							.. ("%sdu    close or open the panels"):format(leader), "Debugger")
 					end
 					-- Not closed when the program ends: its output is in there, and a
 					-- run that never stopped has nothing else to show.
@@ -594,6 +610,7 @@ return {
 			{ require("noethervim.util").search_leader .. "D", icon = { icon = require("noethervim.util").icons.debug, color = "red" }, group = "Debug" },
 		}) }, { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("nvim-dap", vim.list_extend(vim.list_extend(stepping_keys(), {
 			{ "<leader>db", function() require("dap").toggle_breakpoint()                          end, desc = "DAP: Toggle Breakpoint" },
+			{ "<leader>dD", choose,                                                                     desc = "DAP: Choose What to Debug" },
 			{ "<leader>dc", function()
 				require("dap").clear_breakpoints()
 				vim.notify("Cleared Breakpoints", 2, { title = "Debugger", icon = require("noethervim.util.icons").debug })

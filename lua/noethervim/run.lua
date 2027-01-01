@@ -48,16 +48,14 @@ end
 ---@return noethervim.RunConfig
 function M.config() return require("noethervim.config").get().run or {} end
 
---- Whether a run of `kind` takes the cursor to its output. A file's does,
---- so that a program asking for input gets it; a project's is often a server
---- that runs for hours beside the code.
+--- Whether a run of `kind` takes the cursor to its output, so that a program
+--- asking for input gets it.
 ---@param kind noethervim.RunKind
 ---@return boolean
 function M.focus(kind)
   local focus = M.config().focus
   if type(focus) == "table" then focus = focus[kind] end
-  if focus == nil then return kind == "file" end
-  return focus --[[@as boolean]]
+  return focus ~= false
 end
 
 --- Where the program made from a single source file goes: the cache, one
@@ -336,21 +334,44 @@ function M.save(buf)
   end
 end
 
-local last_choice = {} ---@type table<string, string>
+--- The program picked in each project, until Neovim ends. Not kept longer: a
+--- question once a session costs little, and an answer from last month that
+--- nobody remembers giving costs a lot.
+local picked = {} ---@type table<string, string>
+local before = {} ---@type table<string, string>  what was picked until M.forget, offered first
 
---- Let the reader pick one of `choose.items`, the last one first.
----@param key string
----@param choose table
+---@param ctx noethervim.RunContext
+local function pick_key(ctx) return project.root(ctx.path, ctx.ft) or ctx.path end
+
+--- One of `choose.items`: the one picked before in this project, by running
+--- or by debugging, or else the reader is asked.
+---@param ctx noethervim.RunContext
+---@param choose { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 ---@param done fun(item: table?)
-function M.pick(key, choose, done)
+function M.pick(ctx, choose, done)
+  local key = choose.own and ctx.path or pick_key(ctx)
   local items = vim.list_slice(choose.items)
   for i, item in ipairs(items) do
-    if item.label == last_choice[key] then table.insert(items, 1, table.remove(items, i)) break end
+    if item.label == picked[key] then return done(item) end
+    if item.label == before[key] then table.insert(items, 1, table.remove(items, i)) end
   end
   vim.ui.select(items, { prompt = choose.prompt, format_item = function(i) return i.label end }, function(item)
-    if item then last_choice[key] = item.label end
+    if item then
+      picked[key] = item.label
+      if item.label ~= before[key] then
+        vim.notify(("%s is what runs in this project until you quit. %srw asks again."):format(item.label, vim.g.mapleader))
+      end
+    end
     done(item)
   end)
+end
+
+--- Ask again which program, the next time it matters.
+---@param ctx noethervim.RunContext
+function M.forget(ctx)
+  for _, key in ipairs({ pick_key(ctx), ctx.path }) do
+    before[key], picked[key] = picked[key] or before[key], nil
+  end
 end
 
 ---@class noethervim.Run: noethervim.RunPlan
@@ -389,7 +410,7 @@ function M.start(kind, launch)
   M.resolve(kind, buf, function(plan)
     answered = true
     if plan.choose then
-      return M.pick(kind .. (project.root(path, ft) or path), plan.choose, function(item)
+      return M.pick(assert(M.context(buf)), plan.choose, function(item)
         if item then go(item.plan, item.label) end
       end)
     end
@@ -399,6 +420,26 @@ function M.start(kind, launch)
   vim.defer_fn(function()
     if not answered and ft == "python" then vim.notify("Asking where this project's Python environment is...") end
   end, 400)
+end
+
+--- Choose again which program of the project runs, and run it.
+---@param launch fun(run: noethervim.Run)
+function M.which(launch)
+  local buf = vim.api.nvim_get_current_buf()
+  local ctx, err = M.context(buf)
+  if not ctx then return vim.notify(err --[[@as string]], vim.log.levels.WARN) end
+  local function try(kinds)
+    local kind = table.remove(kinds, 1)
+    if not kind then
+      return vim.notify("There is one program to run here, so there is nothing to choose.")
+    end
+    M.resolve(kind, buf, function(plan)
+      if not plan.choose then return try(kinds) end
+      M.forget(ctx)
+      M.start(kind, launch)
+    end)
+  end
+  try({ "project", "file" })
 end
 
 return M

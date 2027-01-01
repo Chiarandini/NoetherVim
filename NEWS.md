@@ -10,7 +10,8 @@ read that as `lua/<file>`.
 - **`:NoetherVim language` says what your file's language has, and what it
   lacks.** The compiler, the project, the language server, the formatter, what
   the run keys would run, and whether tests and the debugger are ready. `<CR>`
-  on a line with something missing opens the page or types the command for you.
+  on a line with something missing opens the page or types the command for you,
+  and can begin the file's tests. `SearchLeader+cl` opens it.
   Each language also has a page in
   [docs/languages](docs/languages/README.md).
 - **Every language bundle is offered, once,** on the first file of its
@@ -18,11 +19,15 @@ read that as `lua/<file>`.
   such windows, set `bundle_offers = false` in `lua/config.lua`.
 - **`<Leader>rf` and `<Leader>rp` run what the project uses.** Python runs with
   the project's `.venv`, or through uv, poetry or pipenv; C and C++ through
-  CMake; Java through Maven or Gradle. They save your files first, and `rf` moves
-  the cursor into the output so that the program can ask you something;
-  `<Esc><Esc><C-w>p` goes back. To run what is on disk, or to stay in the code,
-  set `run = { save = false }` or `run = { focus = { file = false } }` in
-  `lua/config.lua`. `<Leader>ra` is new: the arguments the program is given.
+  CMake; Java through Maven or Gradle. They save your files first, and move the
+  cursor into the output so that the program can ask you something;
+  `<Esc><Esc><C-w>p` goes back, and `<C-w><C-r>` brings a closed output back. To
+  run what is on disk, or to stay in the code, set `run = { save = false }` or
+  `run = { focus = false }` in `lua/config.lua`. `<Leader>ra` is new: the
+  arguments the program is given.
+- **A choice is asked for once.** Which program of a project runs, and what
+  `<F5>` starts, are remembered until you quit Neovim. `<Leader>rw` and
+  `<Leader>dD` ask again.
 - **`require("noethervim.run").languages` is gone.** If you put a command of
   yours there, move it to `run = { file = { <filetype> = "..." } }` in
   `lua/config.lua`.
@@ -46,6 +51,8 @@ read that as `lua/<file>`.
 - **Tests save and build first, and say what stands in the way:** no pytest in
   the environment, no module, a runner that is not installed. `<Leader>ta` runs
   the tests of the file's project, not of the directory Neovim started in.
+- **The Python REPL of the repl bundle is the project's**, so `import` finds its
+  packages. It was `python3` from your shell.
 - **A language server that is not installed is named once,** with the command for
   it, and is quiet after that.
 - **A failed run says what went wrong and where**, and `:cc` goes there. This

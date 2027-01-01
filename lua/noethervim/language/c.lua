@@ -248,7 +248,8 @@ local function cmake(ctx, done)
         plan = { cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd, build = compile, program = program } })
     end
     if #items == 1 then return done(items[1].plan) end
-    done({ choose = { prompt = "Which program?", items = items } })
+    -- A stray file's answer is its own: the project's would leave it out.
+    done({ choose = { prompt = "Which program?", own = stray, items = items } })
   end)
 end
 

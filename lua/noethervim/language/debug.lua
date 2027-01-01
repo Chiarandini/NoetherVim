@@ -91,7 +91,7 @@ function M.plan(ctx, field)
   for _, kind in ipairs({ "file", "project" }) do
     local plan = run.await(function(done) run.resolve(kind, 0, done) end) ---@type noethervim.RunPlan
     if plan.choose then
-      local picked = run.await(function(done) run.pick("debug" .. ctx.path, plan.choose, done) end)
+      local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
       if not picked then return nil end
       plan = picked.plan
     end
@@ -143,6 +143,67 @@ function M.program(dap, config, check)
     if ctx.args ~= "" then result.args = run.words(ctx.args, plan.cwd) end
     return result
   end })
+end
+
+--- What was started, the latest first. "This file" is remembered for the file
+--- it was: in another one it would start another program. Anything else is the
+--- whole project's.
+local started = {} ---@type { name: string, where: string }[]
+
+--- The entry to start without asking: the latest started from here that is
+--- still on offer, this file's own before the project's.
+---@param configs table[]
+---@param file string
+---@param root string
+---@return table?
+local function remembered(configs, file, root)
+  for _, where in ipairs({ file, root }) do
+    for _, before in ipairs(started) do
+      for _, config in ipairs(before.where == where and configs or {}) do
+        if config.name == before.name then return config end
+      end
+    end
+  end
+end
+
+--- Start debugging: what was started here before, or else the reader is
+--- asked. For the time Neovim runs, like the program <Leader>rf runs.
+---@param dap table  the plugin, from the bundle that has it
+---@param again? boolean  ask, whatever was started before
+function M.start(dap, again)
+  local buf = vim.api.nvim_get_current_buf()
+  local ctx = require("noethervim.run").context(buf)
+  if not ctx then return dap.continue() end
+  local root = require("noethervim.project").root(ctx.path, ctx.ft) or ctx.path
+  coroutine.wrap(function()
+    local configs = {}
+    local sources = vim.tbl_keys(dap.providers.configs)
+    table.sort(sources)
+    for _, source in ipairs(sources) do vim.list_extend(configs, dap.providers.configs[source](buf) or {}) end
+    -- nvim-dap says what there is to say about having none.
+    if #configs == 0 then return dap.continue() end
+    local function go(config) dap.run(config, { filetype = ctx.ft }) end
+    if again then require("noethervim.run").forget(ctx) end
+    if #configs == 1 then return go(configs[1]) end
+    local last = remembered(configs, ctx.path, root)
+    if last and not again then return go(last) end
+
+    vim.ui.select(configs, { prompt = "Debug what?", format_item = function(c) return c.name end }, function(config)
+      if not config then return end
+      local own = config.name:lower():find("this file", 1, true) ~= nil
+      local where = own and ctx.path or root
+      -- Picked in this file, so it is what this file means from now on.
+      started = vim.tbl_filter(function(s)
+        return s.where ~= ctx.path and not (s.where == where and s.name == config.name)
+      end, started)
+      table.insert(started, 1, { name = config.name, where = where })
+      if config ~= last then
+        vim.notify(("<F5> starts \"%s\" %s until you quit. %sdD asks again."):format(config.name,
+          own and "in this file" or "in this project", vim.g.mapleader), vim.log.levels.INFO, { title = "Debugger" })
+      end
+      go(config)
+    end)
+  end)()
 end
 
 return M

@@ -1687,10 +1687,14 @@ Running code: ~
     its project.
 
     `rf` moves the cursor into the output, so that a program that asks for
-    input gets your answer. <Esc><Esc><C-w>p goes back to your code, and once
-    the program has ended `q` closes the output. `rp` leaves the cursor in
-    the code, since a server runs for hours. Running again replaces the run
-    before.
+    input gets your answer; so does `rp`. <Esc><Esc><C-w>p goes back to your
+    code, and once the program has ended `q` closes the output. `<C-w><C-r>`
+    brings it back, or hides it while the program runs. Running again
+    replaces the run before.
+
+    Where a project has several programs you are asked which, once: `rf`,
+    `rp` and `<F5>` then run that one until you quit Neovim. `<Leader>rw`
+    asks again.
 
     What each language runs: ~
 
@@ -1735,7 +1739,8 @@ Running code: ~
     command gets it at the end. A function receives the file's `path`, `dir`,
     `ft` and `args`, and returns the command, or nil for NoetherVim's. In the
     same table, `save = false` runs what is on disk, and
-    `focus = { file = false, project = true }` changes where the cursor goes.
+    `focus = false` leaves the cursor in the code. For one of the two keys:
+    `focus = { project = false }`, if your projects are servers.
 
                                                           *noethervim-cmake*
 A CMake project to start from: ~
@@ -1767,7 +1772,12 @@ Debugging: ~
     terminals that cannot deliver one. The alias letters come from gdb:
     next, step, finish.
 
-    `<F5>`    / `<Leader>dd`   Start a session, or continue a stopped one
+    `<F5>`    / `<Leader>dd`   Start a session, or continue a stopped one.
+                           Where there are several things to start it asks
+                           the first time, and starts the same one until you
+                           quit Neovim: "This file" in that file, anything
+                           else in the whole project.
+              `<Leader>dD`   Choose again what to start
     `<F6>`    / `<Leader>dS`   Restart the session
     `<S-F5>`  / `<Leader>dT`   Terminate: stop the program, end the session
     `<F10>`   / `<Leader>dn`   Step over
@@ -1810,6 +1820,15 @@ Debugging: ~
                         it has stopped
     `<Leader>dal`       Serve this Neovim on port 8086, to be attached to
                         from a second instance
+
+    Which panels there are, where, and how large is nvim-dap-ui's `layouts`
+    (|dapui.setup()|). Yours replace NoetherVim's. In `lua/plugins/`, for the
+    variables and the console only: >lua
+        { "rcarriga/nvim-dap-ui", opts = { layouts = {
+          { position = "right", size = 50, elements = { "scopes" } },
+          { position = "bottom", size = 12, elements = { "console" } },
+        } } }
+<
 
     The panels open when a session starts and stay when it ends, with the
     program's output; `<Leader>du` closes them. Scopes, watches, call stack

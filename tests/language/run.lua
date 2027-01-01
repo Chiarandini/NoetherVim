@@ -321,5 +321,59 @@ do
   local got = require("noethervim.lib.web_dev.test").vitest_pattern(node("test", "a + b", group))
   if got ~= [[^\s?add\s\(ints\)(?: >)?\sa\s\+\sb$]] then fail("vitest pattern", got) end
 end
+-- The program picked is asked for once in a project, and a stray file's is its own.
+do
+  local run, asked = require("noethervim.run"), 0
+  vim.ui.select = function(items, _, on_choice) asked = asked + 1 on_choice(items[#items]) end
+  vim.notify = function() end
+  local function ctx(path) return { path = path, dir = vim.fs.dirname(path), ft = "c", args = "", text = function() return "" end } end
+  local function pick(c, own, ...)
+    local got
+    run.pick(c, { prompt = "?", own = own, items = vim.tbl_map(function(l) return { label = l, plan = {} } end, { ... }) },
+      function(item) got = item.label end)
+    return got
+  end
+  write(tmp .. "/pick/CMakeLists.txt", "project(x)\n")
+  for _, f in ipairs({ "a.c", "b.c", "stray.c" }) do write(tmp .. "/pick/" .. f) end
+  local a, b, stray = ctx(tmp .. "/pick/a.c"), ctx(tmp .. "/pick/b.c"), ctx(tmp .. "/pick/stray.c")
+  for _, case in ipairs({
+    { "asks at first", function() return pick(a, nil, "one", "two") end, "two", 1 },
+    { "then no more", function() return pick(b, nil, "two", "three") end, "two", 1 },
+    { "not for a file of its own", function() return pick(stray, true, "two", "alone") end, "alone", 2 },
+    { "asks when it is not there", function() return pick(b, nil, "three", "four") end, "four", 3 },
+    { "asks again when told to", function() run.forget(a) return pick(a, nil, "one", "four") end, "one", 4 },
+  }) do
+    ran = ran + 1
+    local got = case[2]()
+    if got ~= case[3] or asked ~= case[4] then fail("pick: " .. case[1], vim.inspect({ got, asked })) end
+  end
+end
+-- Where a file's tests go.
+do
+  local P = tmp .. "/tests-of/"
+  write(P .. "py/pyproject.toml") write(P .. "src/pyproject.toml") write(P .. "src/src/pkg/__init__.py")
+  write(P .. "go/go.mod", "module x\n") write(P .. "rs/Cargo.toml", "[package]\n")
+  for _, case in ipairs({
+    { "python", "py/order.py", "def total(x): pass\n", "py/test_order.py", "from order import total" },
+    { "python", "py/main.py", "def main(): pass\n", "py/test_main.py", "def test_main():" },
+    { "python", "src/src/pkg/a.py", "def f(): pass\n", "src/tests/test_a.py", "from pkg.a import f" },
+    { "python", "py/test_order.py", "" },
+    { "go", "go/a.go", "package a\n\nfunc Sum() {}\n", "go/a_test.go", "package a" },
+    { "go", "go/a_test.go", "package a\n" },
+    { "rust", "rs/src/lib.rs", "pub fn sum() {}\n", "rs/src/lib.rs", "" },
+    { "rust", "rs/src/b.rs", "#[test]\nfn a() {}\n" },
+    { "java", "j/src/main/java/a/B.java", "package a.b;\n", "j/src/test/java/a/BTest.java", "package a.b;" },
+    { "java", "B.java", "class B {}\n" },
+  }) do
+    ran = ran + 1
+    write(P .. case[2], case[3])
+    local path = P .. case[2]
+    local got = require("noethervim.language").get(case[1]).test_file({ path = path, dir = vim.fs.dirname(path), ft = case[1],
+      args = "", text = function() return case[3] end })
+    if (got and got.path) ~= (case[4] and P .. case[4]) or got and got.lines[1] ~= case[5] then
+      fail("tests of " .. case[2], vim.inspect(got))
+    end
+  end
+end
 print(("%d checks, %d failing"):format(ran, failed))
 vim.cmd(failed > 0 and "cquit 1" or "quitall!")

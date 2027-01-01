@@ -48,6 +48,19 @@ function M.mark(key) record(key, true) end
 ---@param key string
 function M.forget(key) record(key, nil) end
 
+--- Say something once, ever, and leave it on the screen until <Esc>: a message
+--- that teaches a key is no use to someone who is still finding the window it
+--- is in.
+---@param key string
+---@param text string
+---@param title? string
+function M.teach(key, text, title)
+  if M.seen(key) then return end
+  M.mark(key)
+  vim.notify(text .. "\n\nThis shows once. <Esc> in Normal mode closes it.", vim.log.levels.INFO,
+    { title = title or "NoetherVim", timeout = 0 })
+end
+
 --- Wrap `text` to `width` columns.
 ---@param text string
 ---@param width integer
