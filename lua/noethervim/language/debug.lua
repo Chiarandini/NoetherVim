@@ -22,7 +22,7 @@ end
 --- The errors of a build, in the quickfix list.
 ---@param out vim.SystemCompleted
 ---@param cwd string
-local function show_errors(out, cwd)
+function M.show_errors(out, cwd)
   local items = {}
   -- Cargo's are JSON, a compiler message to a line.
   for line in (out.stdout or ""):gmatch("[^\n]+") do
@@ -84,7 +84,7 @@ function M.program(dap, config, check)
       vim.system({ vim.o.shell, vim.o.shellcmdflag, plan.build }, { cwd = plan.cwd, text = true }, vim.schedule_wrap(done))
     end) ---@type vim.SystemCompleted
     if out.code ~= 0 then
-      show_errors(out, plan.cwd --[[@as string]])
+      M.show_errors(out, plan.cwd --[[@as string]])
       return stop("Not started: the build failed. Its errors are in the list below; ]q goes to the next.")
     end
     local program = plan.program

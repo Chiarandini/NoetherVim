@@ -167,12 +167,16 @@ function M.executables(path, done)
   end
   local found = targets(root, build)
   if found then return done(found, build) end
+  local first = not project.exists(build, "compile_commands.json")
   vim.notify("Configuring with CMake: " .. table.concat(vim.tbl_map(function(a) return vim.fn.fnamemodify(a, ":~") end,
     configure), " "))
   vim.system(configure, { cwd = root, text = true }, vim.schedule_wrap(function(r)
     if r.code ~= 0 then
       local out = vim.trim((r.stderr or "") ~= "" and r.stderr or r.stdout or "")
       return done(nil, build, "CMake could not configure this project:\n" .. out:sub(1, 1500))
+    end
+    if first then
+      vim.api.nvim_exec_autocmds("User", { pattern = "NoethervimCMakeConfigured", modeline = false, data = { root = root } })
     end
     found = targets(root, build)
     if not found then
@@ -332,6 +336,15 @@ function M.compile(path, ft)
   local others = partners(path)
   local sources = table.concat(vim.tbl_map(esc, { path, unpack(others) }), " ")
   return ("%s %s %s -o %s%s"):format(compiler, flags, sources, esc(program), cpp and "" or " -lm"), program, cwd, others
+end
+
+function M.ready(kind, ctx)
+  if kind ~= "test" then return nil end
+  if not M.cmake_root(ctx.path) then
+    return "Tests in the editor run through CMake and CTest, and this file is in no CMake project: "
+      .. "https://cmake.org/cmake/help/latest/guide/tutorial/"
+  end
+  if vim.fn.executable("ctest") ~= 1 then return "CMake, whose `ctest` runs tests, is not installed: https://cmake.org/download/" end
 end
 
 function M.file(ctx, done)

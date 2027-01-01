@@ -41,6 +41,9 @@ return {
 			opts.ensure_installed = opts.ensure_installed or {}
 			vim.list_extend(opts.ensure_installed, { "clangd" })
 		end,
+		specs = { { "NoetherVim", optional = true, opts = { startup = {
+			["c-cpp.compile_commands"] = function() require("noethervim.lib.c_cpp.compile_commands").setup() end,
+		} } } },
 	},
 
 	-- Treesitter is the exception to the list-replacement rule: core declares
@@ -129,8 +132,9 @@ return {
 	-- only sees GoogleTest, and C++ test frameworks are not interchangeable
 	-- the way `cargo test` and `go test` are. CTest is the one runner every
 	-- CMake project already exposes, so GoogleTest, Catch2 and doctest all
-	-- report through the same path, and a plain C project registering
-	-- `add_test` works too.
+	-- report through the same path. The adapter finds tests by their C++
+	-- macros, so a plain C program registered with `add_test` runs under
+	-- `ctest` and not here.
 	--
 	-- The dap strategy launches the test binary directly under codelldb,
 	-- which is the adapter the fragment above registers, so `<Leader>td`
@@ -141,9 +145,7 @@ return {
 		dependencies = { "orjangj/neotest-ctest" },
 		opts = function(_, opts)
 			opts.adapters = opts.adapters or {}
-			table.insert(opts.adapters, require("neotest-ctest").setup({
-				dap_adapter = "codelldb",
-			}))
+			table.insert(opts.adapters, require("noethervim.lib.c_cpp.test").adapter())
 		end,
 	},
 }
