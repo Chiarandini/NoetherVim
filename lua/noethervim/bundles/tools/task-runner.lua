@@ -20,107 +20,70 @@
 --   <c-w><c-r>   toggle task list
 
 -- What each language runs comes from `noethervim.run`, shared with core's
--- code_runner so a language is taught once. What is local to this bundle is
--- running it through overseer, and resolving the interpreter through whichever
--- version manager governs the directory.
+-- <leader>rc. What is local to this bundle is running it through overseer.
 local run = require("noethervim.run")
 
--- General-purpose version managers, tried first in order.
--- All support `<manager> which <bin>` and respect per-directory config.
-local general_managers = { "mise", "asdf" }
-
--- Language-specific version managers, keyed by the binary they manage.
--- Tried as a fallback when no general manager resolves the binary.
-local lang_managers = {
-	python3 = { "pyenv" },
-	python  = { "pyenv" },
-	ruby    = { "rbenv" },
-	node    = { "nodenv" },
-	go      = { "goenv" },
-}
-
---- Try `<manager> which <bin>` in a given directory.
----@param manager string  e.g. "mise"
----@param bin string      e.g. "python3"
----@param dir string      directory context for resolution
----@return string|nil     full path to the binary, or nil on failure
-local function try_manager(manager, bin, dir)
-	if vim.fn.executable(manager) ~= 1 then return nil end
-	local result = vim.system({ manager, "which", bin }, { cwd = dir, text = true }):wait()
-	if result.code == 0 and result.stdout ~= "" then
-		return vim.trim(result.stdout)
-	end
-	return nil
-end
-
---- Resolve an interpreter for a given directory using available version
---- managers. Tries general-purpose managers first (mise, asdf), then
---- language-specific ones (pyenv, rbenv, nodenv, goenv), and falls back
---- to the unresolved command.
----@param cmd string   e.g. "python3" or "go run"
----@param dir string   directory whose version config should govern the lookup
----@return string      resolved command (full path + any trailing subcommand)
-local function resolve_runner(cmd, dir)
-	local bin  = cmd:match("^(%S+)")
-	local rest = cmd:sub(#bin + 1)
-
-	for _, manager in ipairs(general_managers) do
-		local resolved = try_manager(manager, bin, dir)
-		if resolved then return resolved .. rest end
-	end
-
-	local specific = lang_managers[bin]
-	if specific then
-		for _, manager in ipairs(specific) do
-			local resolved = try_manager(manager, bin, dir)
-			if resolved then return resolved .. rest end
+--- Put the task's output in the window at the bottom, and the cursor in it
+--- when `focus`. overseer's `open_output` component is not used for this:
+--- its focus lands in the task list, and the output beside the list stays
+--- the one of the task under the list's cursor, so a second run showed the
+--- first one's.
+---@param task { id: integer, get_bufnr: (fun(self): integer?), is_running: (fun(self): boolean), subscribe: fun(self, event: string, fn: function) }
+---@param focus boolean
+local function show(task, focus)
+	require("overseer.window").open({ direction = "bottom", enter = false, focus_task_id = task.id })
+	-- The event overseer's list sends when its cursor reaches a task; every
+	-- output window follows it.
+	vim.api.nvim_exec_autocmds("User", { pattern = "OverseerListTaskHover", modeline = false,
+		data = { task_id = task.id } })
+	local buf = task:get_bufnr()
+	if not buf then return end
+	-- Terminal mode outlives the program, which then reads none of the keys,
+	-- `q` included.
+	task:subscribe("on_complete", function()
+		vim.schedule(function()
+			if vim.api.nvim_get_current_buf() == buf and vim.fn.mode() == "t" then vim.cmd.stopinsert() end
+		end)
+		return true
+	end)
+	vim.keymap.set("n", "q", function()
+		if task:is_running() then
+			vim.notify("Still running. <C-w>p goes back to your code; :OverseerToggle hides this.")
+			return
+		end
+		vim.cmd.wincmd("p")
+		require("overseer").close()
+	end, { buffer = buf, desc = "Close the output" })
+	if not focus then return end
+	local win = vim.fn.win_findbuf(buf)[1]
+	if win then
+		vim.api.nvim_set_current_win(win)
+		if task:is_running() then vim.cmd.startinsert() end
+		local notice = require("noethervim.util.notice")
+		if not notice.seen("run-focus") then
+			notice.mark("run-focus")
+			vim.notify("You are in the program's output, so what you type goes to it. <Esc><Esc><C-w>p goes back to "
+				.. "your code; once the program has ended, q closes the output. (This shows once.)")
 		end
 	end
-
-	return cmd
 end
 
---- Run the current file, or the project around it, as an overseer task.
----
---- The version-manager pass applies only to the interpreter forms, where the
---- command begins with a bare binary name we might resolve to a per-directory
---- install. A build tool invoked through its own project (`cargo run`,
---- `./gradlew run`, `make`) already resolves itself, and rewriting its first
---- word would be wrong.
----@param kind "file"|"project"
-local function start_task(kind)
-	local cmd, cwd = run.command(kind, 0)
-	if not cmd or not cwd then
-		local ft = vim.bo.filetype
-		if kind == "project" then
-			vim.notify(("No project to run for %s here (looked for %s)"):format(
-				ft ~= "" and ft or "this buffer",
-				table.concat((run.languages[ft] or {}).root or { "a project marker" }, ", ")),
-				vim.log.levels.WARN)
-		else
-			vim.notify("No runner for filetype: " .. (ft ~= "" and ft or "(none)"), vim.log.levels.WARN)
-		end
-		return
-	end
-
-	local spec = run.languages[vim.bo.filetype] or {}
-	if type(spec[kind]) == "string" then
-		local bin = cmd:match("^(%S+)")
-		-- An active environment (:VenvSelect, conda) is first on PATH already.
-		local env = bin:find("^python3?$") and (vim.env.VIRTUAL_ENV or vim.env.CONDA_PREFIX)
-		cmd = (env and bin or resolve_runner(bin, cwd)) .. cmd:sub(#bin + 1)
-	end
-
-	require("overseer").new_task({
-		name = (kind == "project" and "Run project: " or "Run ") .. vim.fn.fnamemodify(cwd, ":t"),
-		cmd  = cmd,
-		cwd  = cwd,
+---@param r noethervim.Run
+local function launch(r)
+	local task = require("overseer").new_task({
+		name = r.name,
+		cmd  = r.cmd,
+		cwd  = r.cwd,
 		components = {
 			"default",
 			{ "on_complete_notify", statuses = { "SUCCESS", "FAILURE" } },
-			"open_output",
+			-- Running it again replaces the run before, one still going included:
+			-- a second server would find its port taken.
+			{ "unique", replace = true },
 		},
-	}):start()
+	})
+	task:start()
+	show(task, r.focus)
 end
 
 return {
@@ -128,8 +91,8 @@ return {
 		"stevearc/overseer.nvim",
 		cmd  = { "OverseerRun", "OverseerToggle" },
 		specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("overseer.nvim", {
-			{ "<leader>rf", function() start_task("file") end,    desc = "Run this [f]ile" },
-			{ "<leader>rp", function() start_task("project") end, desc = "Run this [p]roject" },
+			{ "<leader>rf", function() run.start("file", launch) end,    desc = "Run this [f]ile" },
+			{ "<leader>rp", function() run.start("project", launch) end, desc = "Run this [p]roject" },
 			{ "<c-w><c-r>", "<cmd>OverseerToggle<cr>",            desc = "Task list" },
 		}) } },
 		opts = {

@@ -1,0 +1,144 @@
+--- Java: Maven, Gradle, or one file through the source launcher.
+
+local project = require("noethervim.project")
+local esc = vim.fn.shellescape
+
+---@class noethervim.language.java: noethervim.Language
+local M = { name = "Java", fts = { "java" } }
+
+local GRADLE = { "build.gradle", "build.gradle.kts" }
+local BUILD = { "pom.xml", GRADLE[1], GRADLE[2] }
+
+M.install = { text = "A JDK", link = "https://adoptium.net/installation/" }
+
+--- The module the file is in; its wrapper may be further up.
+function M.root(path) return (project.up(path, BUILD)) end
+
+local function has_main(text) return text:find("void%s+main%s*%(") ~= nil end
+
+--- The class a file declares, as Java names it.
+local function class_of(path, text)
+  local package = ("\n" .. text):match("\n%s*package%s+([%w_.]+)%s*;")
+  return (package and package .. "." or "") .. vim.fn.fnamemodify(path, ":t:r")
+end
+
+--- A build tool: the project's wrapper, else the one installed.
+---@return string? cmd, string? error
+local function tool(path, wrapper, bin, link)
+  local dir = project.up(path, { wrapper })
+  if dir then
+    local file = dir .. "/" .. wrapper
+    return (vim.fn.executable(file) == 1 and "" or "sh ") .. esc(file)
+  end
+  if vim.fn.executable(bin) == 1 then return bin end
+  return nil, ("This project is built with `%s`, which is not installed, and it has no %s of its own: %s")
+    :format(bin, wrapper, link)
+end
+
+--- Every class with a main method in the module at `root`.
+local function mains(root)
+  local found = {}
+  for name, kind in vim.fs.dir(root .. "/src/main/java", { depth = 20 }) do
+    if kind == "file" and name:find("%.java$") then
+      local path = root .. "/src/main/java/" .. name
+      local text = project.read(path) or ""
+      if has_main(text) then found[#found + 1] = class_of(path, text) end
+    end
+  end
+  table.sort(found)
+  return found
+end
+
+local function maven(ctx, root, class, done)
+  local mvn, err = tool(root, "mvnw", "mvn", "https://maven.apache.org/install.html")
+  if not mvn then return done({ error = err }) end
+  if class == "spring-boot" then
+    return done({ cmd = mvn .. " -q spring-boot:run"
+      .. (ctx.args ~= "" and " -Dspring-boot.run.arguments=" .. esc(ctx.args) or ""), cwd = root })
+  end
+  done({ cmd = mvn .. " -q compile exec:java -Dexec.mainClass=" .. class
+    .. (ctx.args ~= "" and " -Dexec.args=" .. esc(ctx.args) or ""), cwd = root })
+end
+
+--- Gradle's name for the module at `root`: `:app`, or "" for the top one.
+local function gradle_path(root)
+  local top = project.up(root, { "settings.gradle", "settings.gradle.kts" })
+  local rel = top and vim.fs.relpath(top, root) or "."
+  return rel == "." and "" or ":" .. rel:gsub("/", ":")
+end
+
+local function gradle(ctx, root, class, done)
+  local cmd, err = tool(root, "gradlew", "gradle", "https://gradle.org/install/")
+  if not cmd then return done({ error = err }) end
+  local path = gradle_path(root)
+  local text = project.read(root .. "/build.gradle.kts") or project.read(root .. "/build.gradle") or ""
+  -- --console=plain: the progress bar would draw over the program's output.
+  cmd = cmd .. " -q --console=plain " .. path .. ":"
+  if class then
+    -- Gradle runs the one class its build file names. Any other is compiled
+    -- by it and started directly.
+    if not text:find('"' .. vim.pesc(class) .. '"') and not text:find("'" .. vim.pesc(class) .. "'") then
+      return done({ cmd = ("%sclasses && java -cp build/classes/java/main:build/resources/main %s%s"):format(cmd, class,
+          ctx.args ~= "" and " " .. ctx.args or ""), cwd = root,
+        note = "Gradle's build file names another main class, so this one runs without the project's libraries." })
+    end
+  end
+  local task = text:find("org.springframework.boot", 1, true) and "bootRun"
+    or (text:find("%f[%w]application%f[%W]") and "run")
+  if not task then
+    return done({ error = "This Gradle module has no `application` plugin, which is what gives it a `run` task: "
+      .. "https://docs.gradle.org/current/userguide/application_plugin.html" })
+  end
+  done({ cmd = cmd .. task .. (ctx.args ~= "" and " --args=" .. esc(ctx.args) or ""), cwd = root })
+end
+
+function M.file(ctx, done)
+  local text = ctx.text()
+  local root = M.root(ctx.path)
+  -- The source launcher honours the file's own `package`, which `java -cp`
+  -- after javac does not.
+  if not root then
+    return done({ cmd = "java " .. esc(ctx.path) .. (ctx.args ~= "" and " " .. ctx.args or "") })
+  end
+  local class, pom = class_of(ctx.path, text), project.exists(root, "pom.xml")
+  if ctx.path:find("/src/test/", 1, true) then
+    local cmd, err
+    if pom then
+      cmd, err = tool(root, "mvnw", "mvn", "https://maven.apache.org/install.html")
+      cmd = cmd and cmd .. " -q test -Dtest=" .. class
+    else
+      cmd, err = tool(root, "gradlew", "gradle", "https://gradle.org/install/")
+      cmd = cmd and ("%s --console=plain %s:test --tests %s"):format(cmd, gradle_path(root), class)
+    end
+    return done(cmd and { cmd = cmd, cwd = root } or { error = err })
+  end
+  if not has_main(text) then
+    return done({ error = "This class has no main method to run. <Leader>rp runs the project." })
+  end
+  return (pom and maven or gradle)(ctx, root, class, done)
+end
+
+function M.project(ctx, done)
+  local root = M.root(ctx.path)
+  if not root then return done({ error = "No Java project here (looked for pom.xml and build.gradle)." }) end
+  if not project.exists(root, "pom.xml") then return gradle(ctx, root, nil, done) end
+  local pom = project.read(root .. "/pom.xml") or ""
+  if pom:find("spring-boot-maven-plugin", 1, true) then return maven(ctx, root, "spring-boot", done) end
+  local named = pom:match("<mainClass>%s*([%w_.$]+)%s*</mainClass>")
+    or pom:match("<exec.mainClass>%s*([%w_.$]+)%s*</exec.mainClass>")
+  if named then return maven(ctx, root, named, done) end
+  local text = ctx.text()
+  if has_main(text) and not ctx.path:find("/src/test/", 1, true) then
+    return maven(ctx, root, class_of(ctx.path, text), done)
+  end
+  local found = mains(root)
+  if #found == 0 then return done({ error = "No class in src/main/java of this module has a main method." }) end
+  local items = {}
+  for _, class in ipairs(found) do
+    maven(ctx, root, class, function(plan) items[#items + 1] = { label = class, plan = plan } end)
+  end
+  if #items == 1 then return done(items[1].plan) end
+  done({ choose = { prompt = "Run which class?", items = items } })
+end
+
+return M

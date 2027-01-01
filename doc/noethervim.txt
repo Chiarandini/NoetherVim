@@ -1641,22 +1641,67 @@ Running code: ~
 
     `<Leader>rf`        Run the current file
     `<Leader>rp`        Run the project around it
+    `<Leader>ra`        Set the arguments programs of this project are given
     `<Leader>rc`        Run the current file in a floating window
     `<Leader>rT`        Send the run command to a betterTerm terminal
 
-    What each language runs is one table, so the four agree. `rf` and `rp`
-    need the task-runner bundle; `rc` and `rT` are core, and `rT` also
-    needs the better-term bundle.
+    What runs is decided in one place, so the four agree. `rf` and `rp` need
+    the task-runner bundle; `rc`, `ra` and `rT` are core, and `rT` also needs
+    the better-term bundle.
 
-    The difference between `rf` and `rp` is the project: in a Cargo crate
-    `rf` runs `cargo run`, and on a loose .rs file it compiles that file
-    alone. `rp` runs the project's own entry point (cargo, go.mod, npm,
-    Maven, make) and does nothing when there is no project around the
-    buffer. Interpreted languages have `rf` only.
+    Every one of them saves first: the file, and the other changed files of
+    its project.
 
-    Version managers are honored: an interpreter is resolved through
-    mise, asdf, pyenv, rbenv, nodenv or goenv for the buffer's directory
-    before it runs, so a project pinned to an older Python gets that one.
+    `rf` moves the cursor into the output, so that a program that asks for
+    input gets your answer. <Esc><Esc><C-w>p goes back to your code, and once
+    the program has ended `q` closes the output. `rp` leaves the cursor in
+    the code, since a server runs for hours. Running again replaces the run
+    before.
+
+    What each language runs: ~
+
+    Python    With the project's own interpreter: the one picked with
+              :VenvSelect, else the `.venv` or `venv` at or above the file
+              (pixi's too), else the environment active in your shell, else
+              what poetry or pipenv report, else the version manager's. A uv
+              project without a `.venv` runs through `uv run`, which makes
+              it. A file with relative imports runs as a module; one with
+              inline dependencies (`# /// script`) through uv. `rp` runs
+              [project.scripts], a package's __main__.py, or main.py.
+    Rust      Cargo's target for the file: a binary, an example, a test. A
+              library runs its tests, a file outside a crate compiles alone.
+    Go        The file's package, or the tests of a library. `rp` runs the
+              module's main package, or asks which of cmd/*.
+    C, C++    CMake: configured when it has to be (by preset if there is
+              one), then the program the file belongs to is built and run.
+              Make: `make`, and `make run` if the Makefile has that target.
+              Without either, the file is compiled with the sources beside
+              it whose headers it includes, as C++17, into the cache.
+    Java      Maven or Gradle, through the project's wrapper when it has
+              one: the file's class for `rf`, the project's for `rp`. A file
+              on its own runs through `java File.java`.
+    JS, TS    Node, or `tsx` when the project has it. `rp` runs the `start`
+              or `dev` script with npm, pnpm, yarn or bun, as the lockfile
+              says.
+    Others    Lua, Ruby, Julia, Perl, PHP, R and shell files run with their
+              interpreter; `rp` needs a command of yours.
+
+    An interpreter with no project environment is looked up through mise,
+    asdf, pyenv, rbenv, nodenv or goenv for the file's directory, so a
+    project pinned to an older Python gets that one.
+
+    Your own commands go in `lua/config.lua`, by filetype or by project
+    directory (a key with a `/`), and win over all of the above: >lua
+        run = {
+          file    = { python = "python3 -X dev" },
+          project = { ["~/code/site"] = "make serve" },
+        }
+<
+    `{file}`, `{dir}` and `{args}` are filled in; without `{file}` a file's
+    command gets it at the end. A function receives the file's `path`, `dir`,
+    `ft` and `args`, and returns the command, or nil for NoetherVim's. In the
+    same table, `save = false` runs what is on disk, and
+    `focus = { file = false, project = true }` changes where the cursor goes.
 
                                                           *noethervim-debug*
 Debugging: ~

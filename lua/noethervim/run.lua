@@ -1,192 +1,318 @@
---- How to run the current file, and how to run the project around it.
+--- Running the current file, and the project around it.
 ---
---- This used to live in two places that disagreed: `core/tools/code-runner.lua`
---- knew java, python, typescript and rust, while `bundles/tools/task-runner.lua`
---- knew a different thirteen and not rust. Adding a language meant remembering
---- both, and nobody did. One table, two consumers.
+--- One answer to "what would run here?", for every key that asks: the float,
+--- the task runner, a betterTerm terminal, the debugger. What each language
+--- does is in noethervim.language, one file per language; the interpreters
+--- below need nothing more than their name.
 ---
---- Each entry has:
----   `root`     project markers, searched upward from the buffer
----   `file`     how to run this one file
----   `project`  how to run the whole project, when a root was found
----
---- A string is an interpreter: the file path is appended to it. A function
---- receives the context below and returns a complete shell command, or nil
---- when the language cannot do that here.
+--- An answer can take a moment (CMake configures, poetry is asked where its
+--- environment is), so `resolve()` calls back. `start()` is the whole of a
+--- key press: save, resolve, ask when there are several answers, and hand
+--- the command over.
 
 local M = {}
 
----@class noethervim.RunContext
----@field file string       shell-escaped absolute path of the buffer
----@field dir  string       shell-escaped directory holding it
----@field stem string       shell-escaped path with the extension removed
----@field name string       bare filename, for task titles
----@field root string|nil   project root when a marker was found (unescaped)
+local project = require("noethervim.project")
+local esc = vim.fn.shellescape
 
----@class noethervim.RunSpec
----@field root?    string[]  project markers, searched upward from the buffer
----@field file?    string|fun(c: noethervim.RunContext):string|nil
----@field project? string|fun(c: noethervim.RunContext):string|nil
+---@param buf? integer
+---@return integer
+local function number(buf)
+  if not buf or buf == 0 then return vim.api.nvim_get_current_buf() end
+  return buf
+end
 
---- Does the cargo package rooted at `dir` produce a binary?
----
---- Cargo's target auto-discovery is three rules: `src/main.rs`, `src/bin/*.rs`,
---- and an explicit `[[bin]]` section. Reading them here costs a stat, where the
---- exhaustive answer would cost a `cargo metadata` subprocess on every press.
---- The case it can still miss names `[[bin]]` in the manifest, so the manifest
---- is read too.
----
---- A workspace root answers false, which is correct for the same reason: with
---- several members `cargo run` cannot choose between their binaries either.
----@param dir string  directory holding Cargo.toml
+---@alias noethervim.RunKind "file"|"project"
+
+--- Languages where a file is the interpreter's argument, and a project has
+--- no meaning that holds in general.
+local INTERPRETERS = { lua = "lua", ruby = "ruby", julia = "julia", perl = "perl", php = "php", r = "Rscript",
+  sh = "sh", bash = "bash", zsh = "zsh" }
+
+--- Every filetype with an answer of NoetherVim's or yours.
+---@return string[]
+function M.filetypes()
+  local fts = vim.tbl_extend("keep", {}, INTERPRETERS, require("noethervim.language").files())
+  local cfg = M.config()
+  for _, kind in ipairs({ "file", "project" }) do
+    for key in pairs(cfg[kind] or {}) do
+      if not key:find("/", 1, true) then fts[key] = true end
+    end
+  end
+  local list = vim.tbl_keys(fts)
+  table.sort(list)
+  return list
+end
+
+--- The `run` table of lua/config.lua.
+---@return noethervim.RunConfig
+function M.config() return require("noethervim.config").get().run or {} end
+
+--- Whether a run of `kind` takes the cursor to its output. A file's does,
+--- so that a program asking for input gets it; a project's is often a server
+--- that runs for hours beside the code.
+---@param kind noethervim.RunKind
 ---@return boolean
-local function rust_has_bin(dir)
-	if vim.uv.fs_stat(dir .. "/src/main.rs") then return true end
-	if #vim.fn.glob(dir .. "/src/bin/*.rs", true, true) > 0 then return true end
-	if not vim.uv.fs_stat(dir .. "/Cargo.toml") then return false end
-	for _, line in ipairs(vim.fn.readfile(dir .. "/Cargo.toml")) do
-		if line:find("^%s*%[%[bin%]%]") then return true end
-	end
-	return false
+function M.focus(kind)
+  local focus = M.config().focus
+  if type(focus) == "table" then focus = focus[kind] end
+  if focus == nil then return kind == "file" end
+  return focus --[[@as boolean]]
 end
 
----@type table<string, noethervim.RunSpec>
-M.languages = {
-	-- Interpreted languages: the command is the interpreter, the file is its
-	-- argument, and there is no project-level answer that is true in general.
-	python     = { file = "python3 -u" },
-	lua        = { file = "lua" },
-	ruby       = { file = "ruby" },
-	julia      = { file = "julia" },
-	perl       = { file = "perl" },
-	php        = { file = "php" },
-	r          = { file = "Rscript" },
-	sh         = { file = "sh" },
-	bash       = { file = "bash" },
-	zsh        = { file = "zsh" },
-
-	javascript = { root = { "package.json" }, file = "node", project = "npm start --silent" },
-	-- `node` rather than `tsx`: Node strips types natively from 22.6 and does
-	-- it without a flag from 23, so a TypeScript file runs with the toolchain
-	-- already required for JavaScript. Naming `tsx` meant claiming a binary
-	-- nothing here installs, and the run failing with "command not found".
-	typescript = { root = { "package.json" }, file = "node", project = "npm start --silent" },
-
-	-- `go run .` builds the package in the working directory, which is what a
-	-- Go "project run" means; `go run <file>` is the single-file form.
-	go = { root = { "go.mod" }, file = "go run", project = "go run ." },
-
-	-- Cargo searches upward for the manifest the same way this does, so the
-	-- commands need no path. Outside a crate, rustc still compiles a lone file.
-	--
-	-- `cargo run` answers only for a package that builds a binary. A library
-	-- crate builds none, and there the command can never succeed: it fails with
-	-- "a bin target must be available" however the key was pressed. That is not
-	-- a rare shape. It is every workspace of libraries, and every exercise or
-	-- algorithms repository whose code lives behind its tests. Running the tests
-	-- is the nearest true reading of "run this", so that is what it does.
-	rust = {
-		root    = { "Cargo.toml" },
-		project = function(c)
-			if not c.root then return nil end
-			return rust_has_bin(c.root) and "cargo run" or "cargo test"
-		end,
-		file    = function(c)
-			if c.root then
-				return rust_has_bin(c.root) and "cargo run" or "cargo test"
-			end
-			return ("rustc %s -o %s && %s"):format(c.file, c.stem, c.stem)
-		end,
-	},
-
-	-- `java <file>` is the JDK 11+ single-file source launcher: it compiles in
-	-- memory and honours the file's own `package` declaration. Compiling with
-	-- javac and running `java -cp <dir> <Name>` looks equivalent and is not; it
-	-- fails for any class in a package ("wrong name: capfixture/Main"), which
-	-- is almost all real Java.
-	java = {
-		root = { "pom.xml", "build.gradle", "build.gradle.kts" },
-		file = function(c) return "java " .. c.file end,
-		project = function(c)
-			if not c.root then return nil end
-			if vim.uv.fs_stat(c.root .. "/pom.xml") then return "mvn -q compile exec:java" end
-			return "./gradlew run"
-		end,
-	},
-
-	c   = { root = { "Makefile", "CMakeLists.txt" }, project = "make",
-	        file = function(c) return ("cc %s -o %s && %s"):format(c.file, c.stem, c.stem) end },
-	cpp = { root = { "Makefile", "CMakeLists.txt" }, project = "make",
-	        file = function(c) return ("c++ %s -o %s && %s"):format(c.file, c.stem, c.stem) end },
-}
-
---- Describe the current buffer for the builders above.
----@param bufnr? integer
----@return noethervim.RunContext
-function M.context(bufnr)
-	bufnr = bufnr or 0
-	local path = vim.api.nvim_buf_get_name(bufnr)
-	local dir  = vim.fn.fnamemodify(path, ":p:h")
-	local spec = M.languages[vim.bo[bufnr].filetype] or {}
-
-	local root
-	if spec.root then
-		local found = vim.fs.find(spec.root, { upward = true, path = dir })[1]
-		if found then root = vim.fs.dirname(found) end
-	end
-
-	return {
-		file = vim.fn.shellescape(path),
-		dir  = vim.fn.shellescape(dir),
-		stem = vim.fn.shellescape(vim.fn.fnamemodify(path, ":p:r")),
-		name = vim.fn.fnamemodify(path, ":t"),
-		root = root,
-	}
+--- Where the program made from a single source file goes: the cache, one
+--- directory for each source, never beside your file.
+---@param path string
+---@return string
+function M.scratch(path)
+  local dir = vim.fs.joinpath(vim.fn.stdpath("cache") --[[@as string]], "noethervim", "run", vim.fn.sha256(path):sub(1, 12))
+  vim.fn.mkdir(dir, "p")
+  return dir .. "/" .. vim.fn.fnamemodify(path, ":t:r")
 end
 
---- Build the command for one kind of run.
----
---- Returns the command and the directory to run it from, or nil when this
---- filetype has no answer for that kind. The caller decides how to report
---- that; there is no single right message for "cannot run a .txt".
----@param kind "file"|"project"
----@param bufnr? integer
----@return string|nil cmd, string|nil cwd
-function M.command(kind, bufnr)
-	bufnr = bufnr or 0
-	local spec = M.languages[vim.bo[bufnr].filetype]
-	if not spec then return nil end
+-- ── Arguments ────────────────────────────────────────────────────────
 
-	local entry = spec[kind]
-	if not entry then return nil end
+local function args_file() return vim.fs.joinpath(vim.fn.stdpath("state") --[[@as string]], "noethervim", "run-args.json") end
 
-	local ctx = M.context(bufnr)
+local function read_args()
+  local ok, all = pcall(vim.json.decode, project.read(args_file()) or "{}")
+  return ok and type(all) == "table" and all or {}
+end
 
-	-- A project run belongs in the project, a file run beside the file.
-	-- Spelled out rather than `and/or`: that idiom falls through to the
-	-- right-hand branch whenever the middle value is nil, which here would
-	-- silently run a project command in a directory that has no project.
-	local cwd
-	if kind == "project" then
-		if not ctx.root then return nil end
-		cwd = ctx.root
-	else
-		cwd = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":p:h")
-	end
+--- What arguments are kept for: the project, or a file outside one.
+local function args_key(path, ft) return project.root(path, ft) or path end
 
-	if type(entry) == "function" then
-		local cmd = entry(ctx)
-		if not cmd then return nil end
-		return cmd, cwd
-	end
+--- The arguments programs of `path`'s project are given, as you typed them.
+---@param path string
+---@param ft string
+---@return string
+function M.args(path, ft)
+  local args = read_args()[args_key(path, ft)]
+  return type(args) == "string" and args or ""
+end
 
-	-- String form. For a file run it names an interpreter and wants the path;
-	-- for a project run it is already the whole command, and appending the
-	-- buffer would turn `cargo run` into `cargo run some/file.rs`.
-	if kind == "file" then
-		return entry .. " " .. ctx.file, cwd
-	end
-	return entry, cwd
+--- Ask for them. Kept across sessions, and used by the debugger as well.
+---@param buf? integer
+function M.ask_args(buf)
+  buf = number(buf)
+  local path, ft = vim.fs.normalize(vim.api.nvim_buf_get_name(buf)), vim.bo[buf].filetype
+  if path == "" or vim.bo[buf].buftype ~= "" then return vim.notify("No file to run here.", vim.log.levels.WARN) end
+  local key = args_key(path, ft)
+  vim.ui.input({ prompt = ("Arguments for %s: "):format(vim.fs.basename(key)), default = M.args(path, ft) }, function(input)
+    if not input then return end
+    input = vim.trim(input)
+    local all = read_args()
+    all[key] = input ~= "" and input or nil
+    require("noethervim.util").write_state(args_file(), { next(all) and vim.json.encode(all) or "{}" })
+    vim.notify(input ~= "" and ("Runs in %s now get: %s"):format(vim.fs.basename(key), input)
+      or ("Runs in %s get no arguments."):format(vim.fs.basename(key)))
+  end)
+end
+
+-- ── What would run ───────────────────────────────────────────────────
+
+--- A command of yours for this place: by project directory first, then by
+--- filetype.
+---@return string|fun(ctx: noethervim.RunContext)|nil command, string? cwd
+local function yours(kind, ctx)
+  local set = M.config()[kind] or {}
+  local best, length = nil, 0
+  for key, value in pairs(set) do
+    if key:find("/", 1, true) then
+      local dir = vim.fs.normalize(key):gsub("/$", "")
+      if (ctx.path == dir or vim.startswith(ctx.path, dir .. "/")) and #dir > length then
+        best, length = { value = value, dir = dir }, #dir
+      end
+    end
+  end
+  if best then return best.value, best.dir end
+  return set[ctx.ft], kind == "project" and project.root(ctx.path, ctx.ft) or nil
+end
+
+--- The plan for a command of yours. In a string `{file}`, `{dir}` and
+--- `{args}` stand for those; a file's command without `{file}` is given it at the end,
+--- as an interpreter is.
+local function your_plan(value, kind, ctx, root)
+  if type(value) == "function" then value = value(ctx) end
+  if type(value) ~= "string" then return type(value) == "table" and value or nil end
+  local cmd = value
+  if kind == "file" and not cmd:find("{file}", 1, true) then cmd = cmd .. " {file}" end
+  if ctx.args ~= "" and not cmd:find("{args}", 1, true) then cmd = cmd .. " {args}" end
+  cmd = cmd:gsub("{(%a+)}", { file = esc(ctx.path), dir = esc(ctx.dir), args = ctx.args })
+  return { cmd = cmd, cwd = root }
+end
+
+--- Why nothing can start, when the program a command begins with is not
+--- there: a line in a terminal saying "command not found" does not say
+--- where it comes from.
+local function missing_tool(cmd, lang)
+  local bin = cmd:match("^'([^']+)'") or cmd:match("^(%S+)")
+  if vim.fn.executable(bin) == 1 then return nil end
+  return ("`%s` is not installed, or not on your PATH.%s"):format(bin,
+    lang and lang.install and (" " .. lang.install.text .. ": " .. lang.install.link) or "")
+end
+
+--- What running `kind` means for the buffer. `done` gets a plan with either
+--- `cmd` and `cwd`, or `error`, or `choose`. It may be called at once.
+---@param kind noethervim.RunKind
+---@param buf? integer
+---@param done fun(plan: noethervim.RunPlan)
+function M.resolve(kind, buf, done)
+  buf = number(buf)
+  local ft, path = vim.bo[buf].filetype, vim.api.nvim_buf_get_name(buf)
+  if vim.bo[buf].buftype ~= "" then return done({ error = "This window is not a file: run from your code." }) end
+  if path == "" then return done({ error = "This buffer has no file yet: :w name.ext gives it one, and its language." }) end
+  path = vim.fs.normalize(vim.uv.fs_realpath(path) or path)
+
+  local text
+  ---@type noethervim.RunContext
+  local ctx = { path = path, dir = vim.fs.dirname(path), ft = ft, args = M.args(path, ft),
+    text = function()
+      text = text or table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+      return text
+    end }
+
+  local function finish(plan, checked)
+    if plan.cmd then
+      plan.cwd = plan.cwd or ctx.dir
+      if not checked then
+        plan.error = missing_tool(plan.cmd, require("noethervim.language").get(ft))
+        if plan.error then plan.cmd = nil end
+      end
+    end
+    for _, item in ipairs(plan.choose and plan.choose.items or {}) do item.plan.cwd = item.plan.cwd or ctx.dir end
+    done(plan)
+  end
+
+  local value, root = yours(kind, ctx)
+  if value then
+    local plan = your_plan(value, kind, ctx, root)
+    if plan then return finish(plan, true) end
+  end
+
+  local lang = require("noethervim.language").get(ft)
+  if lang and lang[kind] then return lang[kind](ctx, finish) end
+  local bin = INTERPRETERS[ft]
+  if bin and kind == "file" then
+    return finish({ cmd = esc(project.tool(bin, ctx.dir)) .. " " .. esc(path) .. (ctx.args ~= "" and " " .. ctx.args or "") })
+  end
+  local name = ft ~= "" and ft or "this file"
+  done({ error = kind == "project" and ("NoetherVim does not know what running a project means for %s."):format(name)
+    or ("NoetherVim does not know how to run %s."):format(name)
+    .. " Yours goes in `run` in lua/config.lua (:help noethervim-running)." })
+end
+
+--- The command and its directory, waited for. nil and a reason when there
+--- is none, or more than one. For scripts; a key uses `start()`.
+---@param kind noethervim.RunKind
+---@param buf? integer
+---@return string? cmd, string? cwd, string? reason
+function M.command(kind, buf)
+  local plan
+  M.resolve(kind, buf, function(p) plan = p end)
+  vim.wait(120000, function() return plan ~= nil end, 20)
+  if not plan then return nil, nil, "no answer" end
+  if plan.choose then
+    return nil, nil, plan.choose.prompt .. " "
+      .. table.concat(vim.tbl_map(function(i) return i.label end, plan.choose.items), ", ")
+  end
+  if not plan.cmd then return nil, nil, plan.error end
+  return plan.cmd, plan.cwd
+end
+
+-- ── A key press ──────────────────────────────────────────────────────
+
+--- Write the buffer, and the project's other changed files: what is
+--- compiled or imported is what is on disk. `run = { save = false }` leaves
+--- that to you.
+---@param buf integer
+---@return string? err
+function M.save(buf)
+  local path = vim.api.nvim_buf_get_name(buf)
+  if vim.bo[buf].buftype ~= "" or path == "" then return nil end
+  if M.config().save == false then
+    return not vim.uv.fs_stat(path) and "This file is not on disk yet: :w writes it." or nil
+  end
+  local bufs = { buf }
+  local root = project.root(vim.fs.normalize(path), vim.bo[buf].filetype)
+  for _, b in ipairs(root and vim.api.nvim_list_bufs() or {}) do
+    if root and b ~= buf and vim.api.nvim_buf_is_loaded(b) and vim.bo[b].modified and vim.bo[b].buftype == ""
+      and vim.fs.relpath(root, vim.fs.normalize(vim.api.nvim_buf_get_name(b))) then
+      bufs[#bufs + 1] = b
+    end
+  end
+  for _, b in ipairs(bufs) do
+    local name = vim.api.nvim_buf_get_name(b)
+    if vim.bo[b].modified or not vim.uv.fs_stat(name) then
+      local ok, err = pcall(vim.api.nvim_buf_call, b, function() vim.cmd("silent update") end)
+      if not ok or vim.bo[b].modified then
+        local why = tostring(err or ""):match("E%d+:.*") or "it still has changes"
+        return ("Not run: %s could not be saved (%s)."):format(vim.fn.fnamemodify(name, ":t"), why)
+      end
+    end
+  end
+end
+
+local last_choice = {} ---@type table<string, string>
+
+--- Let the reader pick one of `choose.items`, the last one first.
+---@param key string
+---@param choose table
+---@param done fun(item: table)
+function M.pick(key, choose, done)
+  local items = vim.list_slice(choose.items)
+  for i, item in ipairs(items) do
+    if item.label == last_choice[key] then table.insert(items, 1, table.remove(items, i)) break end
+  end
+  vim.ui.select(items, { prompt = choose.prompt, format_item = function(i) return i.label end }, function(item)
+    if not item then return end
+    last_choice[key] = item.label
+    done(item)
+  end)
+end
+
+---@class noethervim.Run: noethervim.RunPlan
+---@field cmd string
+---@field cwd string
+---@field name string  what to call it: `Run demo/main.py`
+---@field kind noethervim.RunKind
+---@field focus boolean
+
+--- Run `kind` for the current buffer: save it, find the command, and give
+--- it to `launch`. Whatever stops that is said in one message.
+---@param kind noethervim.RunKind
+---@param launch fun(run: noethervim.Run)
+function M.start(kind, launch)
+  local buf = vim.api.nvim_get_current_buf()
+  local err = M.save(buf)
+  if err then return vim.notify(err, vim.log.levels.ERROR) end
+  local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
+  local ft = vim.bo[buf].filetype
+
+  local answered = false
+  local function go(plan, label)
+    if plan.error then return vim.notify(plan.error, vim.log.levels.WARN) end
+    if plan.note then vim.notify(plan.note) end
+    local root = project.root(path, ft)
+    local what = kind == "project" and "project " .. vim.fs.basename(root or plan.cwd)
+      or vim.fs.basename(vim.fs.dirname(path)) .. "/" .. vim.fs.basename(path)
+    launch(vim.tbl_extend("force", plan, { kind = kind,
+      -- An answer that took a while can find you elsewhere, or typing: a
+      -- window that takes the cursor then would take your keys.
+      focus = M.focus(kind) and vim.api.nvim_get_current_buf() == buf and vim.fn.mode() == "n",
+      name = "Run " .. what .. (label and " (" .. label .. ")" or "") }) --[[@as noethervim.Run]])
+  end
+  M.resolve(kind, buf, function(plan)
+    answered = true
+    if plan.choose then
+      return M.pick(kind .. (project.root(path, ft) or path), plan.choose, function(item) go(item.plan, item.label) end)
+    end
+    go(plan)
+  end)
+  -- CMake says itself that it is configuring. The rest is quick, or silent.
+  vim.defer_fn(function()
+    if not answered and ft == "python" then vim.notify("Asking where this project's Python environment is...") end
+  end, 400)
 end
 
 return M

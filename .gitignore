@@ -18,6 +18,8 @@ tests/*
 # A user's settings win, and a start says nothing: the pre-push hook and
 # check.yml run it.
 !tests/sentinel/
+# What would run in each project layout: fake trees, no toolchains.
+!tests/language/
 !tests/install_check.lua
 !tests/fixtures/
 tests/fixtures/*

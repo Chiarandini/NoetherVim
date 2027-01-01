@@ -32,12 +32,14 @@ local function each(spec, fn)
 	end
 end
 
+--- `tools.repl`, as an import names it.
+local function key_of(b) return b.category .. "." .. b.name end
+
 local specs, provider = {}, {}
 for _, b in ipairs(bundles) do
-	b.key = b.category .. "." .. b.name
-	specs[b.key] = dofile(b.path)
-	each(specs[b.key], function(p)
-		if not p.optional then provider[p[1]:match("[^/]+$")] = provider[p[1]:match("[^/]+$")] or b.key end
+	specs[key_of(b)] = dofile(b.path)
+	each(specs[key_of(b)], function(p)
+		if not p.optional then provider[p[1]:match("[^/]+$")] = provider[p[1]:match("[^/]+$")] or key_of(b) end
 	end)
 end
 
@@ -65,12 +67,12 @@ for _, b in ipairs(bundles) do
 		end
 		if type(spec[1]) == "string" and spec.optional then
 			local other = provider[spec[1]:match("[^/]+$")]
-			if other and other ~= b.key then needs = { b.key, other } end
+			if other and other ~= key_of(b) then needs = { key_of(b), other } end
 		end
 		for _, s in ipairs(spec) do walk(s, needs) end
 		for _, field in ipairs({ "dependencies", "specs" }) do walk(spec[field], needs) end
 	end
-	walk(specs[b.key], { b.key })
+	walk(specs[key_of(b)], { key_of(b) })
 end
 table.sort(out, function(a, b)
 	if a.needs[1] ~= b.needs[1] then return a.needs[1] < b.needs[1] end

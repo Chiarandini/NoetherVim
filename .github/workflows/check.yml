@@ -96,6 +96,15 @@ jobs:
       - name: The docs use only the names they promise
         run: nvim --headless -l tools/check-surface.lua --docs
 
+      # lua/noethervim/catalog/keys.lua, which answers for a run, test or
+      # debug key while its bundle is off, is generated from the bundles.
+      - name: The list of bundle keys is current
+        run: nvim --headless -l tools/gen-keys.lua --check
+
+      # Fake project trees and the command each should run with; no toolchain.
+      - name: What would run in each kind of project
+        run: nvim --clean --headless -l tests/language/run.lua
+
   sentinels:
     name: starts quietly, and a user's settings win (${{ matrix.neovim }})
     runs-on: ubuntu-latest

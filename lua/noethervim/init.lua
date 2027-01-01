@@ -127,6 +127,8 @@ M._host = {}
 ---@param opts? noethervim.HostOpts  the NoetherVim spec's merged opts
 function M.setup(opts)
   M._host = opts or {}
+  -- Before any plugin can change them: the environment of your shell.
+  require("noethervim.project").capture()
   -- An older Neovim starts without a word and fails piecemeal later (the
   -- statusline never appears, say); distribution packages often lag.
   if vim.fn.has("nvim-0.12") == 0 then

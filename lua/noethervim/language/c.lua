@@ -1,0 +1,301 @@
+--- C and C++: a CMake project, a Makefile, or one file on its own.
+
+local project = require("noethervim.project")
+local esc = vim.fn.shellescape
+
+---@class noethervim.language.c: noethervim.Language
+local M = { name = "C/C++", fts = { "c", "cpp", "objc", "cmake" } }
+
+M.install = vim.fn.has("mac") == 1 and { text = "Apple's compilers: xcode-select --install", link = "https://developer.apple.com/xcode/resources/" }
+  or { text = "GCC, usually your package manager's `gcc` and `g++`, or Clang", link = "https://gcc.gnu.org/install/binaries.html" }
+
+local MAKE = { "GNUmakefile", "Makefile", "makefile" }
+
+local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
+
+local function mtime(path)
+  local stat = path and vim.uv.fs_stat(path)
+  return stat and stat.mtime.sec + stat.mtime.nsec / 1e9 or 0
+end
+
+local function json(path)
+  local ok, value = pcall(vim.json.decode, project.read(path) or "", { luanil = { object = true, array = true } })
+  return ok and type(value) == "table" and value or nil
+end
+
+--- The CMake project's top directory: the outermost CMakeLists.txt that
+--- calls project(). The ones below it belong to it.
+---@param path string
+---@return string?
+function M.cmake_root(path)
+  local found
+  local dir = project.up(path, { "CMakeLists.txt" })
+  while dir do
+    local text = project.read(dir .. "/CMakeLists.txt") or ""
+    if ("\n" .. text):lower():find("\n%s*project%s*%(") then found = dir end
+    if project.exists(dir, ".git") then break end
+    local parent = vim.fs.dirname(dir)
+    dir = parent ~= dir and project.up(parent, { "CMakeLists.txt" }) or nil
+  end
+  return found
+end
+
+function M.root(path)
+  return M.cmake_root(path)
+    or (project.up(path, { MAKE[1], MAKE[2], MAKE[3], "meson.build", "compile_commands.json", "compile_flags.txt" }))
+end
+
+-- ── CMake ────────────────────────────────────────────────────────────
+
+--- The first configure preset a person can choose, with its directory.
+---@param root string
+---@return { name: string, dir: string }?
+local function preset(root)
+  local all = {}
+  for _, f in ipairs({ "CMakeUserPresets.json", "CMakePresets.json" }) do
+    vim.list_extend(all, (json(root .. "/" .. f) or {}).configurePresets or {})
+  end
+  local by_name = {}
+  for _, p in ipairs(all) do by_name[p.name or ""] = p end
+  local function dir_of(p, depth)
+    if not p or depth > 10 then return nil end
+    if p.binaryDir then return p.binaryDir end
+    local parents = type(p.inherits) == "table" and p.inherits or { p.inherits }
+    for _, name in ipairs(parents) do
+      local dir = dir_of(by_name[name], depth + 1)
+      if dir then return dir end
+    end
+  end
+  local first
+  for _, p in ipairs(all) do
+    if p.name and not p.hidden then
+      local dir = (dir_of(p, 0) or "${sourceDir}/build"):gsub("%${(%w+)}", {
+        sourceDir = root, sourceParentDir = vim.fs.dirname(root), sourceDirName = vim.fs.basename(root),
+        presetName = p.name })
+      if dir:sub(1, 1) ~= "/" then dir = root .. "/" .. dir end
+      local this = { name = p.name, dir = vim.fs.normalize(dir) }
+      -- One you have configured is the one you use.
+      if project.exists(this.dir, "CMakeCache.txt") then return this end
+      first = first or this
+    end
+  end
+  return first
+end
+
+--- Where the project at `root` is built, and how to configure it there.
+---@param root string
+---@return string dir, string[] configure
+function M.build_dir(root)
+  local chosen = preset(root)
+  if chosen then return chosen.dir, { "cmake", "--preset", chosen.name, "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON" } end
+  local newest, at
+  for _, pattern in ipairs({ "", "/build", "/build/*", "/cmake-build-*", "/out/build/*" }) do
+    for _, cache in ipairs(vim.fn.glob(vim.fn.escape(root, "[]*?") .. pattern .. "/CMakeCache.txt", true, true)) do
+      if not at or mtime(cache) > at then newest, at = vim.fs.dirname(cache), mtime(cache) end
+    end
+  end
+  local dir = newest or root .. "/build"
+  local cmd = { "cmake", "-S", root, "-B", dir, "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON" }
+  -- A build type of yours stays; a new directory is made for debugging.
+  if not newest then table.insert(cmd, "-DCMAKE_BUILD_TYPE=Debug") end
+  return dir, cmd
+end
+
+---@class noethervim.CMakeTarget
+---@field name string
+---@field path string  the executable
+---@field sources table<string, true>
+---@field config? string  the configuration to build, with a generator that has several
+
+--- The executables CMake says the build directory makes, from its File API,
+--- or nil when it has to configure first.
+---@param root string
+---@param build string
+---@return noethervim.CMakeTarget[]?
+local function targets(root, build)
+  local reply = build .. "/.cmake/api/v1/reply"
+  local indexes = vim.fn.glob(vim.fn.escape(reply, "[]*?") .. "/index-*.json", true, true)
+  table.sort(indexes)
+  local index = indexes[#indexes]
+  local objects = index and (json(index) or {}).reply or {}
+  local model = objects["codemodel-v2"] and json(reply .. "/" .. (objects["codemodel-v2"].jsonFile or ""))
+  local files = objects["cmakeFiles-v1"] and json(reply .. "/" .. (objects["cmakeFiles-v1"].jsonFile or ""))
+  if not model or not files then return nil end
+  for _, input in ipairs(files.inputs or {}) do
+    if not input.isExternal and not input.isGenerated then
+      local path = input.path:sub(1, 1) == "/" and input.path or root .. "/" .. input.path
+      if mtime(path) > mtime(index) then return nil end
+    end
+  end
+
+  local configs = model.configurations or {}
+  local config = configs[1] or {}
+  for _, c in ipairs(configs) do
+    if c.name == "Debug" then config = c end
+  end
+  local found = {}
+  for _, ref in ipairs(config.targets or {}) do
+    local t = json(reply .. "/" .. ref.jsonFile)
+    if t and t.type == "EXECUTABLE" and t.artifacts and t.artifacts[1] then
+      local function absolute(base, path) return vim.fs.normalize(path:sub(1, 1) == "/" and path or base .. "/" .. path) end
+      local sources = {}
+      for _, s in ipairs(t.sources or {}) do sources[absolute(root, s.path)] = true end
+      found[#found + 1] = { name = t.name, path = absolute(build, t.artifacts[1].path), sources = sources,
+        config = #configs > 1 and config.name or nil }
+    end
+  end
+  return found
+end
+
+--- The executables of the CMake project `path` is in, configuring it when
+--- it has not been, or when a CMakeLists.txt changed since. Nothing is built.
+---@param path string
+---@param done fun(found: noethervim.CMakeTarget[]?, build: string, err: string?)
+function M.executables(path, done)
+  local root = assert(M.cmake_root(path), "not in a CMake project")
+  local build, configure = M.build_dir(root)
+  if vim.fn.executable("cmake") ~= 1 then
+    return done(nil, build, "This is a CMake project and `cmake` is not installed: https://cmake.org/download/")
+  end
+  -- The query is an empty file; CMake answers it whenever it configures.
+  local query = build .. "/.cmake/api/v1/query"
+  vim.fn.mkdir(query, "p")
+  for _, object in ipairs({ "codemodel-v2", "cmakeFiles-v1" }) do
+    if not project.exists(query, object) then vim.fn.writefile({}, query .. "/" .. object) end
+  end
+  local found = targets(root, build)
+  if found then return done(found, build) end
+  vim.notify("Configuring with CMake: " .. table.concat(vim.tbl_map(function(a) return vim.fn.fnamemodify(a, ":~") end,
+    configure), " "))
+  vim.system(configure, { cwd = root, text = true }, vim.schedule_wrap(function(r)
+    if r.code ~= 0 then
+      local out = vim.trim((r.stderr or "") ~= "" and r.stderr or r.stdout or "")
+      return done(nil, build, "CMake could not configure this project:\n" .. out:sub(1, 1500))
+    end
+    found = targets(root, build)
+    if not found then
+      return done(nil, build, "CMake configured this project and did not list its programs, which needs CMake 3.14 or newer.")
+    end
+    done(found, build)
+  end))
+end
+
+--- The command that builds `target`.
+---@param target noethervim.CMakeTarget
+---@param build string
+---@return string
+function M.build_command(target, build)
+  return ("cmake --build %s --parallel --target %s"):format(esc(build), esc(target.name))
+    .. (target.config and " --config " .. target.config or "")
+end
+
+local function cmake(ctx, done)
+  local root = assert(M.cmake_root(ctx.path))
+  M.executables(ctx.path, function(found, build, err)
+    if not found then return done({ error = err }) end
+    if #found == 0 then
+      return done({ cmd = "cmake --build " .. esc(build) .. " --parallel", cwd = root,
+        note = "This project builds no program (add_executable), so this only builds it." })
+    end
+    -- The program this file is part of, before any other.
+    local mine = vim.tbl_filter(function(t) return t.sources[ctx.path] ~= nil end, found)
+    local items = {} ---@type { label: string, plan: noethervim.RunPlan }[]
+    for i, t in ipairs(#mine > 0 and mine or found) do
+      items[i] = { label = t.name, plan = { cwd = root,
+        cmd = M.build_command(t, build) .. " && " .. esc(t.path) .. args(ctx) } }
+    end
+    if #items == 1 then return done(items[1].plan) end
+    done({ choose = { prompt = "Run which program?", items = items } })
+  end)
+end
+
+-- ── Make, and one file ───────────────────────────────────────────────
+
+local function make(ctx, done)
+  local root, name = project.up(ctx.path, MAKE)
+  if not root then return false end
+  local text = "\n" .. (project.read(root .. "/" .. name) or "")
+  if text:find("\nrun%s*:[^=]") or text:find("\nrun%s*:$") then
+    done({ cmd = "make && make run" .. (ctx.args ~= "" and " ARGS=" .. esc(ctx.args) or ""), cwd = root })
+  else
+    done({ cmd = "make", cwd = root,
+      note = "This Makefile has no `run` target, so this only builds. A `run:` target makes it run too." })
+  end
+  return true
+end
+
+function M.project(ctx, done)
+  if M.cmake_root(ctx.path) then return cmake(ctx, done) end
+  if make(ctx, done) then return end
+  if project.up(ctx.path, { "meson.build" }) then
+    return done({ error = "A Meson project: NoetherVim does not know which program to run. "
+      .. "Set `run.project` in lua/config.lua (:help noethervim-running)." })
+  end
+  done({ error = "No C or C++ project here (looked for CMakeLists.txt and a Makefile)." })
+end
+
+--- The sources beside `path` it needs: for each `#include "x.h"`, the x.c
+--- next to it, and what that one needs in turn. A file with a main() of its
+--- own is another program, and is left out.
+---@param path string
+---@return string[]
+local function partners(path)
+  local found, seen, queue = {}, { [path] = true }, { path }
+  while #queue > 0 do
+    local from = table.remove(queue)
+    local dir = vim.fs.dirname(from)
+    for header in (project.read(from) or ""):gmatch('#%s*include%s*"([^"]+)%.[hH][px+]*"') do
+      for _, ext in ipairs({ ".c", ".cpp", ".cc", ".cxx" }) do
+        local source = vim.fs.normalize(dir .. "/" .. header .. ext)
+        if not seen[source] and project.exists(source) then
+          seen[source] = true
+          if not (project.read(source) or ""):find("%f[%w]main%s*%(") then
+            found[#found + 1] = source
+            queue[#queue + 1] = source
+          end
+        end
+      end
+    end
+  end
+  return found
+end
+
+--- The compile command for a file outside any project, and the program it
+--- makes. The debugger builds with it too.
+---@param path string
+---@param ft string
+---@return string cmd, string program, string cwd, string[] others  the sources compiled along with it
+function M.compile(path, ft)
+  local program = require("noethervim.run").scratch(path)
+  local cpp = ft == "cpp"
+  -- The standard clangd assumes when nothing tells it, so that the editor
+  -- and the compiler agree about the file.
+  local flags = cpp and "-std=c++17 -g -Wall" or "-g -Wall"
+  local cwd = vim.fs.dirname(path)
+  local given = project.up(path, { "compile_flags.txt" })
+  if given then
+    cwd = given
+    flags = "-g"
+    for line in ((project.read(given .. "/compile_flags.txt") or "") .. "\n"):gmatch("(.-)\r?\n") do
+      if vim.trim(line) ~= "" then flags = flags .. " " .. esc(vim.trim(line)) end
+    end
+  end
+  local compiler = cpp and (vim.env.CXX or "c++") or (vim.env.CC or "cc")
+  -- Only C on Linux needs -lm named, and naming it costs nothing elsewhere.
+  local others = partners(path)
+  local sources = table.concat(vim.tbl_map(esc, { path, unpack(others) }), " ")
+  return ("%s %s %s -o %s%s"):format(compiler, flags, sources, esc(program), cpp and "" or " -lm"), program, cwd, others
+end
+
+function M.file(ctx, done)
+  if M.cmake_root(ctx.path) or project.up(ctx.path, MAKE) or project.up(ctx.path, { "meson.build" }) then
+    return M.project(ctx, done)
+  end
+  if ctx.path:find("%.h[px]*$") then return done({ error = "A header is not a program: run the file that has main()." }) end
+  local compile, program, cwd, others = M.compile(ctx.path, ctx.ft)
+  done({ cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd,
+    note = #others > 0 and ("Compiled together with %s, whose header it includes. A program of several files usually "
+      .. "has a CMakeLists.txt."):format(table.concat(vim.tbl_map(vim.fs.basename, others), ", ")) or nil })
+end
+
+return M

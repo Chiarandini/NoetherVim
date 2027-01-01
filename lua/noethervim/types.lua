@@ -57,6 +57,7 @@
 ---@field busy? table<string, noethervim.Busy|false> what fills the statusline's busy slot, by id
 ---@field engines? table<string, table<string, fun(opts: table): boolean?>> picker engines by name, each a table of functions by verb (noethervim.pick)
 ---@field route? table<string, string> picker verb to the engine that serves it by default
+---@field interpreters? table<string, fun(path: string): string?> by language, the interpreter a plugin's own picker chose for a file (noethervim.project)
 
 ---@class noethervim.StatuslineConfig
 ---
@@ -121,6 +122,15 @@
 ---@class noethervim.DashboardConfig
 ---@field icons? boolean|table<string, string> The icon before each dashboard entry. `true` shows NoetherVim's (Nerd Font glyphs, a bundle's entries included); a table shows them too, with yours in place by entry key: `{ f = "F", s = "S" }`. Default: false, no icons.
 
+---@class noethervim.RunConfig
+---
+--- What the run keys do (|noethervim-running|).
+---
+---@field save? boolean Write the file, and the project's other changed files, before running. Default: true.
+---@field focus? boolean|{ file?: boolean, project?: boolean } Whether a run moves the cursor into its output. Default: `<Leader>rf` does, `<Leader>rp` does not.
+---@field file? table<string, string|fun(ctx: noethervim.RunContext): string|noethervim.RunPlan|nil> Your command for `<Leader>rf`, `<Leader>rc` and `<Leader>rT`, by filetype or by project directory (a key with a `/`). `{file}`, `{dir}` and `{args}` are filled in; without `{file}` the file is added at the end.
+---@field project? table<string, string|fun(ctx: noethervim.RunContext): string|noethervim.RunPlan|nil> The same for `<Leader>rp`: `{ ["~/code/site"] = "make serve" }`.
+
 ---@class noethervim.UserConfig
 ---
 --- The data table returned from `lua/config.lua`: everything
@@ -141,6 +151,7 @@
 ---@field tool_warnings? boolean|table<string, boolean> The warning when a bundle you enabled needs a tool that is not installed, once a session where the tool matters: on the first file of its filetype, or at a start with no file for a tool the whole session uses. `false` silences it; `{ latexmk = false }` silences one tool, named as the warning names it. Optional tools are never warned about, and `:checkhealth noethervim` reports missing tools either way. Default: true.
 ---@field snippets? noethervim.SnippetsConfig How NoetherVim's snippet defaults treat collections it does not ship. Single choices are made in the snippet picker (SearchLeader+cs) and kept in snippet-policy.json.
 ---@field snippets_disabled? noethervim.DisabledSnippet[] Deprecated. Converted into snippet-policy.json on the first start after upgrading, then no longer read; it can be deleted then.
+---@field run? noethervim.RunConfig How the run keys run: your own commands, saving first, and where the cursor goes.
 ---@field pick? noethervim.PickConfig Which engine opens each picker verb (files, grep, ...), and engines of your own. See |noethervim-pick|.
 ---@field keymaps? { remaps?: boolean, lsp?: boolean, textobjects?: boolean } Key sets to switch off. `remaps = false` keeps every key whose Vim meaning NoetherVim changes (`;`, `s`, `n`, ... as Vim has it, while keeping NoetherVim's added keys; `lsp = false` skips the keys mapped when a language server attaches; `textobjects = false` skips the treesitter text objects, swaps and `]i` / `[i`.
 

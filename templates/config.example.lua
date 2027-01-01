@@ -226,6 +226,19 @@ return {
     -- lsp = { lua_ls = false },
 
 
+    -- ── Running code ──────────────────────────────────────────────────────────
+    -- Your own command for <Leader>rf (this file) or <Leader>rp (the project),
+    -- by filetype or by project directory. {file}, {dir} and {args} are
+    -- filled in. Both keys save first, and <Leader>rf moves the cursor into
+    -- the output so that a program can be answered.
+    -- run = {
+    --     file    = { python = "python3 -X dev" },
+    --     project = { ["~/code/site"] = "make serve" },
+    --     focus   = { file = false },
+    --     save    = false,
+    -- },
+
+
     -- ── Pickers ───────────────────────────────────────────────────────────────
     -- The keys that find files, grep and the like open a picker verb (files,
     -- grep, grep_word, recent, buffers, resume, headings, labels, citations).

@@ -42,9 +42,10 @@ return {
 			{
 				"<leader>rT",
 				function()
-					local cmd = require("code_runner.commands").get_filetype_command()
-					if not cmd or cmd == "" then return end
-					require("betterTerm").send(cmd, 1, { clean = false, interrupt = true })
+					require("noethervim.run").start("file", function(r)
+						local cmd = ("cd %s && %s"):format(vim.fn.shellescape(r.cwd), r.cmd)
+						require("betterTerm").send(cmd, 1, { clean = false, interrupt = true })
+					end)
 				end,
 				desc = "run in [T]erminal (betterTerm)",
 			},

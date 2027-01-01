@@ -1,0 +1,250 @@
+-- tests/language/run.lua: what would run here?
+--
+--   nvim --clean --headless -l tests/language/run.lua [pattern]
+--
+-- One small project tree per layout the official tools make, and the command
+-- NoetherVim should answer with. No toolchain is needed: PATH holds stubs,
+-- and no command is started (tests/capability.sh runs real ones). A case is a tree, a file in it, and for `file` and
+-- `project` the expected command, `{ cmd, cwd }` or, with `!`, a part of the
+-- message said instead.
+
+---@diagnostic disable: duplicate-set-field
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+vim.opt.rtp:prepend(root)
+local tmp = vim.uv.fs_realpath(vim.fn.fnamemodify(vim.fn.tempname(), ":h")) .. "/lang"
+vim.fn.mkdir(tmp .. "/bin", "p")
+for _, kind in ipairs({ "config", "data", "state", "cache" }) do vim.env["XDG_" .. kind:upper() .. "_HOME"] = tmp .. "/" .. kind end
+vim.env.PATH = tmp .. "/bin:/usr/bin:/bin"
+vim.env.VIRTUAL_ENV, vim.env.CONDA_PREFIX, vim.env.CONDA_DEFAULT_ENV = nil, nil, nil
+vim.env.CC, vim.env.CXX = nil, nil
+
+--- A text of `->target` makes a symbolic link.
+local function write(path, text)
+  vim.fn.mkdir(vim.fs.dirname(path), "p")
+  if text and text:sub(1, 2) == "->" then return assert(vim.uv.fs_symlink(text:sub(3), path)) end
+  local fd = assert(io.open(path, "w"))
+  fd:write(text or "")
+  fd:close()
+  if path:find("bin/", 1, true) then vim.uv.fs_chmod(path, 493) end
+end
+local function stub(name, body)
+  write(tmp .. "/bin/" .. name, "#!/bin/sh\n" .. (body or "exit 0") .. "\n")
+  vim.uv.fs_chmod(tmp .. "/bin/" .. name, 493)
+end
+for _, name in ipairs({ "python3", "uv", "cargo", "rustc", "go", "cmake", "make", "cc", "c++", "java", "mvn", "gradle",
+  "npm", "pnpm", "yarn", "bun", "lua" }) do stub(name) end
+stub("node", "echo v24.1.0")
+stub("poetry", 'test -f penv && echo "$PWD/penv-dir/bin/python" || exit 1')
+
+local PY = "python3"
+local V = ".venv/bin/python"
+local OUT = "CACHE"
+
+--- A CMake build directory that has answered the File API query.
+local function cmake_reply(targets)
+  local files = { ["build/CMakeCache.txt"] = "",
+    ["build/.cmake/api/v1/reply/index-1.json"] = vim.json.encode({ reply = {
+      ["codemodel-v2"] = { jsonFile = "model.json" }, ["cmakeFiles-v1"] = { jsonFile = "files.json" } } }),
+    ["build/.cmake/api/v1/reply/files.json"] = vim.json.encode({ inputs = { { path = "CMakeLists.txt" } } }) }
+  local refs = {}
+  for name, sources in pairs(targets) do
+    refs[#refs + 1] = { name = name, jsonFile = name .. ".json" }
+    files["build/.cmake/api/v1/reply/" .. name .. ".json"] = vim.json.encode({ name = name, type = "EXECUTABLE",
+      artifacts = { { path = name } }, sources = vim.tbl_map(function(s) return { path = s } end, sources) })
+  end
+  files["build/.cmake/api/v1/reply/model.json"] = vim.json.encode({ configurations = { { name = "Debug", targets = refs } } })
+  return files
+end
+
+local GOMAIN, GOLIB = "package main\nfunc main() {}\n", "package lib\n"
+local JMAIN = "package com.x;\npublic class App {\n  public static void main(String[] a) {}\n}\n"
+
+-- In an expected command `@` is the tree's directory.
+local cases = {
+  -- Python
+  { "py loose", { ["a.py"] = "print(1)" }, "a.py", file = { "'" .. PY .. "' -u '@/a.py'", "@" }, project = "!No Python project" },
+  { "py uv", { ["pyproject.toml"] = '[project]\nname="d"', ["uv.lock"] = "", ["main.py"] = "", [V] = "" }, "main.py",
+    file = { "'@/.venv/bin/python' -u '@/main.py'", "@" }, project = { "'@/.venv/bin/python' -u main.py", "@" } },
+  { "py uv, no .venv yet", { ["pyproject.toml"] = '[project]\nname="d"', [".python-version"] = "3.13", ["main.py"] = "" }, "main.py",
+    file = { "uv run python -u '@/main.py'", "@" }, project = { "uv run python -u main.py", "@" } },
+  { "py uv ignores the shell's", { ["pyproject.toml"] = "[tool.uv]", ["main.py"] = "", ["../shellenv/bin/python"] = "" }, "main.py",
+    shell = "shellenv", file = { "uv run python -u '@/main.py'", "@" } },
+  { "py .venv before the shell's", { ["requirements.txt"] = "", [V] = "", ["a.py"] = "", ["../shellenv/bin/python"] = "" }, "a.py",
+    shell = "shellenv", file = { "'@/.venv/bin/python' -u '@/a.py'", "@" } },
+  { "py the shell's", { ["a.py"] = "", ["../shellenv/bin/python"] = "" }, "a.py",
+    shell = "shellenv", file = { "'" .. tmp .. "/tree/shellenv/bin/python' -u '@/a.py'", "@" } },
+  { "py workspace member", { ["uv.lock"] = "", [".git/HEAD"] = "", [V] = "", ["packages/m/pyproject.toml"] = "[project]",
+    ["packages/m/a.py"] = "" }, "packages/m/a.py", file = { "'@/.venv/bin/python' -u '@/packages/m/a.py'", "@/packages/m" } },
+  { "py .venv file", { [".venv"] = "envs/x\n", ["envs/x/bin/python"] = "", ["a.py"] = "" }, "a.py",
+    file = { "'@/envs/x/bin/python' -u '@/a.py'", "@" } },
+  { "py .venv whose Python is gone", { [".venv/bin/python"] = "->/nowhere/python3", ["a.py"] = "" }, "a.py", file = "!make it again" },
+  { "py pixi", { ["pixi.toml"] = "", [".pixi/envs/default/bin/python"] = "", ["a.py"] = "" }, "a.py",
+    file = { "'@/.pixi/envs/default/bin/python' -u '@/a.py'", "@" } },
+  { "py poetry", { ["pyproject.toml"] = "[tool.poetry]", penv = "", ["penv-dir/bin/python"] = "", ["a.py"] = "" }, "a.py",
+    file = { "'@/penv-dir/bin/python' -u '@/a.py'", "@" } },
+  { "py poetry, none", { ["pyproject.toml"] = "[tool.poetry]", ["a.py"] = "" }, "a.py",
+    file = { "'" .. PY .. "' -u '@/a.py'", "@", note = "poetry install" } },
+  { "py relative import", { ["src/p/__init__.py"] = "", ["src/p/q/__init__.py"] = "", ["src/p/q/m.py"] = "from . import x\n" }, "src/p/q/m.py",
+    file = { "'" .. PY .. "' -u -m p.q.m", "@/src" } },
+  { "py package, no relative import", { ["p/__init__.py"] = "", ["p/m.py"] = "import os\n" }, "p/m.py",
+    file = { "'" .. PY .. "' -u '@/p/m.py'", "@/p" } },
+  { "py inline script", { ["s.py"] = "# /// script\n# dependencies = ['rich']\n# ///\n" }, "s.py",
+    file = { "uv run --script '@/s.py'", "@" } },
+  { "py one script", { ["pyproject.toml"] = '[project]\nname="d"\n[project.scripts]\nd = "d:main"\n[tool.ruff]\nx = 1', ["uv.lock"] = "",
+    [V] = "", [".venv/bin/d"] = "", ["src/d/__init__.py"] = "" }, "src/d/__init__.py", project = { "'@/.venv/bin/d'", "@" } },
+  { "py two scripts", { ["pyproject.toml"] = '[project.scripts]\na = "d:a"\nb = "d:b"', ["uv.lock"] = "", ["x.py"] = "" }, "x.py",
+    project = "?a|b" },
+  { "py __main__", { ["pyproject.toml"] = "", [V] = "", ["src/d/__main__.py"] = "" }, "src/d/__main__.py",
+    project = { "'@/.venv/bin/python' -u -m d", "@/src" } },
+  { "py no entry point", { ["pyproject.toml"] = "", ["x.py"] = "" }, "x.py", project = "!does not say what running it means" },
+  { "py under package.json", { ["package.json"] = "{}", ["tools/a.py"] = "" }, "tools/a.py", project = "!No Python project" },
+
+  -- Rust
+  { "rs loose", { ["a.rs"] = "" }, "a.rs", file = { "rustc --edition 2024 '@/a.rs' -o 'CACHE/a' && 'CACHE/a'", "@" }, project = "!No Rust" },
+  { "rs bin", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/main.rs"] = "" }, "src/main.rs", file = { "cargo run", "@" }, project = { "cargo run", "@" } },
+  { "rs lib", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/lib.rs"] = "" }, "src/lib.rs", file = { "cargo test", "@" }, project = { "cargo test", "@" } },
+  { "rs example", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/lib.rs"] = "", ["examples/e.rs"] = "" }, "examples/e.rs",
+    file = { "cargo run --example e", "@" } },
+  { "rs src/bin", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/main.rs"] = "", ["src/bin/two.rs"] = "" }, "src/bin/two.rs",
+    file = { "cargo run --bin two", "@" }, project = "?d|two" },
+  { "rs main of two", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/main.rs"] = "", ["src/bin/two.rs"] = "" }, "src/main.rs",
+    file = { "cargo run --bin d", "@" } },
+  { "rs default-run", { ["Cargo.toml"] = '[package]\nname = "d"\ndefault-run = "d"', ["src/main.rs"] = "", ["src/bin/two.rs"] = "" }, "src/main.rs",
+    project = { "cargo run", "@" } },
+  { "rs [[bin]]", { ["Cargo.toml"] = '[package]\nname = "d"\n[[bin]]\nname = "k"\npath = "k.rs"\n[dependencies]\n', ["k.rs"] = "", ["src/lib.rs"] = "" }, "src/lib.rs",
+    project = { "cargo run", "@" } },
+  { "rs arguments", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/main.rs"] = "" }, "src/main.rs", args = "--n 3", file = { "cargo run -- --n 3", "@" } },
+
+  -- Go
+  { "go loose", { ["a.go"] = GOMAIN }, "a.go", file = { "go run '@/a.go'", "@" }, project = "!No Go module" },
+  { "go root main", { ["go.mod"] = "", ["main.go"] = GOMAIN, ["util.go"] = "package main" }, "main.go", file = { "go run .", "@" }, project = { "go run .", "@" } },
+  { "go cmd", { ["go.mod"] = "", ["cmd/srv/main.go"] = GOMAIN, ["lib/l.go"] = GOLIB }, "cmd/srv/main.go",
+    file = { "go run .", "@/cmd/srv" }, project = { "go run ./cmd/srv", "@" } },
+  { "go library file", { ["go.mod"] = "", ["lib/l.go"] = GOLIB, ["cmd/a/m.go"] = GOMAIN, ["cmd/b/m.go"] = GOMAIN }, "lib/l.go",
+    file = { "go test -v", "@/lib" }, project = "?a|b" },
+  { "go ignored file", { ["go.mod"] = "", ["gen.go"] = "//go:build ignore\n\npackage main\n" }, "gen.go", file = { "go run '@/gen.go'", "@" }, project = { "go test ./...", "@" } },
+
+  -- C and C++
+  { "c loose", { ["a.c"] = "" }, "a.c", file = { "cc -g -Wall '@/a.c' -o 'CACHE/a' -lm && 'CACHE/a'", "@" }, project = "!No C or C++ project" },
+  { "cpp loose", { ["a.cpp"] = "" }, "a.cpp", file = { "c++ -std=c++17 -g -Wall '@/a.cpp' -o 'CACHE/a' && 'CACHE/a'", "@" } },
+  { "cpp compile_flags", { ["compile_flags.txt"] = "-std=c++23\n-Iinclude\n", ["a.cpp"] = "" }, "a.cpp",
+    file = { "c++ -g '-std=c++23' '-Iinclude' '@/a.cpp' -o 'CACHE/a' && 'CACHE/a'", "@" } },
+  { "c two files", { ["main.c"] = '#include "util.h"\nint main(void) {}', ["util.h"] = "", ["util.c"] = '#include "deep.h"', ["deep.h"] = "",
+    ["deep.c"] = "", ["other.c"] = "" }, "main.c",
+    file = { "cc -g -Wall '@/main.c' '@/util.c' '@/deep.c' -o 'CACHE/main' -lm && 'CACHE/main'", "@", note = "Compiled together with util.c, deep.c" } },
+  { "c header", { ["a.h"] = "" }, "a.h", ft = "c", file = "!header is not a program" },
+  { "make run", { Makefile = "all:\n\tcc\nrun: all\n\t./a\n", ["src/a.c"] = "" }, "src/a.c", file = { "make && make run", "@" }, project = { "make && make run", "@" } },
+  { "make only", { Makefile = "all:\n\tcc\n", ["a.c"] = "" }, "a.c", project = { "make", "@", note = "only builds" } },
+  { "cmake one", vim.tbl_extend("error", { ["CMakeLists.txt"] = "project(d)", ["src/CMakeLists.txt"] = "add_executable(app main.cpp)", ["src/main.cpp"] = "" },
+    cmake_reply({ app = { "src/main.cpp" } })), "src/main.cpp", file = { "cmake --build '@/build' --parallel --target 'app' && '@/build/app'", "@" } },
+  { "cmake this file's", vim.tbl_extend("error", { ["CMakeLists.txt"] = "project(d)", ["a.cpp"] = "", ["b.cpp"] = "" },
+    cmake_reply({ a = { "a.cpp" }, b = { "b.cpp" } })), "b.cpp", file = { "cmake --build '@/build' --parallel --target 'b' && '@/build/b'", "@" } },
+  { "cmake asks", vim.tbl_extend("error", { ["CMakeLists.txt"] = "project(d)", ["a.cpp"] = "", ["b.cpp"] = "", ["l.cpp"] = "" },
+    cmake_reply({ a = { "a.cpp" }, b = { "b.cpp" } })), "l.cpp", project = "?a|b" },
+  { "meson", { ["meson.build"] = "", ["a.c"] = "" }, "a.c", file = "!Meson" },
+
+  -- Java
+  { "java loose", { ["App.java"] = JMAIN }, "App.java", file = { "java '@/App.java'", "@" }, project = "!No Java project" },
+  { "maven", { ["pom.xml"] = "<project/>", ["src/main/java/com/x/App.java"] = JMAIN }, "src/main/java/com/x/App.java",
+    file = { "mvn -q compile exec:java -Dexec.mainClass=com.x.App", "@" }, project = { "mvn -q compile exec:java -Dexec.mainClass=com.x.App", "@" } },
+  { "maven from another file", { ["pom.xml"] = "<project/>", ["src/main/java/com/x/App.java"] = JMAIN, ["src/main/java/com/x/U.java"] = "package com.x;\nclass U {}" },
+    "src/main/java/com/x/U.java", file = "!no main method", project = { "mvn -q compile exec:java -Dexec.mainClass=com.x.App", "@" } },
+  { "maven wrapper, module", { ["mvnw"] = "", ["pom.xml"] = "", ["m/pom.xml"] = "<mainClass>com.x.App</mainClass>", ["m/src/main/java/com/x/App.java"] = JMAIN },
+    "m/src/main/java/com/x/App.java", project = { "sh '@/mvnw' -q compile exec:java -Dexec.mainClass=com.x.App", "@/m" } },
+  { "spring boot", { ["pom.xml"] = "spring-boot-maven-plugin", ["src/main/java/com/x/App.java"] = JMAIN }, "src/main/java/com/x/App.java",
+    project = { "mvn -q spring-boot:run", "@" } },
+  { "maven test class", { ["pom.xml"] = "", ["src/test/java/com/x/AppTest.java"] = "package com.x;\nclass AppTest {}" }, "src/test/java/com/x/AppTest.java",
+    file = { "mvn -q test -Dtest=com.x.AppTest", "@" } },
+  { "gradle", { ["settings.gradle"] = "", gradlew = "", ["app/build.gradle"] = "plugins { id 'application' }\nmainClass = 'com.x.App'",
+    ["app/src/main/java/com/x/App.java"] = JMAIN }, "app/src/main/java/com/x/App.java",
+    file = { "sh '@/gradlew' -q --console=plain :app:run", "@/app" }, project = { "sh '@/gradlew' -q --console=plain :app:run", "@/app" } },
+  { "gradle library", { ["build.gradle"] = "plugins { id 'java' }", ["src/main/java/com/x/U.java"] = "package com.x;" }, "src/main/java/com/x/U.java",
+    project = "!no `application` plugin" },
+
+  -- JavaScript and TypeScript
+  { "js loose", { ["a.js"] = "" }, "a.js", file = { "'node' '@/a.js'", "@" }, project = "!No JavaScript project" },
+  { "ts loose, enum", { ["a.ts"] = "enum A { B }" }, "a.ts", file = { "'node' '@/a.ts'", "@", note = "enum" } },
+  { "ts tsx", { ["package.json"] = "{}", ["node_modules/.bin/tsx"] = "", ["src/a.ts"] = "" }, "src/a.ts", file = { "'@/node_modules/.bin/tsx' '@/src/a.ts'", "@/src" } },
+  { "vite", { ["package.json"] = '{"scripts":{"dev":"vite","build":"vite build"},"devDependencies":{"vite":"1"}}', ["package-lock.json"] = "", ["node_modules/x"] = "",
+    ["src/App.tsx"] = "" }, "src/App.tsx", file = { "npm run 'dev'", "@" }, project = { "npm run 'dev'", "@" } },
+  { "not installed", { ["package.json"] = '{"scripts":{"start":"x"},"dependencies":{"a":"1"}}', ["pnpm-lock.yaml"] = "", ["a.js"] = "" }, "a.js",
+    file = { "'node' '@/a.js'", "@", note = "pnpm install" }, project = "!pnpm install" },
+  { "yarn by packageManager", { ["package.json"] = '{"packageManager":"yarn@4.1.0","scripts":{"start":"x"}}', ["a.js"] = "" }, "a.js", args = "-v",
+    project = { "yarn run 'start' -v", "@" } },
+  { "pnpm workspace", { [".git/HEAD"] = "", ["pnpm-lock.yaml"] = "", ["pkgs/a/package.json"] = '{"scripts":{"start":"x"}}', ["pkgs/a/a.js"] = "" }, "pkgs/a/a.js",
+    project = { "pnpm run 'start'", "@/pkgs/a" } },
+  { "npm arguments", { ["package.json"] = '{"scripts":{"start":"x"}}', ["a.js"] = "" }, "a.js", args = "-v", project = { "npm run 'start' -- -v", "@" } },
+  { "other scripts", { ["package.json"] = '{"scripts":{"b":"x","a":"y"}}', ["a.js"] = "" }, "a.js", project = "?a|b" },
+  { "vitest file", { ["package.json"] = "{}", ["node_modules/.bin/vitest"] = "", ["a.test.ts"] = "" }, "a.test.ts",
+    file = { "'@/node_modules/.bin/vitest' run '@/a.test.ts'", "@" } },
+
+  -- The rest, and yours
+  { "lua", { ["a.lua"] = "" }, "a.lua", file = { "'lua' '@/a.lua'", "@" }, project = "!does not know what running a project means" },
+  { "no interpreter", { ["a.rb"] = "" }, "a.rb", file = "!`ruby` is not installed" },
+  { "unknown", { ["a.txt"] = "" }, "a.txt", file = "!does not know how to run text" },
+  { "yours by filetype", { ["a.py"] = "" }, "a.py", run = { file = { python = "python3 -X dev" } }, args = "x", file = { "python3 -X dev '@/a.py' x", "@" } },
+  { "yours by directory", { ["a.py"] = "" }, "a.py", run = { project = { ["@"] = "make serve", python = "no" } }, project = { "make serve", "@" } },
+  { "yours, a function that declines", { ["a.lua"] = "" }, "a.lua", run = { file = { lua = function() end } }, file = { "'lua' '@/a.lua'", "@" } },
+}
+
+local run, project, config = require("noethervim.run"), require("noethervim.project"), require("noethervim.config")
+-- The stubs resolve through PATH; /usr/bin has a real ruby on macOS.
+vim.o.eventignore = "all" -- only the filetype's name matters, not its plugins
+local executable = vim.fn.executable
+vim.fn.executable = function(bin) return bin == "ruby" and 0 or executable(bin) end
+local user = {}
+config.get = function() return { run = user } end
+
+local failed, ran = 0, 0
+local function fail(name, what) failed = failed + 1 print(("FAIL %s: %s"):format(name, what)) end
+
+for i, case in ipairs(cases) do
+  local name, files, file = case[1], case[2], case[3]
+  if not arg[1] or name:find(arg[1], 1, true) then
+    vim.fn.delete(tmp .. "/tree", "rf")
+    local tree = tmp .. "/tree/" .. i
+    for path, text in pairs(files) do write(vim.fs.normalize(tree .. "/" .. path), text) end
+    -- Older than the CMake reply beside it, whatever order they were made in.
+    if files["CMakeLists.txt"] then vim.uv.fs_utime(tree .. "/CMakeLists.txt", 1, 1) end
+    project.shell = { VIRTUAL_ENV = case.shell and tmp .. "/tree/" .. case.shell or nil }
+    user = {}
+    for kind, set in pairs(case.run or {}) do
+      user[kind] = {}
+      for key, value in pairs(set) do user[kind][(key:gsub("@", tree))] = value end
+    end
+    run.args = function() return case.args or "" end
+    vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. file))
+    vim.bo.filetype = case.ft or vim.filetype.match({ buf = 0 }) or ""
+    for _, kind in ipairs({ "file", "project" }) do
+      local want = case[kind]
+      if want then
+        ran = ran + 1
+        local plan
+        local ok, err = pcall(run.resolve, kind, 0, function(p) plan = p end)
+        vim.wait(3000, function() return plan ~= nil or not ok end, 5)
+        local function plain(s)
+          return (s:gsub(vim.pesc(tmp .. "/cache/nvim/noethervim/run/") .. "%x+", OUT):gsub(vim.pesc(tree), "@"))
+        end
+        local label = name .. " (" .. kind .. ")"
+        if not ok then fail(label, err)
+        elseif not plan then fail(label, "no answer")
+        elseif type(want) == "string" and want:sub(1, 1) == "!" then
+          if not (plan.error or ""):find(want:sub(2), 1, true) then fail(label, ("wanted the message %q, got %s"):format(want:sub(2), vim.inspect(plan))) end
+        elseif type(want) == "string" then
+          local labels = vim.tbl_map(function(item) return item.label end, plan.choose and plan.choose.items or {})
+          table.sort(labels)
+          if table.concat(labels, "|") ~= want:sub(2) then fail(label, "wanted a choice of " .. want:sub(2) .. ", got " .. vim.inspect(plan)) end
+        else
+          local cmd, cwd = want[1], want[2]
+          if not plan.cmd or plain(plan.cmd) ~= cmd or plain(plan.cwd) ~= cwd then
+            fail(label, ("wanted\n    %s  in %s\n  got\n    %s  in %s"):format(cmd, cwd, plan.cmd and plain(plan.cmd) or vim.inspect(plan), plan.cwd and plain(plan.cwd) or "-"))
+          end
+          if want.note and not (plan.note or ""):find(want.note, 1, true) then fail(label, "wanted a note with " .. want.note .. ", got " .. tostring(plan.note)) end
+        end
+      end
+    end
+    vim.cmd("silent! bwipeout!")
+  end
+end
+print(("%d checks, %d failing"):format(ran, failed))
+vim.cmd(failed > 0 and "cquit 1" or "quitall!")

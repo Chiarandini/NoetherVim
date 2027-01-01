@@ -63,6 +63,12 @@ local SCHEMA = {
     textobjects = "boolean",
   },
   lsp               = "table",
+  run = {
+    save    = "boolean",
+    focus   = { "boolean", "table" },
+    file    = "table",
+    project = "table",
+  },
   pick = {
     route   = "table",
     engines = "table",
@@ -210,6 +216,23 @@ local function check(cfg, want_unknowns)
           end
         end
       end
+    end
+  end
+
+  -- `run`: commands by filetype or project directory, and focus by kind.
+  for _, kind in ipairs({ "file", "project" }) do
+    local set = vim.tbl_get(cfg, "run", kind)
+    for _, key in ipairs(type(set) == "table" and sorted_keys(set) or {}) do
+      if type(key) ~= "string" or (type(set[key]) ~= "string" and type(set[key]) ~= "function") then
+        errors[#errors + 1] = ("config.run.%s.%s: expected a command or a function, by filetype or directory, got %s")
+          :format(kind, tostring(key), type(set[key]))
+      end
+    end
+  end
+  local focus = vim.tbl_get(cfg, "run", "focus")
+  for _, key in ipairs(type(focus) == "table" and sorted_keys(focus) or {}) do
+    if (key ~= "file" and key ~= "project") or type(focus[key]) ~= "boolean" then
+      errors[#errors + 1] = ("config.run.focus.%s: expected `file` or `project` set to true or false"):format(tostring(key))
     end
   end
 

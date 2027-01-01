@@ -5,30 +5,31 @@
 -- Run the current file in a float, or send it to a betterTerm terminal.
 --
 -- What each language runs is not decided here: it comes from
--- `noethervim.run`, which the task-runner bundle reads too, so `cargo`
--- and `go.mod` are understood once rather than once per runner.
---
--- Both keys live under `<leader>r` (Run/REPL), alongside the REPL bundle's
--- `rs`/`rr`/`rF`/`rh` and the task-runner bundle's `rf`/`rp`. Both are
--- declared in `keys` rather than one of them in `config`: `keys` is the only
--- load trigger, so a map created inside `config` would not exist until the
--- other one fired.
+-- `noethervim.run`, which the task-runner bundle asks too.
 
 local run = require("noethervim.run")
 
---- Hand code_runner a fully-built command for `ft`.
+--- Show `cmd` in code_runner's float.
 ---
 --- code_runner appends the buffer path to any command it did not substitute a
 --- `$var` into, which would duplicate the filename our command already
 --- carries. `$end` expands to the empty string and counts as a substitution,
 --- so it suppresses that append without adding anything.
----@param ft string
----@return fun():string|nil
-local function command_for(ft)
-	return function()
-		local cmd, cwd = run.command("file", 0)
+---@param r noethervim.Run
+local function float(r)
+	require("code_runner.commands").run_from_fn(("cd %s && %s $end"):format(vim.fn.shellescape(r.cwd), r.cmd))
+end
+
+-- `:RunCode` looks the filetype up in the table it was given, so every
+-- language noethervim.run answers for has to be in it.
+local filetype = {}
+for _, ft in ipairs(run.filetypes()) do
+	filetype[ft] = function()
+		local err = run.save(vim.api.nvim_get_current_buf())
+		local cmd, cwd, reason
+		if not err then cmd, cwd, reason = run.command("file", 0) end
 		if not cmd then
-			vim.notify("No runner for filetype: " .. ft, vim.log.levels.WARN)
+			vim.notify(err or reason or "Nothing to run here.", vim.log.levels.WARN)
 			return nil
 		end
 		---@cast cwd string run.command returns a directory with every command
@@ -36,17 +37,11 @@ local function command_for(ft)
 	end
 end
 
--- code_runner keys off the filetype table it is given, so every language
--- noethervim.run knows about has to appear here for `:RunCode` to reach it.
-local filetype = {}
-for ft in pairs(run.languages) do
-	filetype[ft] = command_for(ft)
-end
-
 return { 'CRAG666/code_runner.nvim',
 	cmd = { "RunCode", "RunFile", "RunProject", "RunClose", "CRFiletype", "CRProjects" },
 	specs = { { "which-key.nvim", optional = true, opts = require("noethervim.util").labels({ { "<leader>r", icon = { icon = require("noethervim.util").icons.run, color = "yellow" }, group = "Run/REPL" } }) }, { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("code_runner.nvim", {
-		{ '<leader>rc', '<cmd>RunCode<cr>', desc = 'run [c]ode' },
+		{ '<leader>rc', function() run.start("file", float) end, desc = 'run [c]ode' },
+		{ '<leader>ra', function() run.ask_args() end, desc = 'run [a]rguments' },
 	}) } },
 	opts = {
 		mode = 'float',
