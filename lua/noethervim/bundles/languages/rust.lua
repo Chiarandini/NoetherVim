@@ -89,23 +89,12 @@ return {
 			-- every target.
 			dap = { autoload_configurations = false },
 			server = {
-				---@param project_root string|nil
-				---@param default_settings table|nil
-				settings = function(project_root, default_settings)
-					local settings = require("rustaceanvim.config.server")
-						.load_rust_analyzer_settings(project_root, { default_settings = default_settings })
-
-					-- A .rs file with no crate around it starts rust-analyzer
-					-- detached, and `cargo check` cannot work there: cargo
-					-- treats the lone file as a single-file package and drives
-					-- rustc with nightly-only flags, so on a stable toolchain
-					-- every save answers with a compiler backtrace. Opening a
-					-- scratch file should be quiet.
-					if not project_root then
-						settings["rust-analyzer"] = settings["rust-analyzer"] or {}
-						settings["rust-analyzer"].checkOnSave = false
-					end
-					return settings
+				-- A .rs file in no project gets a server of its own: see
+				-- lib/rust/loose.lua. The conditions are rustaceanvim's.
+				auto_attach = function(buf)
+					if vim.bo[buf].buftype ~= "" or not vim.uv.fs_stat(vim.api.nvim_buf_get_name(buf))
+						or vim.fn.executable("rust-analyzer") ~= 1 then return false end
+					return require("noethervim.lib.rust.loose").attach(buf)
 				end,
 			},
 		},
@@ -160,16 +149,7 @@ return {
 			table.insert(opts.mason_install, "codelldb")
 
 			local dap = require("dap")
-			if dap.adapters.codelldb == nil then
-				dap.adapters.codelldb = {
-					type = "server",
-					port = "${port}",
-					executable = {
-						command = "codelldb",
-						args    = { "--port", "${port}" },
-					},
-				}
-			end
+			require("noethervim.language.debug").codelldb(dap)
 			dap.configurations.rust = vim.list_extend(dap.configurations.rust or {}, {
 				require("noethervim.language.debug").program(dap, { name = "This program", type = "codelldb",
 					sourceLanguages = { "rust" } }),
@@ -232,7 +212,24 @@ return {
 			-- same "No tests found", on a busy machine (the weekly capability
 			-- run hit it twice from a workspace member). Only these calls wait
 			-- longer, and only while they run.
+			--
+			-- Where Cargo answers with an error there are no tests to find, and
+			-- neotest-rust must not ask: it decodes the empty answer, its job
+			-- never ends, and the editor waits out the whole minute. Stepping
+			-- into the standard library is enough to get there. So Cargo is
+			-- asked here first, once for each directory that answers.
+			local nio = require("nio")
 			local Job = require("plenary.job")
+			local answers = {}
+			local function cargo_answers(dir)
+				if answers[dir] then return true end
+				local done = nio.control.future()
+				local ok = pcall(vim.system, { "cargo", "metadata", "--no-deps", "--format-version", "1" }, { cwd = dir },
+					function(r) done.set(r.code == 0) end)
+				answers[dir] = ok and done.wait() or nil
+				nio.scheduler()
+				return answers[dir] == true
+			end
 			local function patiently(fn, dir)
 				local sync = Job.sync
 				Job.sync = function(job, timeout, interval) return sync(job, timeout or 60000, interval) end
@@ -243,9 +240,20 @@ return {
 			end
 			local root_of = rust.root
 			rust.root = function(dir)
+				local manifest = vim.fs.root(dir, "Cargo.toml")
+				if not manifest or not cargo_answers(manifest) then return nil end
 				local root = patiently(root_of, dir)
-				if root and root ~= dir then pcall(patiently, root_of, root) end
+				if root and root ~= dir then
+					answers[root] = pcall(patiently, root_of, root) or nil
+				end
 				return root
+			end
+			-- With no project, neotest walks the working directory and asks this
+			-- about each folder in it.
+			local filter_dir = rust.filter_dir
+			rust.filter_dir = function(name, rel_path, root)
+				if not answers[root] then return name ~= "target" end
+				return filter_dir(name, rel_path, root)
 			end
 
 			-- nextest redraws its progress with escape codes, which wipe the
