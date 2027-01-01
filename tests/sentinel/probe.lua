@@ -126,7 +126,7 @@ local function picker_lsp()
   vim.lsp.start({ name = "sentinel", cmd = function()
     return {
       request = function(method, _, cb)
-        cb(nil, method == "initialize" and { capabilities = { definitionProvider = true, renameProvider = true } } or nil)
+        cb(nil, method == "initialize" and { capabilities = { renameProvider = true } } or nil)
         return true, 1
       end,
       notify = function() return true end,
@@ -137,6 +137,11 @@ local function picker_lsp()
   vim.wait(2000, function() return #vim.tbl_keys(vim.b.noethervim_lsp_rows or {}) > 0 end)
   local key = vim.tbl_values(vim.b.noethervim_lsp_rows or {})[1] or { "n", "?" }
   is("KEYS-LSP", listed(key[2], key[1], true), "CORE core", "the picker: a key a language server brings")
+  local client, before = vim.lsp.get_clients({ name = "sentinel" })[1], desc("gd", "n")
+  vim.lsp.handlers["client/registerCapability"](nil,
+    { registrations = { { id = "1", method = "textDocument/definition" } } }, { client_id = client.id })
+  is("KEYS-LSP-LATE", tostring(before) .. ", " .. tostring(desc("gd", "n")), "nil, [g]o to [d]efinition",
+    "a key whose method the server names after attaching")
 end
 
 local cases = {}

@@ -630,6 +630,15 @@ function M.apply(rows)
       group = group,
       callback = function(ev) unmap_lsp(ev.buf, ev.data.client_id) end,
     })
+    -- A server may name methods after it has attached, as jdtls does, and
+    -- Neovim has no event for it.
+    local register = vim.lsp.handlers["client/registerCapability"]
+    vim.lsp.handlers["client/registerCapability"] = function(err, params, ctx, ...)
+      local answer = register(err, params, ctx, ...)
+      local client = vim.lsp.get_client_by_id(ctx.client_id)
+      for buf in pairs(client and client.attached_buffers or {}) do M.remap(buf) end
+      return answer
+    end
   end
 end
 
