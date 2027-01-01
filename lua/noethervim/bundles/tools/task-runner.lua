@@ -83,9 +83,31 @@ local function launch(r)
 			{ "unique", replace = true },
 		},
 	})
+	local lines = {} ---@type string[]
+	task:subscribe("on_output_lines", function(_, new)
+		vim.list_extend(lines, new)
+		-- A server's output is endless, and its last words are what counts.
+		if #lines > 4000 then lines = vim.list_slice(lines, #lines - 2000) end
+	end)
+	task:subscribe("on_complete", function(_, status)
+		if status ~= "FAILURE" then return true end
+		vim.schedule(function()
+			local items, first = run.errors(lines, r.ft, r.cwd, r.root)
+			if not first then return end
+			vim.fn.setqflist({}, " ", { title = r.name, items = items, idx = first })
+			local at = items[first]
+			local place = ("%s, line %d"):format(vim.fs.basename(vim.api.nvim_buf_get_name(at.bufnr)), at.lnum)
+			local what = vim.split(vim.trim(at.text), "\n")[1]
+			vim.notify(what ~= "" and ("%s: %s\n:cc goes there."):format(place, what) or (":cc goes to the error: %s."):format(place),
+				vim.log.levels.WARN, { title = r.name })
+		end)
+		return true
+	end)
 	task:start()
 	show(task, r.focus)
 end
+
+run.launch = launch
 
 return {
 	{

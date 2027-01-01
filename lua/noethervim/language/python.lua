@@ -6,6 +6,10 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.python: noethervim.Language
 local M = { name = "Python", fts = { "python" } }
 
+M.errors = [[%*\sFile "%f"\, line %l%.%#]]
+M.error_last = true
+M.error_says = "\n([^\n]*%S[^\n]*)%s*$"
+
 M.install = { text = "Python", link = "https://www.python.org/downloads/" }
 
 function M.root(path) return (project.up(path, project.PYTHON)) end
@@ -24,10 +28,12 @@ local function module_of(path)
   return table.concat(parts, "."), dir
 end
 
+local function uv() return vim.fn.executable("uv") == 1 end
+
 --- Whether to go through `uv run`: a uv project whose environment does not
 --- exist yet. It makes the environment, as it would in a terminal.
 local function through_uv(python)
-  return python.manager == "uv" and python.missing and vim.fn.executable("uv") == 1
+  return python.manager == "uv" and python.missing and uv()
 end
 
 --- Said when the project's own tool has not made its environment: the run
@@ -93,6 +99,13 @@ function M.has(python, module)
   return false
 end
 
+--- Whether `exe` can import `module`, asked of it: for a Python that is not
+--- in an environment whose files could be looked at.
+local function imports(exe, module)
+  local ok, r = pcall(function() return vim.system({ exe, "-c", "import " .. module }, { text = true }):wait(5000) end)
+  return ok and r.code == 0
+end
+
 local ADD = { uv = "uv add --dev %s", poetry = "poetry add --group dev %s", pdm = "pdm add -dG dev %s",
   pipenv = "pipenv install --dev %s", pixi = "pixi add %s" }
 
@@ -116,6 +129,11 @@ function M.ready(kind, ctx)
   if python.manager == "uv" and python.missing then
     return "This uv project has no environment yet. `uv sync` in a terminal makes it, with everything the project needs.",
       "uv sync"
+  end
+  if kind == "test" and not python.env and not ctx.text():find("unittest", 1, true) and not imports(python.exe, "pytest") then
+    local cmd = uv() and (M.root(ctx.path) and "uv add --dev pytest" or "uv init && uv add --dev pytest")
+      or "python3 -m venv .venv && .venv/bin/python -m pip install pytest"
+    return "pytest is not installed, and comes with a project: " .. cmd, cmd
   end
   if kind == "test" and M.has(python, "pytest") == false and not ctx.text():find("unittest", 1, true) then
     local add = M.add_command(python, "pytest")
@@ -172,8 +190,6 @@ function M.project(ctx, done)
   end)
 end
 
-local function uv() return vim.fn.executable("uv") == 1 end
-
 function M.toolchain(path)
   local version = require("noethervim.language").version
   local python = version({ path and project.python(path).exe or "python3", "--version" })
@@ -210,6 +226,10 @@ function M.place(path)
   end
   return { id = "environment", state = "note", outside = true, text = "no project here: the file runs with the system's Python, which is "
     .. "enough until you need a package", cmd = M.start().here, cwd = vim.fs.dirname(path) }
+end
+
+function M.library(path)
+  return (M.add_command(project.python(path), "<package>"):gsub(" %-%-dev", ""):gsub(" %-%-group dev", ""):gsub(" %-dG dev", ""))
 end
 
 function M.start()

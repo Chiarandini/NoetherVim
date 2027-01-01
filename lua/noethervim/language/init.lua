@@ -53,7 +53,12 @@ local M = {}
 ---@field toolchain fun(path?: string): noethervim.Check
 ---@field server? fun(): noethervim.Check?  its language server, when that is not Mason's to install; nil when it is there
 ---@field place fun(path: string): noethervim.Check  the project or environment of a file
----@field start fun(dir?: string): { here?: string, new?: string, open?: string, link: string }  the first command of a project: in `dir`, or in a new folder
+---@field start fun(dir?: string): { here?: string, new?: string, help?: string, open?: string, link: string }  the first command of a project: in `dir`, or in a new folder
+---@field errors? string  'errorformat' of what a failed run prints
+---@field error_says? string  Lua pattern for what went wrong, where the lines of `errors` name only places; over the whole output, each line after a "\n"
+---@field error_last? boolean  the line to go to is the last one of a traceback, not the first
+---@field plain_tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))  tests neotest cannot see, as a command; nil when it can
+---@field library? fun(path: string): string  how a project takes in a library
 ---@field commands? { [1]: string, [2]: string }[]  what else its bundle can do
 ---@field learn { [1]: string, [2]: string }[]
 

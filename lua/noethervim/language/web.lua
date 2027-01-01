@@ -7,6 +7,13 @@ local esc = vim.fn.shellescape
 local M = { name = "JavaScript/TypeScript",
   fts = { "javascript", "typescript", "javascriptreact", "typescriptreact", "html" } }
 
+M.errors = [[%f(%l\,%c): error %m,%*\sat %.%#(file://%f:%l:%c),%*\sat file://%f:%l:%c,%*\sat %.%#(%f:%l:%c),%*\sat %f:%l:%c,file://%f:%l,%f:%l]]
+
+--- npm makes a CommonJS project unless told, where every `import` is an error.
+local INIT = "npm init -y && npm pkg set type=module"
+
+M.error_says = "\n%s*(%a*Error[^\n]*: [^\n]+)"
+
 M.install = { text = "Node", link = "https://nodejs.org/en/download" }
 
 function M.root(path) return (project.up(path, { "package.json" })) end
@@ -171,7 +178,7 @@ function M.place(path)
   local root = M.root(path)
   if not root then
     return { id = "project", state = "note", outside = true, text = "no package.json here: the file runs by itself, and cannot use a package",
-      cmd = "npm init -y", cwd = vim.fs.dirname(path) }
+      cmd = INIT, cwd = vim.fs.dirname(path) }
   end
   local pkg, pm = project.package(root), project.package_manager(root)
   if not pkg then return { id = "project", state = "missing", text = "package.json could not be read as JSON", cwd = root } end
@@ -182,8 +189,13 @@ function M.place(path)
     cwd = root }
 end
 
+function M.library(path)
+  local pm = project.package_manager(M.root(path) --[[@as string]])
+  return ("%s %s <package>"):format(pm, pm == "npm" and "install" or "add")
+end
+
 function M.start()
-  return { here = "npm init -y", new = "npm create vite@latest hello", open = "src/main.ts", link = "https://vite.dev/guide/" }
+  return { here = INIT, new = "npm create vite@latest hello", open = "src/main.ts", link = "https://vite.dev/guide/" }
 end
 
 M.commands = { { ":LspTypescriptSourceAction", "organise imports, and other whole-file fixes" },

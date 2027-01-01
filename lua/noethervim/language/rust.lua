@@ -8,6 +8,10 @@ local M = { name = "Rust", fts = { "rust" } }
 
 M.debugger = "codelldb"
 
+M.errors = [[%Eerror: %m,%Eerror[%.%#]: %m,%C%*\s--> %f:%l:%c,thread%.%#panicked at %f:%l:%c:]]
+
+M.error_says = "panicked at [^\n]+:\n([^\n]+)"
+
 M.install = { text = "Rust comes from rustup", link = "https://rustup.rs" }
 
 function M.root(path) return (project.up(path, { "Cargo.toml" })) end
@@ -149,6 +153,8 @@ function M.place(path)
   return { id = "project", state = "note", outside = true, text = "no Cargo project here: the file runs by itself, and cannot use a library",
     cmd = "cargo init", cwd = vim.fs.dirname(path) }
 end
+
+function M.library() return "cargo add <crate>, for example cargo add rand" end
 
 function M.start()
   return { here = "cargo init", new = "cargo new hello && cd hello", open = "src/main.rs",

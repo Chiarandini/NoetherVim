@@ -9,6 +9,10 @@ local M = { name = "Java", fts = { "java" } }
 local GRADLE = { "build.gradle", "build.gradle.kts" }
 local BUILD = { "pom.xml", GRADLE[1], GRADLE[2] }
 
+M.errors = [[[ERROR] %f:[%l\,%c] %m,%f:%l: error: %m,%*\sat %.%#(%f:%l)]]
+
+M.error_says = 'Exception in thread "[^"]+" ([^\n]+)'
+
 M.install = { text = "A JDK", link = "https://adoptium.net/installation/" }
 
 --- The module the file is in; its wrapper may be further up.
@@ -215,6 +219,12 @@ function M.place(path)
     maven and "https://maven.apache.org/install.html" or "https://gradle.org/install/")
   if err then return { id = "project", state = "missing", text = err, link = err:match("https://%S+"), cwd = root } end
   return { id = "project", state = "ok", text = maven and "Maven" or "Gradle", cwd = M.workspace(path) }
+end
+
+function M.library(path)
+  local maven = project.exists(M.root(path) --[[@as string]], "pom.xml")
+  return ("its lines from https://central.sonatype.com go in %s, and :JdtUpdateConfig reads them"):format(
+    maven and "pom.xml, under <dependencies>" or "the build file, under dependencies")
 end
 
 function M.start()

@@ -273,6 +273,44 @@ do
   end
   debug.sethook()
 end
+-- Where a failed run says the error is: what each tool really prints.
+do
+  local tree = tmp .. "/errors"
+  for _, name in ipairs({ "main.py", "src/main.rs", "main.go", "main.c", "src/main/java/App.java", "App.java", "a.ts", "lib/site.py" }) do
+    write(tree .. "/" .. name, "x")
+  end
+  local real = vim.uv.fs_realpath(tree)
+  for _, case in ipairs({
+    { "python", "main.py", 7, "NameError: name 'x' is not defined", {
+      "Traceback (most recent call last):", '  File "' .. real .. '/main.py", line 12, in <module>', "    main()",
+      '  File "' .. real .. '/main.py", line 7, in main', "    x", "NameError: name 'x' is not defined" } },
+    { "python", "main.py", 3, "SyntaxError: '(' was never closed", {
+      '  File "' .. real .. '/main.py", line 3', "    print(", "         ^", "SyntaxError: '(' was never closed" } },
+    { "rust", "src/main.rs", 4, "cannot find value `x` in this scope", {
+      "\27[1merror[E0425]: cannot find value `x` in this scope\27[0m", " --> src/main.rs:4:20", "  |" } },
+    { "rust", "src/main.rs", 9, "boom", { "", "thread 'main' (123) panicked at src/main.rs:9:5:", "boom" } },
+    { "go", "main.go", 9, "undefined: x", { "# example.com/demo", "./main.go:9:2: undefined: x" } },
+    { "go", "main.go", 12, "panic: boom", { "panic: boom", "", "goroutine 1 [running]:", "main.main()",
+      "\t" .. real .. "/main.go:12 +0x2c", "exit status 2" } },
+    { "c", "main.c", 5, "use of undeclared identifier 'x'", { "main.c:5:3: error: use of undeclared identifier 'x'", "    5 |   x;" } },
+    { "java", "src/main/java/App.java", 8, "cannot find symbol", {
+      "[ERROR] COMPILATION ERROR : ", "[ERROR] " .. real .. "/src/main/java/App.java:[8,5] cannot find symbol" } },
+    { "java", "src/main/java/App.java", 3, "';' expected", { "src/main/java/App.java:3: error: ';' expected" } },
+    { "java", "App.java", 2, "java.lang.ArithmeticException: / by zero", {
+      'Exception in thread "main" java.lang.ArithmeticException: / by zero', "\tat App.main(App.java:2)" } },
+    { "typescript", "a.ts", 6, "ReferenceError: x is not defined", { "file://" .. real .. "/a.ts:6", "  x()", "  ^", "", "ReferenceError: x is not defined",
+      "    at file://" .. real .. "/a.ts:6:3", "    at node:internal/main:1:1" } },
+  }) do
+    local ft, file, lnum, text, lines = unpack(case)
+    ran = ran + 1
+    local items, first = require("noethervim.run").errors(lines, ft, tree, tree)
+    local item = first and items[first]
+    local at = item and vim.fs.relpath(real, vim.uv.fs_realpath(vim.api.nvim_buf_get_name(item.bufnr)))
+    if at ~= file or item.lnum ~= lnum or item.text ~= text then
+      fail("errors " .. ft .. " " .. lnum, vim.inspect({ at = at, item = item }))
+    end
+  end
+end
 -- The name of one Vitest test.
 do
   local function node(type, name, parent)

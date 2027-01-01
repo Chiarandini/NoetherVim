@@ -264,6 +264,45 @@ function M.await(start)
   return answer
 end
 
+-- ── What went wrong ──────────────────────────────────────────────────
+
+--- The places a failed run names, as quickfix items, and the one to go to.
+---@param lines string[]  what it printed
+---@param ft string
+---@param cwd string
+---@param root? string  places outside it are the libraries'
+---@return table[] items, integer? first
+function M.errors(lines, ft, cwd, root)
+  local lang = require("noethervim.language").get(ft)
+  if not (lang and lang.errors) then return {} end
+  lines = vim.tbl_map(function(line) return (line:gsub("\27%[[%d;?]*%a", ""):gsub("\r", "")) end, lines)
+  local back = vim.fn.chdir(cwd)
+  local found = vim.fn.getqflist({ lines = lines, efm = lang.errors }).items
+  if back ~= "" then vim.fn.chdir(back) end
+  root = vim.fs.normalize(vim.uv.fs_realpath(root or cwd) or root or cwd)
+  -- A trace names places; what went wrong is a line of its own.
+  local said = lang.error_says and ("\n" .. table.concat(lines, "\n") .. "\n"):match(lang.error_says) or ""
+  local items, first = {}, nil
+  for _, item in ipairs(found) do
+    local name = item.valid == 1 and item.bufnr > 0 and vim.api.nvim_buf_get_name(item.bufnr) or ""
+    local real = name ~= "" and vim.uv.fs_realpath(name)
+    if real then
+      if vim.trim(item.text or "") == "" then item.text = vim.trim(said) end
+      items[#items + 1] = item
+      local own = vim.fs.relpath(root, real)
+      if own and not own:find("node_modules/", 1, true) and not own:find("^%.venv/") and (lang.error_last or not first) then
+        first = #items
+      end
+    end
+  end
+  return items, first
+end
+
+--- Where a command of NoetherVim's own runs: the task runner when its bundle
+--- is on, else core's float. Each sets it.
+---@type fun(run: noethervim.Run)?
+M.launch = nil
+
 -- ── A key press ──────────────────────────────────────────────────────
 
 --- Write the buffer, and the project's other changed files: what is
@@ -320,6 +359,8 @@ end
 ---@field name string  what to call it: `Run demo/main.py`
 ---@field kind noethervim.RunKind
 ---@field focus boolean
+---@field ft string
+---@field root? string  the project's directory
 
 --- Run `kind` for the current buffer: save it, find the command, and give
 --- it to `launch`. Whatever stops that is said in one message.
@@ -339,7 +380,7 @@ function M.start(kind, launch)
     local root = project.root(path, ft)
     local what = kind == "project" and "project " .. vim.fs.basename(root or plan.cwd)
       or vim.fs.basename(vim.fs.dirname(path)) .. "/" .. vim.fs.basename(path)
-    launch(vim.tbl_extend("force", plan, { kind = kind,
+    launch(vim.tbl_extend("force", plan, { kind = kind, ft = ft, root = root,
       -- An answer that took a while can find you elsewhere, or typing: a
       -- window that takes the cursor then would take your keys.
       focus = M.focus(kind) and vim.api.nvim_get_current_buf() == buf and vim.fn.mode() == "n",

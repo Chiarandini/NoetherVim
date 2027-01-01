@@ -20,6 +20,8 @@ local function float(r)
 	require("code_runner.commands").run_from_fn(("cd %s && %s $end"):format(vim.fn.shellescape(r.cwd), r.cmd))
 end
 
+run.launch = run.launch or float
+
 -- `:RunCode` looks the filetype up in the table it was given, so every
 -- language noethervim.run answers for has to be in it.
 local filetype = {}

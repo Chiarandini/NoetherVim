@@ -8,6 +8,10 @@ local M = { name = "Go", fts = { "go", "gomod" } }
 
 M.debugger = "dlv"
 
+M.errors = [[%f:%l:%c: %m,%*\s%f:%l +0x%.%#]]
+
+M.error_says = "\n(panic: [^\n]+)"
+
 M.install = { text = "Go", link = "https://go.dev/doc/install" }
 
 function M.root(path) return (project.up(path, { "go.mod" })) end
@@ -77,6 +81,8 @@ function M.place(path)
   return { id = "project", state = "missing", outside = true, text = "no module here: Go needs one for tests, libraries and a second file",
     cmd = M.start(vim.fs.dirname(path)).here, cwd = vim.fs.dirname(path) }
 end
+
+function M.library() return "go get <module>, for example go get github.com/fatih/color" end
 
 function M.start(dir)
   local name = dir and vim.fs.basename(dir):lower():gsub("[^%w_.-]", "-") or "hello"
