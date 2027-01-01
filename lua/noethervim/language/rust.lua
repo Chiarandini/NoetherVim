@@ -162,6 +162,18 @@ function M.analyzer(done)
   end))
 end
 
+--- rust-analyzer as rustup has it, where it is installed and not on PATH:
+--- adding the component again only answers that it is up to date.
+---@return string? how
+function M.off_path()
+  if vim.fn.executable("rust-analyzer") == 1 then return nil end
+  local there = require("noethervim.language").version({ "rustup", "which", "rust-analyzer" })
+  if not there then return nil end
+  local bin = vim.fs.normalize((vim.env.CARGO_HOME or "~/.cargo") .. "/bin")
+  if not vim.uv.fs_stat(bin .. "/rust-analyzer") then bin = vim.fs.dirname(there) end
+  return ("rust-analyzer is installed, but not on PATH. Add %s to PATH and restart Neovim."):format(vim.fn.fnamemodify(bin, ":~"))
+end
+
 M.ANALYZER = "rust-analyzer, the Rust language server, is not installed: `rustup component add rust-analyzer`"
 
 function M.ready(kind, ctx)
@@ -186,8 +198,9 @@ end
 --- rust-analyzer, which is part of the toolchain and not of Mason.
 function M.server()
   if require("noethervim.language").version({ "rust-analyzer", "--version" }) then return nil end
-  return { id = "server", state = "missing", text = "rust-analyzer is not installed: no errors, completion or "
-    .. "go-to-definition", cmd = "rustup component add rust-analyzer" }
+  local off_path = M.off_path()
+  if off_path then return { id = "server", state = "missing", text = off_path } end
+  return { id = "server", state = "missing", text = "rust-analyzer is not installed", cmd = "rustup component add rust-analyzer" }
 end
 
 function M.place(path)

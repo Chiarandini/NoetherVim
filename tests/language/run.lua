@@ -494,6 +494,17 @@ do
     if got ~= want then fail("the code of " .. case[2], vim.inspect(got)) end
   end
 end
+-- rust-analyzer that rustup has and PATH has not is not one to install again.
+do
+  local bin, path, cargo = tmp .. "/rustup-only", vim.env.PATH, vim.env.CARGO_HOME
+  write(bin .. "/rustup", "#!/bin/sh\necho /opt/toolchain/bin/rust-analyzer\n")
+  vim.fn.setfperm(bin .. "/rustup", "rwxr-xr-x")
+  vim.env.PATH, vim.env.CARGO_HOME = bin .. ":/bin", tmp .. "/none"
+  local check = require("noethervim.language.rust").server() or {}
+  vim.env.PATH, vim.env.CARGO_HOME = path, cargo
+  ran = ran + 1
+  if check.cmd or not (check.text or ""):find("Add /opt/toolchain/bin to PATH", 1, true) then fail("rust-analyzer off PATH", vim.inspect(check)) end
+end
 -- A key in a message is the one you press.
 for _, case in ipairs({ { "\\", "<space>", "`\\dT` <Space>cl <F5>" }, { " ", "|", "`<Space>dT` |cl <F5>" } }) do
   ran = ran + 1
