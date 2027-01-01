@@ -25,6 +25,27 @@
 -- <leader>rc. What is local to this bundle is running it through overseer.
 local run = require("noethervim.run")
 
+--- Whether a window holds a file, and is no panel.
+---@param win integer?
+---@return boolean
+local function is_code(win)
+	return win ~= nil and win ~= 0 and vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_config(win).relative == ""
+		and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
+end
+
+--- From the output to your code: the window before, or the one the program
+--- was started from when the window before is the task list beside it.
+---@param from integer
+local function back(from)
+	local wins = { vim.fn.win_getid(vim.fn.winnr("#")), from }
+	for _, win in ipairs(vim.list_extend(wins, vim.api.nvim_tabpage_list_wins(0))) do
+		if is_code(win) and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage() then
+			return vim.api.nvim_set_current_win(win)
+		end
+	end
+	vim.cmd.wincmd("p")
+end
+
 --- Put the task's output in the window at the bottom, and the cursor in it
 --- when `focus`. overseer's `open_output` component is not used for this:
 --- its focus lands in the task list, and the output beside the list stays
@@ -33,6 +54,7 @@ local run = require("noethervim.run")
 ---@param task { id: integer, get_bufnr: (fun(self): integer?), is_running: (fun(self): boolean), subscribe: fun(self, event: string, fn: function) }
 ---@param focus boolean
 local function show(task, focus)
+	local from = vim.api.nvim_get_current_win()
 	require("overseer.window").open({ direction = "bottom", enter = false, focus_task_id = task.id })
 	-- The event overseer's list sends when its cursor reaches a task; every
 	-- output window follows it.
@@ -53,9 +75,12 @@ local function show(task, focus)
 			vim.notify("Still running. `<C-w>p` goes back to your code; `<C-w><C-r>` hides this.")
 			return
 		end
-		vim.cmd.wincmd("p")
+		back(from)
 		require("overseer").close()
 	end, { buffer = buf, desc = "Close the output" })
+	for _, lhs in ipairs({ "<C-w>p", "<C-w><C-p>" }) do
+		vim.keymap.set("n", lhs, function() back(from) end, { buffer = buf, desc = "Back to your code" })
+	end
 	if not focus then return end
 	local win = vim.fn.win_findbuf(buf)[1]
 	if win then
