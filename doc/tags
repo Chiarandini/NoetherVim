@@ -7,6 +7,7 @@ neothervim-keymaps	noethervim.txt	/*neothervim-keymaps*
 noethervim	noethervim.txt	/*noethervim*
 noethervim-Z	noethervim.txt	/*noethervim-Z*
 noethervim-api	noethervim.txt	/*noethervim-api*
+noethervim-api-keys	noethervim.txt	/*noethervim-api-keys*
 noethervim-auto-install	noethervim.txt	/*noethervim-auto-install*
 noethervim-brackets	noethervim.txt	/*noethervim-brackets*
 noethervim-bundle-toggle	noethervim.txt	/*noethervim-bundle-toggle*
@@ -76,6 +77,7 @@ noethervim-stale-imports	noethervim.txt	/*noethervim-stale-imports*
 noethervim-statusline	noethervim.txt	/*noethervim-statusline*
 noethervim-statusline-buffer-file	noethervim.txt	/*noethervim-statusline-buffer-file*
 noethervim-statusline-busy	noethervim.txt	/*noethervim-statusline-busy*
+noethervim-statusline-colors	noethervim.txt	/*noethervim-statusline-colors*
 noethervim-statusline-deleted	noethervim.txt	/*noethervim-statusline-deleted*
 noethervim-statusline-directory	noethervim.txt	/*noethervim-statusline-directory*
 noethervim-statusline-edge-style	noethervim.txt	/*noethervim-statusline-edge-style*
@@ -107,6 +109,7 @@ noethervim-user-plugins-arrays	noethervim.txt	/*noethervim-user-plugins-arrays*
 noethervim-user-plugins-globals	noethervim.txt	/*noethervim-user-plugins-globals*
 noethervim-web-search	noethervim.txt	/*noethervim-web-search*
 noethervim-where	noethervim.txt	/*noethervim-where*
+noethervim-winbar	noethervim.txt	/*noethervim-winbar*
 noethervim-wrap-marker	noethervim.txt	/*noethervim-wrap-marker*
 noethervim.txt	noethervim.txt	/*noethervim.txt*
 opposite	noethervim.txt	/*opposite*

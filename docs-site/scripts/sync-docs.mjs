@@ -33,6 +33,20 @@ const FILES = [
     sidebar: 3,
   },
   {
+    src: 'docs/configuration.md',
+    dest: 'guides/configuration.md',
+    title: 'Configuration',
+    description: 'Enabling bundles, adding plugins, and overriding options and keymaps.',
+    sidebar: 2,
+  },
+  {
+    src: 'docs/keybindings.md',
+    dest: 'guides/keybindings.md',
+    title: 'Keybinding philosophy',
+    description: 'Prefix conventions and how to discover what the distro binds.',
+    sidebar: 3,
+  },
+  {
     src: 'docs/notable-keybindings.md',
     dest: 'guides/notable-keybindings.md',
     title: 'Notable keybindings',
@@ -79,20 +93,6 @@ const SECTIONS = [
     sidebar: 6,
     subsections: ['Updating', 'Migrating from an existing config', 'Uninstalling'],
   },
-  {
-    dest: 'guides/configuration.md',
-    title: 'Configuration',
-    description: 'Enabling bundles, adding plugins, and overriding options and keymaps.',
-    sidebar: 2,
-    headings: ['Configuration'],
-  },
-  {
-    dest: 'guides/keybindings.md',
-    title: 'Keybinding philosophy',
-    description: 'Prefix conventions and how to discover what the distro binds.',
-    sidebar: 3,
-    headings: ['Keybinding Philosophy'],
-  },
 ];
 
 // Repo-relative markdown paths and README anchors to their site routes.
@@ -106,27 +106,22 @@ const LINKS = [
   [/\]\(docs\/onboarding\/first-session\.md\)/g, '](/noethervim/start/first-session/)'],
   [/\]\(docs\/onboarding\/mathematicians\.md\)/g, '](/noethervim/start/mathematicians/)'],
   [/\]\(\.\.\/\.\.\/README\.md#installation\)/g, '](/noethervim/start/install/)'],
-  [/\]\(\.\.\/\.\.\/README\.md#keybinding-philosophy\)/g, '](/noethervim/guides/keybindings/)'],
-  // docs/notable-keybindings.md sits one level up from docs/onboarding/, so
-  // its link to the README is `../`, not `../../`. Both forms are live.
-  [/\]\(\.\.\/README\.md#keybinding-philosophy\)/g, '](/noethervim/guides/keybindings/)'],
-  [/\]\(docs\/notable-keybindings\.md\)/g, '](/noethervim/guides/notable-keybindings/)'],
-  [/\]\(\.\.\/notable-keybindings\.md\)/g, '](/noethervim/guides/notable-keybindings/)'],
+  // The guides in docs/ are linked from the README (`docs/`), from
+  // docs/onboarding/ (`../`) and from each other (no prefix).
+  [/\]\((?:docs\/|\.\.\/)?configuration\.md(#[a-z0-9-]*)?\)/g, (_, hash = '') => `](/noethervim/guides/configuration/${hash})`],
+  [/\]\((?:docs\/|\.\.\/)?keybindings\.md(#[a-z0-9-]*)?\)/g, (_, hash = '') => `](/noethervim/guides/keybindings/${hash})`],
+  [/\]\((?:docs\/|\.\.\/)?notable-keybindings\.md\)/g, '](/noethervim/guides/notable-keybindings/)'],
   [/\]\(\.\.\/\.\.\/README\.md(#[a-z0-9-]*)?\)/g, '](https://github.com/Chiarandini/NoetherVim)'],
   [/\]\(first-session\.md(#[a-z0-9-]*)?\)/g, '](/noethervim/start/first-session/)'],
   [/\]\(mathematicians\.md(#[a-z0-9-]*)?\)/g, '](/noethervim/start/mathematicians/)'],
   // docs/onboarding/mathematicians.md points at the LaTeX guide one level up.
   [/\]\(\.\.\/latex-setup\.md(#[a-z0-9-]*)?\)/g, '](/noethervim/guides/latex-setup/)'],
   [/\]\(docs\/latex-setup\.md(#[a-z0-9-]*)?\)/g, '](/noethervim/guides/latex-setup/)'],
-  [/\]\(docs\/user-config-examples\.md\)/g, '](/noethervim/guides/recipes/)'],
+  [/\]\((?:docs\/)?user-config-examples\.md\)/g, '](/noethervim/guides/recipes/)'],
   [/\]\(NEWS\.md\)/g, '](https://github.com/Chiarandini/NoetherVim/blob/main/NEWS.md)'],
   [/\]\(`?docs\/bundles\.md`?(#[a-z-]*)?\)/g, '](/noethervim/guides/bundles/)'],
-  [/\]\(#configuration\)/g, '](/noethervim/guides/configuration/)'],
-  [/\]\(#bundles\)/g, '](/noethervim/guides/bundles/)'],
-  [/\]\(#keybinding-philosophy\)/g, '](/noethervim/guides/keybindings/)'],
-  [/\]\(#enabling-bundles\)/g, '](/noethervim/guides/configuration/#enabling-bundles)'],
   [/\]\(#migrating-from-an-existing-config\)/g, '](/noethervim/guides/managing/#migrating-from-an-existing-config)'],
-  [/\]\(docs\/assets\//g, '](/noethervim/assets/'],
+  [/\]\((?:docs\/)?assets\//g, '](/noethervim/assets/'],
   [/\(docs\/assets\//g, '(/noethervim/assets/'],
 ];
 

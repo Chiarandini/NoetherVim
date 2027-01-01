@@ -157,9 +157,8 @@ end
 write(root .. '/docs-site/src/content/docs/guides/bundles.md', table.concat(page, '\n'))
 
 -- ── README generated blocks ──────────────────────────────────────────
--- Two hand-maintained lists used to live here and had already drifted from
--- each other and from the bundles on disk. Both are now filled from the
--- annotations between marker comments.
+-- The README's bundle table is filled between marker comments, so that it
+-- cannot drift from the bundles on disk.
 
 -- Bundles link to the live docs rather than a repo path: the README is read
 -- on GitHub, where a relative link into docs-site/src/ is useless.
@@ -179,26 +178,7 @@ local function bundle_table()
   return table.concat(lines, '\n')
 end
 
-local function requirement_list()
-  local lines = {}
-  for _, b in ipairs(bundles) do
-    local parts = {}
-    for _, r in ipairs(b.requires) do
-      -- Optional extras are left out: this list is "what you must install
-      -- before the bundle works at all". :checkhealth reports the rest.
-      if not r.optional then
-        parts[#parts + 1] = r.label
-      end
-    end
-    if #parts > 0 then
-      lines[#lines + 1] = ('- `%s` needs %s'):format(b.name, table.concat(parts, ', '))
-    end
-  end
-  return table.concat(lines, '\n')
-end
-
 local BLOCKS = {
-  ['bundle-requirements'] = requirement_list(),
   ['bundle-table'] = bundle_table(),
 }
 

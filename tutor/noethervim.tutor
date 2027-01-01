@@ -72,5 +72,5 @@ A lesson teaches a path through something; these answer a question about it.
     `:checkhealth noethervim`   whether anything is wrong
     `:help noethervim`          the reference manual
 
-There is also a written walkthrough of a first session, outside the editor,
-in `docs/onboarding/first-session.md` in the project root.
+There is also a written walkthrough of a first session, outside the editor:
+https://nathanaelsrawley.com/noethervim/start/first-session/

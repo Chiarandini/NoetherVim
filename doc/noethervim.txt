@@ -52,13 +52,23 @@ system requirements, and installation, see the README in the project root.
                                                     *noethervim-uninstall*
 For initial installation (backup paths, the bootstrap `curl`, NVIM_APPNAME
 side-by-side trials, and uninstall / reset commands), see the README in
-the project root. Once Neovim is running, this help file is the reference.
+the project root, or:
+    https://nathanaelsrawley.com/noethervim/start/install/
+Once Neovim is running, this help file is the reference.
+
+lazy.nvim installs the distribution in `stdpath("data")`, normally
+`~/.local/share/nvim/lazy/NoetherVim/`. Your files stay in
+`stdpath("config")`, normally `~/.config/nvim/`, which an update does not
+touch.
 
 Updating: ~
 
 Run inside Neovim. This updates the distro and all plugins: >vim
     :Lazy update
 <
+To undo an update, put back the `lazy-lock.json` you had before it and run
+`:Lazy restore`. The full steps, and how to reset or uninstall:
+    https://nathanaelsrawley.com/noethervim/guides/managing/
 
 ==============================================================================
 3. QUICKSTART                                          *noethervim-quickstart*
@@ -100,8 +110,9 @@ Lessons teach a path through something; this help file answers a question
 about it. Neither replaces the other.
 
 A written walkthrough of a first session, for reading before or outside
-the editor, lives in `docs/onboarding/first-session.md` in the project
-root; `docs/onboarding/mathematicians.md` continues it for LaTeX work.
+the editor, and its continuation for LaTeX work:
+    https://nathanaelsrawley.com/noethervim/start/first-session/
+    https://nathanaelsrawley.com/noethervim/start/mathematicians/
 
 ==============================================================================
 4. USER CONFIGURATION                                  *noethervim-user-config*
@@ -826,7 +837,9 @@ NOTE: if you specify `config = function()` in your override spec, it
 REPLACES the upstream config function entirely. Only do this as a last
 resort.
 
-See `templates/plugins/example.lua` for more examples.
+See `templates/plugins/example.lua` for more examples. Specs for plugins
+NoetherVim leaves out on purpose, and why, are at:
+    https://nathanaelsrawley.com/noethervim/guides/recipes/
 
 ------------------------------------------------------------------------------
 4.8 LSP SERVERS                                         *noethervim-user-lsp*

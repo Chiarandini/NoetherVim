@@ -1,6 +1,6 @@
 # Notable keybindings
 
-The [keybinding philosophy](../README.md#keybinding-philosophy) covers how the
+The [keybinding philosophy](keybindings.md) covers how the
 keyspace is organised, and `<Space>?` inside NoetherVim lists what is bound.
 This page covers a handful of individual choices that are interesting to single
 out and make copiable.

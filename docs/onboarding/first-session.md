@@ -95,7 +95,7 @@ Each prefix owns one kind of action, so instead of remembering individual keys, 
 thing you want and read the panel. `<Space>` searches for something,
 `<Leader>` acts on the editor, `[` and `]` move backwards and forwards through
 lists, `[o` and `]o` switch options on and off, and `<C-w>` manipulates windows. The full table is in [keybinding
-philosophy](../../README.md#keybinding-philosophy).
+philosophy](../keybindings.md).
 
 This page moves on after naming the prefixes. To drill them instead, run
 `:Tutor noethervim-02-namespaces`: ten minutes inside the editor, with each
