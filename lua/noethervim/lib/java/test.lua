@@ -44,12 +44,17 @@ local function compiled(path, roots)
   if built.wait() ~= WITH_ERROR then return true end
 
   -- The errors themselves come as diagnostics, for files that are not open
-  -- too. Another module's are not this one's business.
+  -- too. Another module's are not this one's business; the build's own are: a
+  -- build the server could not read has no classes to run.
   nio.sleep(200)
   nio.scheduler()
   local module, items = (java.root(path) or path) .. "/", {}
+  local build = java.workspace(path)
   for _, d in ipairs(vim.diagnostic.get(nil, { severity = vim.diagnostic.severity.ERROR })) do
-    if d.source == "Java" and vim.startswith(vim.api.nvim_buf_get_name(d.bufnr), module) then items[#items + 1] = d end
+    local file = vim.fs.normalize(vim.api.nvim_buf_get_name(d.bufnr))
+    if d.source == "Java" and (vim.startswith(file, module) or file == build or vim.fs.dirname(file) == build) then
+      items[#items + 1] = d
+    end
   end
   if #items == 0 then return true end
   vim.fn.setqflist({}, " ", { title = "Compiling for the tests", items = vim.diagnostic.toqflist(items) })
