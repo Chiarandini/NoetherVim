@@ -1251,7 +1251,7 @@ Keymaps live under `<Leader>t`, the sibling of `<Leader>d` for debug: ~
 
     `<Leader>tt`   run the nearest test
     `<Leader>tf`   run the current file
-    `<Leader>ta`   run every test under the working directory
+    `<Leader>ta`   run every test of the file's project
     `<Leader>tl`   re-run the last test
     `<Leader>tq`   stop the running test
     `<Leader>ts`   toggle the summary tree

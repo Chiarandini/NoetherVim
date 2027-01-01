@@ -39,11 +39,15 @@ Toggle the terminal along the bottom: ___
     `<Leader>rc`   run this file in a floating window
     `<Leader>rT`   send the run command to a named terminal
 
-What each language runs is one table, so all four agree about what "run"
-means for a given filetype.
+All four save your changes first, and agree about what "run" means for a
+file. `<Leader>ra` sets the arguments the program is given.
 
 `rc` and `rT` are core. `rf` and `rp` need the `task-runner` bundle, and
 `rT` also needs `better-term`.
+
+`rf` puts the cursor in the output, so a program that asks for input gets
+your answer. `<Esc><Esc><C-w>p` goes back to the code, and once the program
+has ended `q` closes the output.
 
 Version managers are honored. The interpreter is resolved through mise,
 asdf, pyenv, rbenv, nodenv or goenv for the buffer's own directory before
@@ -54,14 +58,13 @@ than whichever happens to be first on your PATH.
 
 The difference between `rf` and `rp` is the project around the file.
 
-In a Cargo crate, `rf` runs `cargo run`; on a loose `.rs` file with no
-project, it compiles that one file. `rp` always runs the project's own
-entry point, found from `Cargo.toml`, `go.mod`, `package.json`, a Maven
-file or a makefile, and does nothing when there is no project around the
-buffer.
+In a Cargo crate, `rf` on an example runs that example; on a loose `.rs`
+file with no project, it compiles that one file. `rp` always runs the
+project's own program, found from `Cargo.toml`, `go.mod`, `package.json`,
+`pyproject.toml`, CMake, Maven, Gradle or a makefile, and says what it
+looked for when there is no project around the buffer.
 
-Interpreted languages have `rf` only, since running the file and running
-the project are the same act.
+`:NoetherVim language` shows the exact command both would run.
 
 ## THE QUICKFIX LIST *quickfix*
 
@@ -91,8 +94,7 @@ Two bundles extend this, and both are opt-in.
 
 **`tools/task-runner`** adds a real task runner: `<C-w><C-r>` opens the task
 list, and it is what gives `<Leader>rf` and `<Leader>rp` something to drive.
-If those two keys do nothing on a fresh install, this is the bundle you are
-missing.
+Without it those two keys say which bundle they need.
 
 **`tools/repl`** adds an interactive REPL beside the buffer, for languages
 where you work by evaluating pieces rather than running the whole file.

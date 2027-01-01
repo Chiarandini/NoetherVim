@@ -4,8 +4,8 @@ A language server reads your project the way a compiler does and answers
 questions about it: where is this defined, who calls it, what type is it,
 rename it everywhere. This lesson is the keys for asking.
 
-This is core. No bundle is needed, though a language bundle deepens it for
-the language it covers.
+The keys are core. The server comes with the language's bundle, except for
+Python and Lua, whose servers core installs.
 
 Table of contents:
 
@@ -19,10 +19,13 @@ Table of contents:
 
 ## WHAT ATTACHED, AND WHAT DID NOT *attach*
 
-Open a file in a language with a server available and it attaches on its
-own, installing the server first if it is missing.
+Open a file of a language whose bundle is on and its server attaches by
+itself. The first start after enabling the bundle installs it.
 
-Two panels report on it:
+`:NoetherVim language` says whether the server is there for the file you are
+in, along with the compiler, the formatter and the rest.
+
+Two panels report on servers:
 
     `<C-w><C-l>`   what the server is doing right now
     `<C-w><C-m>`   Mason, which installs servers, formatters and linters

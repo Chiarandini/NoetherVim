@@ -56,10 +56,11 @@ menu, each entry marked with the key that runs it.
 Press `f`. A fuzzy file picker opens on the current directory. Type part of a
 filename, press `<CR>`, and you land in a normal buffer.
 
-That buffer already has more going on than default Neovim. If the file is in a
-language with a server available, the LSP, completion, treesitter, formatting
-and diagnostics attach on their own. If the server or parser is not installed
-yet, which is normal on a fresh install, it is installed for you.
+That buffer already has more going on than default Neovim: syntax
+highlighting, completion and formatting. In Python and Lua a language server
+adds errors and go-to-definition, and is installed for you the first time. For
+the other languages a bundle brings the server: the first time you open one of
+their files, a window offers it ([step 7](#7-enable-a-bundle)).
 
 ## 2. Prose files and code files behave differently
 
@@ -173,9 +174,13 @@ to your `init.lua` before anything is written. Accept it, then restart Neovim
 so lazy.nvim installs it. Pressing `<cr>` will instead bring you to the source-code so that you can
 see exactly what the bundle does.
 
-If nothing obvious appeals, `tools.git` is a good first one. `<C-x>` disables
-a bundle the same way, and `<C-o>` seeds a file for overriding one, once you
-want to change how a bundle is configured.
+A good first one is the language you write in. Open a file of it and run
+`:NoetherVim language`: that offers its bundle together with the ones that
+run, test and debug code, and afterwards shows what is ready and what is still
+missing. [Programming languages](../languages/README.md) has a page for each.
+
+`<C-x>` disables a bundle the same way, and `<C-o>` seeds a file for
+overriding one, once you want to change how a bundle is configured.
 
 ## 8. Confirm the install is healthy
 

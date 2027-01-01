@@ -7,6 +7,56 @@ read that as `lua/<file>`.
 
 ## 2026-12-31
 
+- **`:NoetherVim language` says what your file's language has, and what it
+  lacks.** The compiler, the project, the language server, the formatter, what
+  the run keys would run, and whether tests and the debugger are ready. `<CR>`
+  on a line with something missing opens the page or types the command for you.
+  Each language also has a page in
+  [docs/languages](docs/languages/README.md).
+- **Every language bundle is offered, once,** on the first file of its
+  language, together with the bundles that run, test and debug code. To have no
+  such windows, set `bundle_offers = false` in `lua/config.lua`.
+- **`<Leader>rf` and `<Leader>rp` run what the project uses.** Python runs with
+  the project's `.venv`, or through uv, poetry or pipenv; C and C++ through
+  CMake; Java through Maven or Gradle. They save your files first, and `rf` moves
+  the cursor into the output so that the program can ask you something;
+  `<Esc><Esc><C-w>p` goes back. To run what is on disk, or to stay in the code,
+  set `run = { save = false }` or `run = { focus = { file = false } }` in
+  `lua/config.lua`. `<Leader>ra` is new: the arguments the program is given.
+- **`require("noethervim.run").languages` is gone.** If you put a command of
+  yours there, move it to `run = { file = { <filetype> = "..." } }` in
+  `lua/config.lua`.
+- **A project's `.venv` wins over the environment active in your shell**, for
+  running, tests, debugging and the language server alike. `:VenvSelect` wins
+  over both, and is remembered.
+- **Python is formatted by ruff**, unless the project configures black
+  (`[tool.black]` in `pyproject.toml`). To have black everywhere, in
+  `lua/plugins/`:
+
+  ```lua
+  { "stevearc/conform.nvim", opts = { formatters_by_ft = { python = { "black" } } } }
+  ```
+- **`<F5>` starts the program `<Leader>rf` runs, built first,** in every
+  language. The entries have new names: "This program" or "This file" is the
+  first. Where the build fails you get its errors, not the last build. The
+  panels stay when the program ends; `<Leader>du` closes them.
+- **Tests save and build first, and say what stands in the way:** no pytest in
+  the environment, no module, a runner that is not installed. `<Leader>ta` runs
+  the tests of the file's project, not of the directory Neovim started in.
+- **Java works on a new setup.** Its language server could not be installed, and
+  breakpoints and tests were ignored until the second session. It needs a JDK 25
+  or newer, whatever your project targets.
+- **rustaceanvim is at version 9.** If you configure it through
+  `vim.g.rustaceanvim`, see
+  [its changelog](https://github.com/mrcjkb/rustaceanvim/blob/master/CHANGELOG.md).
+- **The web bundle uses the project's own tools:** Biome, Deno or oxfmt format,
+  and Biome or oxlint lint, where the project has them. HTML has its language
+  server, and `<F5>` can debug the page in a browser.
+- **A run, test or debug key whose bundle is off says so.** Vim used to run the
+  rest of the key: `<Leader>rf` replaced a character and `<Leader>dd` deleted
+  the line.
+- **`<C-y>` in the completion menu takes the first entry when none is
+  selected.** It used to type the character above the cursor.
 - **LaTeX documents start from templates with `<localleader>pn`.** Five ship
   with NoetherVim-tex (`paper`, `homework`, `notes`, `book`, `slides`), so an
   empty `.tex` file now shows a line naming the key even if you have no
