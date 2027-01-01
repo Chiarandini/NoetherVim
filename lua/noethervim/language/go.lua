@@ -29,11 +29,18 @@ end
 function M.file(ctx, done)
   local text = ctx.text()
   if not M.root(ctx.path) or ("\n" .. text):find("\n//go:build ignore") then
-    return done({ cmd = "go run " .. esc(ctx.path) .. args(ctx) })
+    return done({ cmd = "go run " .. esc(ctx.path) .. args(ctx), program = ctx.path })
   end
   if ctx.path:find("_test%.go$") or package_of(text) ~= "main" then return done({ cmd = "go test -v" }) end
   -- The package, so that the files beside this one are compiled with it.
-  done({ cmd = "go run ." .. args(ctx) })
+  done({ cmd = "go run ." .. args(ctx), program = ctx.dir })
+end
+
+function M.ready(kind, ctx)
+  if vim.fn.executable("go") ~= 1 then return "Go is not installed: " .. M.install.link end
+  if kind == "test" and not M.root(ctx.path) then
+    return "Go tests run in a module, and this file is in none: `go mod init example.com/name` makes its directory one."
+  end
 end
 
 function M.project(ctx, done)

@@ -72,6 +72,26 @@ return {
 		-- No `build`: go.nvim installs a tool when a command first needs it.
 		-- :GoInstallBinaries fetches all of them.
 		opts = {},
+		config = function(_, opts)
+			---@diagnostic disable-next-line: undefined-field  the plugin, not language/go.lua
+			require("go").setup(opts)
+			-- From the first Go file on, go.nvim opens the quickfix window
+			-- after anything that fills the list, in any file. neotest fills it
+			-- too: a failing test opened a window over the results and ended in
+			-- a traceback. Kept for a list with a title, which go.nvim's own
+			-- commands and :make give theirs, and for Go files.
+			-- The group holds nothing else but 'omnifunc', which Neovim sets.
+			vim.api.nvim_clear_autocmds({ group = "go.filetype", event = { "FileType", "QuickFixCmdPost" } })
+			vim.api.nvim_create_autocmd("QuickFixCmdPost", {
+				group = vim.api.nvim_create_augroup("noethervim_go_quickfix", { clear = true }),
+				nested = true,
+				callback = function()
+					if vim.bo.filetype ~= "go" then return end
+					if vim.fn.getqflist({ title = 0 }).title == ":setqflist()" then return end
+					vim.cmd.cwindow()
+				end,
+			})
+		end,
 	},
 
 	-- ── Go debug adapter ──────────────────────────────────────────────────
@@ -90,7 +110,10 @@ return {
 			{
 				"leoluz/nvim-dap-go",
 				ft = { "go", "gomod" },
-				opts = {},
+				config = function(_, opts)
+					require("dap-go").setup(opts)
+					require("noethervim.lib.go.debug").setup()
+				end,
 			},
 		},
 		-- nvim-dap-go looks for `dlv` on PATH; Mason's `delve` package puts it
