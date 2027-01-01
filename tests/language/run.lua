@@ -634,6 +634,23 @@ do
   end
 end
 
+-- Without Go, every key says the same of it.
+do
+  ran = ran + 1
+  local go, path = require("noethervim.language.go"), vim.env.PATH
+  write(tmp .. "/nogo/a.go", GOMAIN)
+  vim.cmd.edit(tmp .. "/nogo/a.go")
+  vim.bo.filetype = "go"
+  vim.env.PATH = tmp .. "/none"
+  local said ---@type string?
+  require("noethervim.run").resolve("file", 0, function(plan) said = plan.error end)
+  vim.wait(2000, function() return said ~= nil end, 5)
+  local test = go.ready("test", { path = tmp .. "/nogo/a.go", dir = tmp .. "/nogo" })
+  local card = go.toolchain()
+  vim.env.PATH = path
+  if said ~= test or said ~= card.text .. ": " .. card.link then fail("no Go", vim.inspect({ said, test, card.text })) end
+end
+
 -- gopls is not started without Go: looking for the root asks Go itself.
 do
   ran = ran + 1

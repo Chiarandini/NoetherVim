@@ -72,7 +72,7 @@ local M = {}
 ---@field debugger? string  a debugger that runs native programs, by its executable
 ---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?, string?, boolean?  what stops it before it starts, and the command that helps
 ---@field preview? fun(ctx: noethervim.RunContext): string?  what running means, where working out the command would start something
----@field install { text: string, link: string }
+---@field install { text: string, link: string, exe?: string, cmd?: string }  `exe`: the program itself, when `text` is its name
 ---@field toolchain fun(path?: string): noethervim.Check
 ---@field server? fun(): noethervim.Check?  its language server, when that is not Mason's to install; nil when it is there
 ---@field place fun(path: string): noethervim.Check  the project or environment of a file

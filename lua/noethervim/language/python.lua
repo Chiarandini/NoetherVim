@@ -12,7 +12,7 @@ M.errors = [[%*\sFile "%f"\, line %l%.%#]]
 M.error_last = true
 M.error_says = "\n([^\n]*%S[^\n]*)%s*$"
 
-M.install = { text = "Python", link = "https://www.python.org/downloads/" }
+M.install = { text = "Python", exe = "python3", link = "https://www.python.org/downloads/" }
 
 function M.root(path) return (project.up(path, project.PYTHON)) end
 
@@ -290,7 +290,7 @@ function M.toolchain(path)
   local python = version({ path and project.python(path).exe or "python3", "--version" })
   local has_uv = uv() and version({ "uv", "--version" }) or nil
   if not python and not has_uv then
-    return { id = "toolchain", state = "missing", text = "Python is not installed", absent = true, link = M.install.link }
+    return { id = "toolchain", state = "missing", text = "Python is not installed, or not on your PATH", absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = table.concat({ python or "no python3 (uv fetches one)",
     has_uv and has_uv:match("^uv [%d.]+") or nil }, ", ") }

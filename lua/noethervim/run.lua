@@ -163,6 +163,9 @@ end
 local function missing_tool(cmd, lang)
   local bin = cmd:match("^'([^']+)'") or cmd:match("^(%S+)")
   if vim.fn.executable(bin) == 1 then return nil end
+  if lang and lang.install and lang.install.exe == bin then
+    return ("%s is not installed, or not on your PATH: %s"):format(lang.install.text, lang.install.link)
+  end
   return ("`%s` is not installed, or not on your PATH.%s"):format(bin,
     lang and lang.install and (" " .. lang.install.text .. ": " .. lang.install.link) or "")
 end

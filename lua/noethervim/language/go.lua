@@ -12,7 +12,7 @@ M.errors = [[%f:%l:%c: %m,%*\s%f:%l +0x%.%#]]
 
 M.error_says = "\n(panic: [^\n]+)"
 
-M.install = { text = "Go", link = "https://go.dev/doc/install" }
+M.install = { text = "Go", exe = "go", link = "https://go.dev/doc/install" }
 
 function M.root(path) return (project.up(path, { "go.mod" })) end
 
@@ -54,7 +54,7 @@ function M.file(ctx, done)
 end
 
 function M.ready(kind, ctx)
-  if vim.fn.executable("go") ~= 1 then return "Go is not installed: " .. M.install.link end
+  if vim.fn.executable("go") ~= 1 then return "Go is not installed, or not on your PATH: " .. M.install.link end
   if kind == "test" and not M.root(ctx.path) then
     return "Go tests need a module: `go mod init example.com/name`",
       M.start(ctx.dir).here
@@ -84,7 +84,7 @@ end
 function M.toolchain()
   local go = require("noethervim.language").version({ "go", "version" })
   if not go then
-    return { id = "toolchain", state = "missing", text = "Go is not installed", absent = true, link = M.install.link }
+    return { id = "toolchain", state = "missing", text = "Go is not installed, or not on your PATH", absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = (go:gsub("^go version go", "Go "):gsub(" %S+$", "")) }
 end

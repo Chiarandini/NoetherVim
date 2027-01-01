@@ -14,7 +14,7 @@ local INIT = "npm init -y && npm pkg set type=module"
 
 M.error_says = "\n%s*(%a*Error[^\n]*: [^\n]+)"
 
-M.install = { text = "Node", link = "https://nodejs.org/en/download" }
+M.install = { text = "Node", exe = "node", link = "https://nodejs.org/en/download" }
 
 function M.root(path) return (project.up(path, { "package.json" })) end
 
@@ -183,7 +183,7 @@ function M.ready(kind, ctx)
     return kind == "test" and "A page has no tests of its own: run them from a test file."
       or "A page is debugged from the script it loads: <F5> there offers \"The page in a browser\"."
   end
-  if vim.fn.executable("node") ~= 1 then return "Node is not installed: " .. M.install.link end
+  if vim.fn.executable("node") ~= 1 then return "Node is not installed, or not on your PATH: " .. M.install.link end
   if kind == "debug" then
     local absent, soon = require("noethervim.language.debug").absent(M.name, "js-debug-adapter")
     return absent, nil, soon
@@ -240,7 +240,7 @@ end
 function M.toolchain()
   local node = require("noethervim.language").version({ "node", "--version" })
   if not node then
-    return { id = "toolchain", state = "missing", text = "Node is not installed", absent = true, link = M.install.link }
+    return { id = "toolchain", state = "missing", text = "Node is not installed, or not on your PATH", absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = "Node " .. node:gsub("^v", "") }
 end

@@ -177,7 +177,7 @@ end
 M.ANALYZER = "rust-analyzer, the Rust language server, is not installed: `rustup component add rust-analyzer`"
 
 function M.ready(kind, ctx)
-  if vim.fn.executable("cargo") ~= 1 then return "Cargo is not installed. " .. M.install.text .. ": " .. M.install.link end
+  if vim.fn.executable("cargo") ~= 1 then return "Cargo is not installed, or not on your PATH. " .. M.install.text .. ": " .. M.install.link end
   if not M.root(ctx.path) and kind == "test" then
     return "Rust tests need a project: `cargo init`", "cargo init"
   end
@@ -189,7 +189,7 @@ end
 function M.toolchain()
   local cargo = require("noethervim.language").version({ "cargo", "--version" })
   if not cargo then
-    return { id = "toolchain", state = "missing", text = "Rust is not installed",
+    return { id = "toolchain", state = "missing", text = "Rust is not installed, or not on your PATH",
       absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = cargo:match("^cargo [%d.]+") or cargo }
