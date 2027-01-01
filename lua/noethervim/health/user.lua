@@ -172,38 +172,21 @@ end
 
 -- ── Override conflicts ───────────────────────────────────────────────
 local function conflicts()
-  -- Diff the keymap snapshots (end of setup, and now) to surface
-  -- every core mapping one of your files redefined. Informational only --
-  -- redefining a core mapping is a supported pattern, not an error.
+  -- Every NoetherVim or Neovim key a mapping of yours took over.
+  -- Informational only: that is a supported pattern, not an error.
   h.start("Override conflicts")
-  local nv = require("noethervim")
-  if not nv._user_loaded then
-    h.info("Skipped (user overrides disabled)")
-  elseif not (nv._snapshots and nv._snapshots.keymaps_before) then
-    h.info("Snapshots unavailable -- keymap diff cannot be computed")
-  else
-    local snap   = nv._snapshots_now()
-    local before = snap.keymaps_before
-    local after  = snap.keymaps_after
-    local conflicts = {}
-    local yours = require("noethervim.user_layer").is_yours
-    for key, after_km in pairs(after) do
-      local before_km = before[key]
-      if before_km and before_km.desc ~= after_km.desc and yours(after_km.sid) then
-        table.insert(conflicts, string.format("[%s] %s  '%s' -> '%s'",
-          after_km.mode, after_km.lhs,
-          before_km.desc ~= "" and before_km.desc or "(no desc)",
-          after_km.desc  ~= "" and after_km.desc  or "(no desc)"))
-      end
-    end
-    if #conflicts == 0 then
-      h.ok("No core keymaps overridden by user")
-    else
-      table.sort(conflicts)
-      h.info(("User overrides %d core keymap(s):"):format(#conflicts))
-      for _, c in ipairs(conflicts) do h.info("  " .. c) end
+  if not require("noethervim")._user_loaded then return h.info("Skipped (user overrides disabled)") end
+  local found = {}
+  for _, item in ipairs(require("noethervim.inspect.keys").collect(vim.api.nvim_get_current_buf())) do
+    if item.status == "OVERRIDE" then
+      table.insert(found, ("[%s] %s  '%s' -> '%s'"):format(item.mode, item.lhs,
+        item.was and item.was ~= "" and item.was or "(no desc)", item.desc ~= "" and item.desc or "(no desc)"))
     end
   end
+  if #found == 0 then return h.ok("No core keymaps overridden by user") end
+  table.sort(found)
+  h.info(("User overrides %d core keymap(s):"):format(#found))
+  for _, line in ipairs(found) do h.info("  " .. line) end
 end
 
 -- ── Session / option drift ───────────────────────────────────────────

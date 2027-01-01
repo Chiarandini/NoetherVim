@@ -1388,20 +1388,33 @@ Compare your user overrides against NoetherVim defaults.
     SearchLeader+ck `:NoetherVim diff keymaps`
                     Smart picker showing all keymaps annotated with:
                     `[CORE]`: unchanged NoetherVim default
-                    `[USER]`: keymap added by your lua/keymaps.lua
-                    `[OVERRIDE]`: core keymap you changed
-                    `[DELETED]`: core keymap you removed
-                    A second column names the bundle a keymap came from
-                    (`latex`, `debug`, `yanky`, ...) and stays blank for
-                    core and user keymaps. It disappears entirely when no
-                    bundle is enabled. The bundle name is searchable, so
-                    typing `latex` narrows the list to that bundle.
-                    `<CR>` opens the file and line that defined the key.
+                    `[USER]`: keymap your config added
+                    `[OVERRIDE]`: NoetherVim or Neovim keymap you changed
+                    `[REPLACED]`: NoetherVim keymap something else took,
+                    a plugin in most cases; one Neovim cannot trace, such
+                    as a string mapping made in `vim.schedule()`, lands
+                    here even when it is yours
+                    `[DELETED]`: NoetherVim or Neovim keymap you removed,
+                    with `vim.keymap.del` or `{ lhs, false }` in a spec
+                    A second column names the bundle or plugin a keymap
+                    came from (`latex`, `debug`, `yanky`, ...) and stays
+                    blank for core and user keymaps. The name is
+                    searchable, so typing `latex` narrows the list to that
+                    bundle.
+                    `<CR>` opens the file and line that defined the key,
+                    or the line of yours that deleted it. `[OVERRIDE]`
+                    and `[REPLACED]` rows end with what the key did
+                    before (`was: ...`), and `<C-o>` opens NoetherVim's
+                    own definition of it.
+                    Space types `␣`, which stands for a space anywhere in
+                    a row: `␣ff` finds a SearchLeader key, and `open␣quick`
+                    a description.
                     Keymaps set by third-party plugins (surround, mini.ai,
                     marks, ...) are hidden by default, since they are not
                     NoetherVim's to explain; `<C-x>` toggles them in and
-                    out. On one of those, `<CR>` opens the spec file that
-                    installs the plugin rather than the plugin's own
+                    out, tagged `[PLUGIN]`. On one of those, `<CR>`
+                    opens the spec file that installs the plugin rather
+                    than the plugin's own
                     source: the spec is where you add `opts` or `keys` to
                     change or disable the key, and the plugin's tree is
                     overwritten on update. When the plugin cannot be

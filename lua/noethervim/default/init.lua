@@ -39,6 +39,8 @@ local runtime = vim.env.VIMRUNTIME and real(vim.env.VIMRUNTIME)
 ---@field desc? string
 ---@field by? string who set the value that was kept, or why a row is off
 ---@field off? boolean the row was switched off rather than yielding to a mapping
+---@field removed? boolean off because your spec says `{ lhs, false }`
+---@field buffer? boolean a buffer row: the record is about a buffer's key, not the global one
 ---@field verb? string the picker verb a row opens
 
 --- Writes made, keyed by kind then name ("mode lhs" for maps).
@@ -50,7 +52,10 @@ M.owned = { o = {}, map = {}, command = {} }
 M.yielded = {}
 
 local queue = {}
-local nvim_defaults = {} ---@type table<string, true>
+
+--- Neovim's own default mappings as setup() found them, by "mode rawlhs".
+---@type table<string, table<string, any>>
+M.nvim_defaults = {}
 
 local paths = {}
 ---@param sid integer
@@ -121,6 +126,10 @@ end
 -- The single modes a map-command mode stands for, as the snapshot records them.
 local SPLIT = { v = { "x", "s" }, [""] = { "n", "x", "s", "o" }, ["!"] = { "i", "c" } }
 
+---@param mode string
+---@return string[]
+function M.single_modes(mode) return SPLIT[mode] or { mode } end
+
 --- Record a mapping NoetherVim made, under each single mode it covers, so a
 --- lookup by the mode `maparg` reports finds it.
 ---@param rec noethervim.DefaultRecord
@@ -149,6 +158,8 @@ local function apply(item)
   elseif item.kind == "o" then
     vim.o[item.name] = item.value
     M.owned.o[item.name] = item.record
+  elseif item.kind == "call" then
+    item.fn()
   elseif item.kind == "command" then
     vim.api.nvim_create_user_command(item.name, item.fn, item.opts or {})
     M.owned.command[item.name] = item.record
@@ -215,22 +226,18 @@ local held
 --- NoetherVim's own files run in that window, and a mapping NoetherVim made
 --- in it is one a later row may replace anyway.
 ---@param on boolean
----@return table<string, table[]>? lists nvim_get_keymap() per mode, read once
 function M.hold(on)
   held = nil
   if not on then return end
   held = {}
-  local lists = {}
   for _, mode in ipairs({ "n", "x", "s", "o", "i", "c", "t", "v" }) do
-    lists[mode] = vim.api.nvim_get_keymap(mode)
     local by = {}
-    for _, m in ipairs(lists[mode]) do
+    for _, m in ipairs(vim.api.nvim_get_keymap(mode)) do
       by[m.lhsraw] = m
       if m.lhsrawalt then by[m.lhsrawalt] = m end
     end
     held[mode] = by
   end
-  return lists
 end
 
 --- The global mapping currently on `lhs` in `mode`, if any.
@@ -264,7 +271,7 @@ local function replaceable(mode, m)
   end
   if m.sid == -8 then
     for _, single in ipairs(SPLIT[mode] or { mode }) do
-      if nvim_defaults[single .. " " .. m.lhsraw] then return true end
+      if M.nvim_defaults[single .. " " .. m.lhsraw] then return true end
     end
   end
   local class = M.class(m.sid)
@@ -297,6 +304,35 @@ function M.note_map(rec, m)
     table.insert(M.yielded, rec)
   else
     own(rec)
+  end
+end
+
+--- Map global keys for a while, over whatever is on them, yours included: an
+--- option toggle asks for that. Signed and recorded like any other mapping of
+--- NoetherVim's until the function returned puts back what was there.
+---@param maps { [1]: string, [2]: string, [3]: string|function, desc: string }[] single mode, lhs, rhs
+---@return fun() restore
+function M.borrow(maps)
+  local source, before = caller(), {}
+  for _, m in ipairs(maps) do
+    local id = m[1] .. " " .. vim.keycode(m[2])
+    table.insert(before, { mode = m[1], lhs = m[2], id = id, map = holder(m[1], m[2]), rec = M.owned.map[id] })
+  end
+  enqueue({ kind = "call", fn = function()
+    for _, m in ipairs(maps) do
+      vim.keymap.set(m[1], m[2], m[3], { desc = m.desc })
+      own({ kind = "map", name = m[2], mode = m[1], source = source, desc = m.desc })
+    end
+  end })
+  return function()
+    for _, b in ipairs(before) do
+      if b.map then
+        vim.fn.mapset(b.mode, false, b.map)
+      else
+        pcall(vim.keymap.del, b.mode, b.lhs)
+      end
+      M.owned.map[b.id] = b.rec
+    end
   end
 end
 
@@ -405,7 +441,7 @@ end
 function M.snapshot_defaults()
   for _, mode in ipairs({ "n", "x", "s", "o", "i", "c", "t" }) do
     for _, m in ipairs(vim.api.nvim_get_keymap(mode)) do
-      if m.sid == -8 then nvim_defaults[mode .. " " .. m.lhsraw] = true end
+      if m.sid == -8 then M.nvim_defaults[mode .. " " .. m.lhsraw] = m end
     end
   end
 end

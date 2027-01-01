@@ -16,6 +16,14 @@ read that as `lua/<file>`.
   `preamble = { builtin_templates = false }` in NoetherVim-tex's `opts`; to
   drop the line, `hint = false`. If you mapped `<localleader>p` yourself in
   `.tex` buffers, it now waits for a second key.
+- **`SearchLeader+ck` tells the truth about keys that change late.** A key you
+  replaced from a plugin's `config`, `vim.schedule` or a lazy.nvim `keys` entry
+  is now `[OVERRIDE]`, not `[CORE]` or `[USER]`; one you switched off with
+  `{ lhs, false }` is listed as `[DELETED]`, and `<CR>` opens the line that
+  does it. A key a plugin took is `[REPLACED]`, and the plugin keys `<C-x>`
+  shows are `[PLUGIN]`. A changed key's row also says what it did before, and
+  `<C-o>` opens NoetherVim's definition. Searches match descriptions across
+  spaces. It also works under `NOETHERVIM_NO_USER`. Nothing to do.
 - **The `@` menu of preamble fragments no longer waits for texlab.** While
   texlab was busy the menu came two seconds late, or never if you kept typing.
 

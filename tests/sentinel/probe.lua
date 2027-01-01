@@ -1,5 +1,6 @@
 -- The checks tests/sentinel/run.sh runs, inside the Neovim under test. They
--- read effective values, never NoetherVim's modules.
+-- read effective values, never NoetherVim's modules; the KEYS checks, which
+-- are about what the keymap picker says, are the exception.
 
 -- Known defects, by check. Delete a line with the fix.
 local KNOWN = {} ---@type table<string, string>
@@ -61,6 +62,78 @@ local function unexpected()
     end
     return true
   end, list)
+end
+
+--- What the keymap picker says of `lhs`: "STATUS origin", and its item.
+local function listed(lhs, mode, buflocal)
+  for _, item in ipairs(require("noethervim.inspect.keys").collect(0)) do
+    if item.mode == mode and vim.keycode(item.lhs) == vim.keycode(lhs) and item.buflocal == buflocal then
+      return item.status .. " " .. item.origin, item
+    end
+  end
+end
+
+--- The file and line a site names, as "file.lua: text of the line".
+local function at(site)
+  if not (site and site.file and site.line) then return site end
+  return vim.fs.basename(site.file) .. ": " .. vim.trim(vim.fn.readfile(site.file)[site.line])
+end
+
+local function picker_keys()
+  local source = require("noethervim.inspect.source")
+  is("KEYS-CORE", listed("<C-w>t", "n"), "CORE core", "the picker: a key left alone")
+  is("KEYS-OVER", listed("ZS", "n"), "OVERRIDE user", "the picker: a key yours replaced")
+  local _, over = listed("ZS", "n")
+  is("KEYS-WAS", over and over.was, "quit all", "and what it did before")
+  if over then source.jump_original(over) end
+  check("KEYS-WAS-AT", vim.fn.expand("%:t") == "keymaps.lua" and vim.api.nvim_get_current_line():find('"ZS", "<cmd>qa', 1, true) ~= nil,
+    "and NoetherVim's own line opens", vim.fn.expand("%") .. ": " .. vim.api.nvim_get_current_line())
+  vim.cmd.edit("a.lua")
+  is("KEYS-LATE", listed("ZA", "n"), "OVERRIDE user", "the picker: a key yours replaced after startup")
+  is("KEYS-LAZY", listed("ZW", "n"), "OVERRIDE user", "the picker: a key your lazy.nvim keys replaced")
+  is("KEYS-NVIM", listed("<leader>zr", "n"), "USER user", "the picker: a key of yours that runs Neovim's function")
+  is("KEYS-BUF", listed("af", "x"), "USER user", "the picker: a global key over a buffer row is not an override")
+  is("KEYS-DEL", listed("<C-w>u", "n"), "DELETED core", "the picker: a key yours deleted")
+  local status, item = listed("<C-w><C-o>", "n")
+  is("KEYS-OFF", status, "DELETED core", "the picker: a key off with { lhs, false }")
+  is("KEYS-OFF-AT", at(item and source.deletion(item)), 'overrides.lua: { "<C-w><C-o>", false },',
+    "and the line of yours that switches it off")
+
+  -- A plugin's mapping over NoetherVim's.
+  local chunk = assert(loadstring("return function() end", "@" .. vim.fn.stdpath("data") .. "/lazy/oil.nvim/lua/x.lua"))
+  local kept = vim.fn.maparg("<C-w>t", "n", false, true)
+  vim.keymap.set("n", "<C-w>t", chunk())
+  is("KEYS-PLUGIN", listed("<C-w>t", "n"), "REPLACED oil.nvim", "the picker: a key a plugin replaced, and which")
+  vim.fn.mapset("n", false, kept)
+
+  -- A Lua mapping's number is new each time it is set.
+  local function rhs() return (vim.fn.maparg("n", "n"):gsub("<Lua %d+", "<Lua")) end
+  local before, was = listed("n", "n"), rhs()
+  vim.api.nvim_feedkeys("[oN", "mx", false)
+  is("KEYS-SWAP", listed("n", "n"), "CORE core", "the picker: a key a toggle of NoetherVim's replaced")
+  is("KEYS-SWAP-AT", vim.fn.maparg("n", "n") .. " " .. vim.fs.basename((source.locate("n", "n") or {}).file or "?"),
+    "nzz options.lua", "and its jump goes to the toggle")
+  vim.api.nvim_feedkeys("]oN", "mx", false)
+  is("KEYS-BACK", (listed("n", "n")) .. " " .. rhs(), before .. " " .. was,
+    "the toggle puts back the key and its record")
+end
+
+--- A language server in this process, for the keys that wait for one.
+local function picker_lsp()
+  vim.lsp.start({ name = "sentinel", cmd = function()
+    return {
+      request = function(method, _, cb)
+        cb(nil, method == "initialize" and { capabilities = { definitionProvider = true, renameProvider = true } } or nil)
+        return true, 1
+      end,
+      notify = function() return true end,
+      is_closing = function() return false end,
+      terminate = function() end,
+    }
+  end })
+  vim.wait(2000, function() return #vim.tbl_keys(vim.b.noethervim_lsp_rows or {}) > 0 end)
+  local key = vim.tbl_values(vim.b.noethervim_lsp_rows or {})[1] or { "n", "?" }
+  is("KEYS-LSP", listed(key[2], key[1], true), "CORE core", "the picker: a key a language server brings")
 end
 
 local cases = {}
@@ -139,6 +212,8 @@ end
 
 function cases.nouser()
   ui_enter()
+  local changed = vim.tbl_filter(function(i) return i.status ~= "CORE" end, require("noethervim.inspect.keys").collect(0))
+  check("KEYS-NOUSER", #changed == 0, "the picker: nothing changed without user files", changed)
   check("NOUSER", vim.o.scrolloff ~= 11 and desc("j", "n") ~= "MINE" and vim.g.sentinel_spec == nil,
     "NOETHERVIM_NO_USER reads none of the user's files", { vim.o.scrolloff, desc("j", "n"), vim.g.sentinel_spec })
 end
@@ -158,6 +233,10 @@ function cases.user()
   vim.cmd.edit("note.md")
   is("FTPLUGIN", vim.bo.textwidth, 33, "after/ftplugin over the writing profile")
 
+  -- Before its plugin loads, when lazy.nvim maps its own key again.
+  is("KEYS-AT", at(require("noethervim.inspect.source").locate("n", "\\zo")), 'keymaps.lua: mine("n", "<leader>zo")',
+    "a key over your own lazy key is found where it was mapped")
+
   load_all()
   is("OPTION", vim.o.scrolloff, 11, "an option from lua/options.lua")
   is("KEY", desc("j", "n"), "MINE", "a key from lua/keymaps.lua")
@@ -175,6 +254,19 @@ function cases.user()
   is("HL", fg(), 0x123456, "a highlight from lua/highlights.lua")
   vim.cmd.colorscheme("gruvbox")
   is("HL-SWITCH", fg(), 0x123456, "a tweak after the colorscheme changes")
+
+  vim.cmd.edit("a.lua")
+  picker_keys()
+  picker_lsp()
+  vim.cmd("silent checkhealth noethervim")
+  local lines = {}
+  -- Neovim 0.13 writes the report as the checks finish.
+  local found = vim.wait(20000, function()
+    lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    return vim.iter(lines):any(function(l) return l:find("[n] ZA", 1, true) ~= nil end)
+  end)
+  check("KEYS-HEALTH", found,
+    ":checkhealth lists a key of yours over NoetherVim's", vim.list_slice(lines, 1, 30))
 
   check("USER-FILES", vim.g.sentinel_end == true, "lua/keymaps.lua ran to its end", vim.g.sentinel_end)
 end

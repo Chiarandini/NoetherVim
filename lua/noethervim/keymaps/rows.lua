@@ -179,7 +179,7 @@ end
 --- Why a row is off, or nil when it is on.
 ---@param row noethervim.Row
 ---@param mode string
----@return string?
+---@return string? why, boolean? removed your spec says `{ lhs, false }`
 function M.off(row, mode)
   local sets = row.set and require("noethervim.config").get().keymaps
   if type(sets) == "table" then
@@ -195,8 +195,15 @@ function M.off(row, mode)
   local removed = removed_keys(plugin)
   local keycode = vim.keycode(row[1])
   if removed[mode .. " " .. keycode] or removed["* " .. keycode] then
-    return "{ \"" .. row[1] .. "\", false } on " .. row.owner
+    return "{ \"" .. row[1] .. "\", false } on " .. row.owner, true
   end
+end
+
+--- A row's kind, or nil for a global row. See KINDS.
+---@param row noethervim.Row
+---@return string?
+local function kind_of(row)
+  return row.ft and "ft" or row.profile and "profile" or row.lsp and "lsp" or row.ts and "ts" or nil
 end
 
 ---@param row noethervim.Row
@@ -204,7 +211,7 @@ end
 ---@return noethervim.DefaultRecord
 local function record(row, mode)
   return { kind = "map", name = row[1], mode = mode, source = source_of(row), plugin = row.owner, desc = row.desc,
-    verb = row.verb }
+    verb = row.verb, buffer = kind_of(row) and true or nil }
 end
 
 --- Whether a global row may be mapped now: not off, and no mapping of
@@ -215,9 +222,9 @@ end
 function M.free(row, mode)
   local default = require("noethervim.default")
   local rec = record(row, mode)
-  local why = M.off(row, mode)
+  local why, removed = M.off(row, mode)
   if why then
-    rec.by, rec.off = why, true
+    rec.by, rec.off, rec.removed = why, true, removed
     table.insert(default.yielded, rec)
     return false
   end
@@ -281,13 +288,6 @@ local KINDS = {
   ts      = { rank = 1, filetype = true },
 }
 
---- A row's kind, or nil for a global row.
----@param row noethervim.Row
----@return string?
-local function kind_of(row)
-  return row.ft and "ft" or row.profile and "profile" or row.lsp and "lsp" or row.ts and "ts" or nil
-end
-
 local noted = {} ---@type table<string, true>
 
 --- Remove NoetherVim's buffer mapping on `lhs`, and only that: a mapping
@@ -327,14 +327,14 @@ local function map_buffer(buf, entries, kind)
     -- server attaches. Asked first, because the questions below read every
     -- global mapping when the buffer has one of its own on the key.
     if not (held and KINDS[held].rank >= rank) then
-      local off = M.off(row, mode)
+      local off, removed = M.off(row, mode)
       local claim = not off and (buffer_claim(buf, mode, row[1]) or global_claim(mode, row[1])) or nil
       -- One record per key, not per buffer: `where` needs the fact, not a log.
       if (off or claim) and not noted[key] then
         noted[key] = true
         local rec = record(row, mode)
         if off then
-          rec.by, rec.off = off, true
+          rec.by, rec.off, rec.removed = off, true, removed
           table.insert(require("noethervim.default").yielded, rec)
         else
           require("noethervim.default").note_map(rec, claim)

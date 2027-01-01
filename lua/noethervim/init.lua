@@ -81,35 +81,6 @@ local function apply_win_local_defaults()
   end
 end
 
----@class noethervim.KeymapSnapshot
----@field mode string
----@field lhs string
----@field rhs string
----@field desc string
----@field sid integer
----@field callback? function
-
---- Capture all keymaps across all modes, keyed by "mode|lhs".
----@param lists? table<string, table[]> nvim_get_keymap() per mode, if read already
----@return table<string, noethervim.KeymapSnapshot>
-local function snapshot_keymaps(lists)
-  local snap = {}
-  for _, mode in ipairs({ "n", "i", "v", "x", "s", "o", "c", "t" }) do
-    for _, km in ipairs(lists and lists[mode] or vim.api.nvim_get_keymap(mode)) do
-      ---@cast km vim.api.keyset.get_keymap
-      snap[mode .. "|" .. km.lhs] = {
-        mode     = mode,
-        lhs      = km.lhs,
-        rhs      = km.rhs or "",
-        desc     = km.desc or "",
-        sid      = km.sid,
-        callback = km.callback,
-      }
-    end
-  end
-  return snap
-end
-
 -- ── Setup ────────────────────────────────────────────────────────
 
 --- Directory of this module: lua/noethervim.
@@ -132,14 +103,13 @@ M._user_loaded = false
 ---@private
 M._user_modules = {}
 
---- The snapshots :NoetherVim diff compares: NoetherVim's state at the end
---- of setup, and the state now. Only what your files changed counts as
---- yours there, so reading "now" late includes nothing it should not.
+--- The snapshots `:NoetherVim diff options` compares: the options at the end
+--- of setup, and now. Keys need none: NoetherVim records each one it maps
+--- (noethervim.inspect.keys).
 ---@private
 function M._snapshots_now()
   return vim.tbl_extend("force", M._snapshots, {
     options_after = snapshot_options(),
-    keymaps_after = snapshot_keymaps(),
   })
 end
 
@@ -228,12 +198,7 @@ function M.setup(opts)
   apply_win_local_defaults()
 
   -- ── Core keymaps + toggles ─────────────────────────────────────
-  -- Baseline: keymaps that exist before NoetherVim core loads
-  -- (Neovim defaults + lazy plugin handler keymaps).
-  -- Used to filter Neovim defaults from the diff picker.
-  -- One read of every mode's mappings answers both.
-  local held = require("noethervim.default").hold(true)
-  if load_user then M._snapshots.keymaps_baseline = snapshot_keymaps(held) end
+  require("noethervim.default").hold(true)
   source("keymaps.lua")
   source("toggles/options.lua")
   source("keymaps/apply.lua")
@@ -312,7 +277,6 @@ function M.setup(opts)
   -- (noethervim.user_layer).
   if load_user then
     M._snapshots.options_before = snapshot_options()
-    M._snapshots.keymaps_before = snapshot_keymaps()
   end
 
   -- ── :NoetherVim ────────────────────────────────────────────────

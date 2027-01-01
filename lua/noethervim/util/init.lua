@@ -228,7 +228,7 @@ function M.write_state(path, lines)
 end
 
 --- lazy.nvim `keys` entries on `lhs` in the single mode `mode`, from every
---- plugin's spec, `{ lhs, false }` removals included.
+--- plugin's spec. lazy.nvim drops `{ lhs, false }` entries, so none is here.
 ---@param lhs string
 ---@param mode string
 ---@return { plugin: table, key: table }[]
