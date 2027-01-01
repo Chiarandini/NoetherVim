@@ -13,6 +13,7 @@ noethervim-brackets	noethervim.txt	/*noethervim-brackets*
 noethervim-bundle-toggle	noethervim.txt	/*noethervim-bundle-toggle*
 noethervim-bundles	noethervim.txt	/*noethervim-bundles*
 noethervim-case	noethervim.txt	/*noethervim-case*
+noethervim-checkbox	noethervim.txt	/*noethervim-checkbox*
 noethervim-cmake	noethervim.txt	/*noethervim-cmake*
 noethervim-colorscheme-tweaks	noethervim.txt	/*noethervim-colorscheme-tweaks*
 noethervim-commands	noethervim.txt	/*noethervim-commands*
@@ -56,6 +57,7 @@ noethervim-option-layers	noethervim.txt	/*noethervim-option-layers*
 noethervim-option-toggles	noethervim.txt	/*noethervim-option-toggles*
 noethervim-override-drift	noethervim.txt	/*noethervim-override-drift*
 noethervim-override-timing	noethervim.txt	/*noethervim-override-timing*
+noethervim-own-language	noethervim.txt	/*noethervim-own-language*
 noethervim-pick	noethervim.txt	/*noethervim-pick*
 noethervim-picker-help	noethervim.txt	/*noethervim-picker-help*
 noethervim-picker-notifications	noethervim.txt	/*noethervim-picker-notifications*

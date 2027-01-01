@@ -14,6 +14,19 @@ read that as `lua/<file>`.
   before Meson before Make.
 - **Tests that are plain programs in a CMake project run with `<Leader>ta`
   only.** `<Leader>tt` ran all of them as well, and now says so.
+- **`<CR>` toggles a checkbox in markdown.** On a list item such as
+  `- [ ] eggs` it checks the box or clears it, from anywhere on the line; on
+  every other line it is Vim's `<CR>`. `<C-a>` toggles one too, and a whole
+  selection of them. A `<CR>` of your own stays. To have Vim's back,
+  add `{ "<CR>", false }` to dial.nvim's `keys` in `lua/plugins/`.
+- **`<C-a>` and `<C-x>` change heading levels in markdown**, as they were meant
+  to: on `# Title`, `<C-a>` makes it `## Title`. Numbers, dates and the rest
+  work there as before. A `markdown` group in dial.nvim's `opts.groups` is now
+  used. Nothing to do.
+- **`obsidian`: `<CR>` only checks a box or clears it.** It went through five
+  states, so clearing a box took four more presses. To have them back, set
+  `checkbox = { order = { " ", "x", ">", "~", "!" } }` in obsidian.nvim's
+  `opts`.
 
 ## 2026-12-31
 

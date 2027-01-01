@@ -144,6 +144,40 @@ local function picker_lsp()
     "a key whose method the server names after attaching")
 end
 
+--- `line` in the current buffer after typing `keys` with the cursor on `col`.
+local function typed(line, col, keys)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { line })
+  vim.api.nvim_win_set_cursor(0, { 1, col })
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mx", false)
+  return vim.api.nvim_get_current_line()
+end
+
+--- <C-a> in markdown: its own rules, and the default ones.
+local function markdown_keys()
+  vim.cmd.edit("note.md")
+  is("MD-HEADING", typed("# Title", 0, "<C-a>"), "## Title", "<C-a> on a markdown heading lowers it a level")
+  is("MD-DATE", typed("Due 2027-01-31", 0, "<C-a>"), "Due 2027-02-01", "<C-a> still knows a date in markdown")
+
+  is("MD-CR", typed("- [ ] buy 3 eggs", 8, "<CR>"), "- [x] buy 3 eggs", "<CR> checks a box from anywhere on its line")
+  is("MD-CR-CURSOR", vim.api.nvim_win_get_cursor(0)[2], 8, "and the cursor stays where it was")
+  is("MD-CR-OFF", typed("  2. [X] done", 0, "<CR>"), "  2. [ ] done", "<CR> unchecks one, in a nested numbered list")
+  is("MD-CA", typed("- [ ] eggs", 9, "<C-a>"), "- [x] eggs", "<C-a> checks a box")
+  is("MD-CA-NUM", typed("- [ ] buy 3 eggs", 6, "<C-a>"), "- [ ] buy 4 eggs", "<C-a> prefers the number ahead of the cursor")
+  is("MD-LINK", typed("- [x](url)", 0, "<CR>"), "- [x](url)", "a link is not a checkbox")
+
+  local function all(lines, keys)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    vim.api.nvim_feedkeys(vim.keycode(keys), "mx", false)
+    return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "|")
+  end
+  is("MD-DOT", all({ "- [ ] a", "- [ ] b" }, "<CR>j."), "- [x] a|- [x] b", "`.` repeats it on another line")
+  is("MD-RANGE", all({ "- [ ] a", "- [x] b" }, "Vj<C-a>"), "- [x] a|- [ ] b", "<C-a> over a selection toggles each")
+  all({ "- a", "  b" }, "<CR>")
+  is("MD-CR-PLAIN", table.concat(vim.api.nvim_win_get_cursor(0), ","), "2,2", "<CR> on any other line is Vim's")
+  vim.cmd("edit!")
+end
+
 local cases = {}
 
 function cases.start()
@@ -153,6 +187,8 @@ function cases.start()
   ui_enter()
   local list = unexpected()
   check("START", #list == 0, "a start with no user files says nothing", list)
+
+  markdown_keys()
 
   -- The bars, as the first draw has them.
   local source = vim.api.nvim_get_runtime_file("lua/noethervim/bundles/languages/rust.lua", false)[1]
@@ -270,6 +306,7 @@ function cases.user()
   is("ROW-SECOND", desc("ii", "x"), "inner conditional", "NoetherVim's ii in the second Lua buffer")
 
   vim.cmd.edit("note.md")
+  is("KEY-CR", desc("<CR>", "n"), "MINE", "a global <CR> over NoetherVim's checkbox key")
   is("FTPLUGIN", vim.bo.textwidth, 33, "after/ftplugin over the writing profile")
 
   -- Before its plugin loads, when lazy.nvim maps its own key again.
