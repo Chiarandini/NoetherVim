@@ -14,7 +14,8 @@ local shell ---@type { buf: integer, job: integer, cwd: string? }?
 
 ---@param cmd string
 ---@param cwd? string
-function M.type_command(cmd, cwd)
+---@param finish? "finish"  the command is yours to finish
+function M.type_command(cmd, cwd, finish)
   -- The terminal of the command before, if that has ended.
   if shell and vim.api.nvim_buf_is_valid(shell.buf) and shell.cwd == cwd
     and #(vim.api.nvim_get_proc_children(vim.fn.jobpid(shell.job)) or {}) == 0 then
@@ -35,8 +36,9 @@ function M.type_command(cmd, cwd)
   shell = { buf = vim.api.nvim_get_current_buf(), job = job, cwd = cwd }
   vim.api.nvim_create_autocmd("TermClose", { buffer = shell.buf, once = true, callback = function() shell = nil end })
   vim.cmd.startinsert()
-  vim.notify("The command is typed and waits for you: <CR> runs it, <Esc><Esc> leaves the terminal. Then look again with "
-    .. ":NoetherVim language.", vim.log.levels.INFO, { title = "NoetherVim" })
+  vim.notify((finish and "The command is begun: type the name after it. `<CR>` runs it," or "The command is typed and waits for you: `<CR>` runs it,")
+    .. " `<Esc><Esc>` leaves the terminal. Then look again with "
+    .. "`:NoetherVim language`.", vim.log.levels.INFO, { title = "NoetherVim" })
 end
 
 --- Open a file, or begin it with `lines` in a buffer you can still drop.
@@ -47,7 +49,7 @@ function M.open_file(file)
   local empty = vim.api.nvim_buf_line_count(0) == 1 and vim.api.nvim_get_current_line() == ""
   vim.api.nvim_buf_set_lines(0, empty and 0 or -1, -1, false, file.lines)
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(0), 0 })
-  vim.notify(("Nothing is saved yet: :w keeps it. %sta runs the tests."):format(vim.g.mapleader))
+  vim.notify(require("noethervim.util").shown("Nothing is saved yet: `:w` keeps it. `<Leader>ta` runs the tests."))
 end
 
 ---@class noethervim.CardLine
@@ -118,6 +120,11 @@ local function render(checks, lang, buf, again)
       if i == 1 and c.state == "missing" then lines[#lines].first = true end
     end
     if does and not c.outside then offer(19, does, what, act) end
+    if c.type then
+      add({ { "    " }, icon, { " " }, { ("%-12s "):format(c.id), "Title" }, { "<CR>", "Special" }, { " begins " },
+        { c.type .. "...", "String" }, { ("   for example %s%s"):format(c.type, c.example), "Comment" } },
+        function() M.type_command(c.type --[[@as string]], c.cwd or dir, "finish") end)
+    end
   end
 
   local bundles ---@type { key: string, name: string, desc: string, state: "on"|"off"|"restart", optional: boolean }[]?
@@ -127,9 +134,10 @@ local function render(checks, lang, buf, again)
   end
   local off = vim.tbl_filter(function(b) return b.state ~= "on" end, bundles or {})
   local wanted = vim.tbl_filter(function(b) return b.state == "off" and not b.optional end, off)
-  local restart = vim.iter(off):any(function(b) return b.state == "restart" end)
-  local without ---@type string?  how the language's own bundle stands, when it is not on
+  local restart, without = false, nil ---@type boolean, string?
+  -- `without`: how the language's own bundle stands, when it is not on.
   for _, b in ipairs(off) do
+    restart = restart or b.state == "restart"
     if b.key:find("^languages%.") then without = b.state end
   end
 
@@ -161,7 +169,7 @@ local function render(checks, lang, buf, again)
     if c.state == "waiting" and c.text ~= "..." then waiting[#waiting + 1] = c.id end
   end
   add({ { "" } })
-  if #missing > 0 then
+  if #missing > 0 and (absent or without ~= "off") then
     add({ { "  Missing: " .. table.concat(missing, ", "), "DiagnosticError" } })
   elseif #wanted > 0 or restart then
     add({ { "  " .. (without == "off" and lang.name .. " is not turned on"

@@ -424,7 +424,7 @@ end
 ---Start something else than the last time.
 local function choose()
 	if next(require("dap").sessions()) then
-		return vim.notify(("A program is being debugged: %sdT ends it."):format(vim.g.mapleader),
+		return vim.notify(require("noethervim.util").shown("A program is being debugged: `<Leader>dT` ends it."),
 			vim.log.levels.WARN, { title = "Debugger" })
 	end
 	start(true)
@@ -557,13 +557,15 @@ return {
 							pcall(dapui.close, {})
 							dapui.open({})
 						end
-						local leader = vim.g.mapleader
 						require("noethervim.util.notice").teach("debug-console",
-							"The program runs in the Console, the panel at the bottom right.\n"
-							.. "If it asks for input, go there, press i and answer.\n"
-							.. "<F10>  one line on      <F11>  into the call\n"
-							.. ("<F5>   to the next stop  %sdT   end it\n"):format(leader)
-							.. ("%sdu    close or open the panels"):format(leader), "Debugger")
+							"The program runs in the Console, the panel at the bottom right. "
+							.. "If it asks for input, go there, press `i` and answer.", "Debugger", {
+								{ "<F10>", "one line on" },
+								{ "<F11>", "into the call" },
+								{ "<F5>", "to the next stop" },
+								{ "<Leader>dT", "end it" },
+								{ "<Leader>du", "close or open the panels" },
+							})
 					end
 					-- Not closed when the program ends: its output is in there, and a
 					-- run that never stopped has nothing else to show.
@@ -573,9 +575,9 @@ return {
 						if vim.uv.now() - said < 1000 then return end
 						said = vim.uv.now()
 						local free = vim.tbl_isempty(require("dap.breakpoints").get())
-						vim.notify(("The program ended%s.%s %sdu closes the panels."):format(
+						vim.notify(require("noethervim.util").shown(("The program ended%s.%s `<Leader>du` closes the panels."):format(
 							code and code ~= 0 and (" with exit code " .. code) or "",
-							free and (" It had no breakpoint to stop at: %sdb sets one."):format(vim.g.mapleader) or "", vim.g.mapleader),
+							free and " It had no breakpoint to stop at: `<Leader>db` sets one." or "")),
 							vim.log.levels.INFO, { title = "Debugger" })
 					end
 					dap.listeners.after.event_exited["dapui_config"] = function(session, body)

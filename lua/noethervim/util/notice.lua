@@ -54,10 +54,16 @@ function M.forget(key) record(key, nil) end
 ---@param key string
 ---@param text string
 ---@param title? string
-function M.teach(key, text, title)
+---@param keys? { [1]: string, [2]: string }[]  keys and what they do, a line each
+function M.teach(key, text, title, keys)
   if M.seen(key) then return end
   M.mark(key)
-  vim.notify(text .. "\n\nThis shows once. <Esc> in Normal mode closes it.", vim.log.levels.INFO,
+  local wide, lines = 0, M.wrap(text, 50)
+  if keys then lines[#lines + 1] = "" end
+  keys = vim.tbl_map(function(k) return { require("noethervim.util").shown(k[1]), k[2] } end, keys or {})
+  for _, k in ipairs(keys) do wide = math.max(wide, #k[1]) end
+  for _, k in ipairs(keys) do lines[#lines + 1] = ("`%s`%s  %s"):format(k[1], (" "):rep(wide - #k[1]), k[2]) end
+  vim.notify(table.concat(lines, "\n") .. "\n\nThis shows once. `<Esc>` in Normal mode closes it.", vim.log.levels.INFO,
     { title = title or "NoetherVim", timeout = 0 })
 end
 

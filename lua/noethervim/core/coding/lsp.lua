@@ -12,6 +12,16 @@
 --   { "mfussenegger/nvim-lint", opts = { linters_by_ft = { sh = { "shellcheck" } } } }
 local SearchLeader = require("noethervim.util").search_leader
 
+--- The diagnostics of the line in a float. Asked for again while it is open,
+--- Neovim puts the cursor in it, and a long one says so.
+local function show_diagnostic()
+	local _, win = vim.diagnostic.open_float({ border = "rounded" })
+	if not win or not vim.api.nvim_win_is_valid(win) then return end
+	local inside = vim.api.nvim_get_current_win() == win
+	if not inside and (vim.api.nvim_win_text_height(win, {}).all < 3 or vim.fn.maparg("gl", "n") == "") then return end
+	vim.api.nvim_win_set_config(win, { footer = inside and " q  close " or " gl  go in ", footer_pos = "right" })
+end
+
 local function count_lsp_res_changes(lsp_res)
 	local count = { instances = 0, files = 0 }
 	if lsp_res.documentChanges then
@@ -176,10 +186,10 @@ return {
 			{ "gw",    function() vim.lsp.buf.workspace_symbol("") end, lsp = "workspace/symbol", set = "lsp", silent = true, desc = "[g]et [w]orkspace symbols" },
 			{ "gs",    function() vim.lsp.buf.signature_help({ border = "rounded" }) end, lsp = "textDocument/signatureHelp", set = "lsp", silent = true, desc = "[g]et [s]ignature" },
 			{ "<C-h>", function() vim.lsp.buf.signature_help({ border = "rounded" }) end, mode = "i", lsp = "textDocument/signatureHelp", set = "lsp", silent = true, desc = "signature help" },
-			{ "gl",    function() vim.diagnostic.open_float() end, lsp = true, set = "lsp", silent = true, desc = "diagnostics float" },
-			{ "]d",    function() vim.diagnostic.jump({ count = 1, on_jump = function() vim.diagnostic.open_float({ border = "rounded" }) end }) end,
+			{ "gl",    function() show_diagnostic() end, lsp = true, set = "lsp", silent = true, desc = "diagnostics float" },
+			{ "]d",    function() vim.diagnostic.jump({ count = 1, on_jump = show_diagnostic }) end,
 				lsp = true, set = "lsp", silent = true, desc = "next [d]iagnostic" },
-			{ "[d",    function() vim.diagnostic.jump({ count = -1, on_jump = function() vim.diagnostic.open_float({ border = "rounded" }) end }) end,
+			{ "[d",    function() vim.diagnostic.jump({ count = -1, on_jump = show_diagnostic }) end,
 				lsp = true, set = "lsp", silent = true, desc = "prev [d]iagnostic" },
 			{ "<F1>",  function() vim.lsp.buf.code_action() end, lsp = "textDocument/codeAction", set = "lsp", silent = true, desc = "code action" },
 			{ "<F4>",  function() vim.lsp.buf.code_action() end, lsp = "textDocument/codeAction", set = "lsp", silent = true, desc = "code action" },
@@ -258,6 +268,7 @@ return {
 						require("noethervim.util.mason_install").ensure(opts.ensure_installed, function(name)
 							return require("mason-lspconfig").get_mappings().lspconfig_to_package[name]
 						end)
+						vim.defer_fn(require("noethervim.util.mason_install").ahead, 500)
 					end
 					-- A file opened before its server was installed asked for it,
 					-- did not find it and does not ask again: enabling a server
@@ -268,7 +279,6 @@ return {
 						if name and vim.lsp.is_enabled(name) then vim.lsp.enable(name) end
 					end))
 				end,
-						vim.defer_fn(require("noethervim.util.mason_install").ahead, 500)
 			})
 
 			vim.diagnostic.config({

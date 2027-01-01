@@ -7,6 +7,20 @@ local M = {}
 M.icons         = require("noethervim.util.icons")
 M.search_leader = vim.g.mapsearchleader or "<space>"
 
+--- `text` with `<Leader>`, `<LocalLeader>` and `<SearchLeader>` as the keys
+--- they are here, for a message that names one: `<Space>dT`, `\dT`.
+---@param text string
+---@return string
+function M.shown(text)
+  local leaders = { ["<Leader>"] = vim.g.mapleader or "\\", ["<LocalLeader>"] = vim.g.maplocalleader or "\\",
+    ["<SearchLeader>"] = M.search_leader }
+  return (text:gsub("<%a+>", function(name)
+    if not leaders[name] then return nil end
+    local keys = vim.fn.keytrans(vim.api.nvim_replace_termcodes(leaders[name], true, true, true))
+    return (keys:gsub("<Bslash>", "\\"):gsub("<Bar>", "|"):gsub("<lt>", "<"))
+  end))
+end
+
 --- The `opts` for a unit's which-key fragment: appends `spec` (which-key's
 --- own spec entries: group labels, icons) to what other units added, so a
 --- label goes when its unit does.

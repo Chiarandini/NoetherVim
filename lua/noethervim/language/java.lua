@@ -238,8 +238,8 @@ end
 
 function M.library(path)
   local maven = project.exists(M.root(path) --[[@as string]], "pom.xml")
-  return ("its lines from https://central.sonatype.com go in %s, and :JdtUpdateConfig reads them"):format(
-    maven and "pom.xml, under <dependencies>" or "the build file, under dependencies")
+  return { text = ("its lines from https://central.sonatype.com go in %s, and :JdtUpdateConfig reads them"):format(
+    maven and "pom.xml, under <dependencies>" or "the build file, under dependencies") }
 end
 
 function M.start()

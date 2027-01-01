@@ -4,6 +4,7 @@
 local M = {}
 
 local language = require("noethervim.language")
+local shown = require("noethervim.util").shown
 
 --- Bundles among `keys` that are off.
 ---@param keys string[]
@@ -64,7 +65,7 @@ end
 ---@param buf integer
 ---@return noethervim.Check
 local function format(buf)
-  local keys = { vim.g.mapleader .. "ff", "format the file" }
+  local keys = { shown("<Leader>ff"), "format the file" }
   local ok, conform = pcall(require, "conform")
   local there, absent = {}, {}
   for _, f in ipairs(ok and conform.list_formatters_for_buffer(buf) or {}) do
@@ -102,11 +103,10 @@ local function run(kind, buf, lang, ctx, last, done)
   for _, key in ipairs(language.companions()) do
     if key:find("runner", 1, true) and #off({ key }) == 0 then task_runner = true end
   end
-  local leader = vim.g.mapleader
   local check = { id = kind == "file" and "run" or "run project", state = "ok",
-    keys = { kind == "file" and { leader .. (task_runner and "rf" or "rc"), "run the file" }
-      or { leader .. "rp", "run the project" } } } ---@type noethervim.Check
-  local more = last and task_runner and { { leader .. "ra", "give the program arguments" },
+    keys = { kind == "file" and { shown(task_runner and "<Leader>rf" or "<Leader>rc"), "run the file" }
+      or { shown("<Leader>rp"), "run the project" } } } ---@type noethervim.Check
+  local more = last and task_runner and { { shown("<Leader>ra"), "give the program arguments" },
     { "<C-w><C-r>", "show what it printed again, or hide it" } } or {}
   local preview = lang.preview and lang.preview(ctx)
   if preview then
@@ -122,7 +122,7 @@ local function run(kind, buf, lang, ctx, last, done)
     elseif plan.choose then
       check.text = "ready"
       check.keys[1][3] = "asks which: " .. table.concat(vim.tbl_map(function(i) return i.label end, plan.choose.items), ", ")
-      if task_runner then table.insert(check.keys, { leader .. "rw", "choose again which program runs" }) end
+      if task_runner then table.insert(check.keys, { shown("<Leader>rw"), "choose again which program runs" }) end
     else
       check.state, check.text, check.keys = "note", plan.error or "nothing to run", {}
     end
@@ -135,10 +135,9 @@ end
 ---@param buf integer
 ---@return noethervim.Check
 local function ready(kind, buf)
-  local leader = vim.g.mapleader
   local check = { id = kind == "test" and "tests" or "debug", state = "ok", text = "ready",
-    keys = kind == "test" and { { leader .. "tt", "run the test under the cursor" }, { leader .. "ta", "run all the tests" } }
-      or { { leader .. "db", "stop at this line when debugging, or no longer" }, { "<F5>", "start the debugger" } } } ---@type noethervim.Check
+    keys = kind == "test" and { { shown("<Leader>tt"), "run the test under the cursor" }, { shown("<Leader>ta"), "run all the tests" } }
+      or { { shown("<Leader>db"), "stop at this line when debugging, or no longer" }, { "<F5>", "start the debugger" } } } ---@type noethervim.Check
   -- On in init.lua and not there: the first start had no connection.
   local plugin = require("lazy.core.config").plugins[kind == "test" and "neotest" or "nvim-dap"]
   if plugin and not plugin._.installed then
@@ -160,7 +159,7 @@ local function offer_test(check, lang, ctx)
   local there = vim.uv.fs_stat(file.path) ~= nil
   local name = vim.fs.basename(file.path)
   if there and file.path ~= ctx.path then
-    table.insert(check.keys, { "<CR>", "open this file's tests", name, open = file })
+    table.insert(check.keys, { "<CR>", "open this file's tests", name, open = { path = file.path } })
   elseif file.lines then
     table.insert(check.keys, { "<CR>", "begin tests for this file", file.path == ctx.path and "at its end" or name, open = file })
   end
@@ -173,8 +172,8 @@ end
 local function repl(lang, ft)
   local name, key = (lang.repl or {})[ft], language.companions("repl")[1]
   if not name or not key or #off({ key }) > 0 then return nil end
-  return { id = "REPL", state = "ok", text = name, keys = { { vim.g.mapleader .. "rs", "start a REPL beside the file" },
-    { (vim.g.maplocalleader or "\\") .. "sl", "send the line to it" } } }
+  return { id = "REPL", state = "ok", text = name, keys = { { shown("<Leader>rs"), "start a REPL beside the file" },
+    { shown("<LocalLeader>sl"), "send the line to it" } } }
 end
 
 --- What the language server does on a key that is easy to miss.
@@ -209,7 +208,8 @@ function M.file(buf, lang, update)
   local place = lang.place(ctx.path)
   add(place)
   if lang.library and place.state == "ok" then
-    add({ id = "add library", state = "note", text = lang.library(ctx.path) })
+    local library = lang.library(ctx.path)
+    add({ id = "add library", state = "note", text = library.text or "", type = library.type, example = library.example, cwd = place.cwd })
   end
   local serving = server(buf, lang)
   serving.keys = edit(buf)

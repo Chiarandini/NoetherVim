@@ -34,7 +34,8 @@ function M.consumer(client)
       text = passed == 1 and "The test passed." or ("All %d tests passed."):format(passed)
     else
       local names = table.concat(failed, ", ", 1, math.min(3, #failed)) .. (#failed > 3 and ", ..." or "")
-      text = ("%d failed, %d passed: %s. %sto on a failed test shows why."):format(#failed, passed, names, vim.g.mapleader)
+      text = ("%d failed, %d passed: %s. `%s` on a failed test shows why."):format(#failed, passed, names,
+        require("noethervim.util").shown("<Leader>to"))
     end
     vim.schedule(function()
       vim.notify(text, #failed > 0 and vim.log.levels.WARN or vim.log.levels.INFO,
@@ -70,7 +71,7 @@ function M.consumer(client)
           if lang and lang.plain_tests then
             return lang.plain_tests(ctx, function(plan)
               if not plan then return require("neotest").output.open({ enter = true }) end
-              vim.notify(("These tests are plain programs, run together: %sta shows what they print."):format(vim.g.mapleader),
+              vim.notify(require("noethervim.util").shown("These tests are plain programs, run together: `<Leader>ta` shows what they print."),
                 vim.log.levels.INFO, { title = "Tests" })
             end)
           end

@@ -94,7 +94,7 @@ function M.test_file(ctx)
     ('\tt.Error("say here what %s should do")'):format(fn), "}" } }
 end
 
-function M.library() return "go get <module>, for example go get github.com/fatih/color" end
+function M.library() return { type = "go get ", example = "github.com/fatih/color" } end
 
 function M.start(dir)
   local name = dir and vim.fs.basename(dir):lower():gsub("[^%w_.-]", "-") or "hello"

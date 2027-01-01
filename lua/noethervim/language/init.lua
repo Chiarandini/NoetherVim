@@ -40,6 +40,8 @@ local M = {}
 ---@field state "ok"|"missing"|"waiting"|"note"
 ---@field text string
 ---@field cmd? string  the command that puts it right, typed into a terminal and not run
+---@field type? string  a command you finish yourself: typed up to where your part begins
+---@field example? string  what one would put there
 ---@field cwd? string  where; the file's directory by default
 ---@field link? string  the official page, when no command does it
 ---@field list? { key: string, name: string, desc: string, state: "on"|"off"|"restart", optional: boolean }[]  the bundles
@@ -52,11 +54,11 @@ local M = {}
 ---@field name string
 ---@field fts string[]
 ---@field root? fun(path: string): string?
+---@field top? fun(path: string): string?  the workspace the package at `root` is one of, or `root`
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
----@field top? fun(path: string): string?  the workspace the package at `root` is one of, or `root`
 ---@field debugger? string  a debugger that runs native programs, by its executable
----@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?, string?  what stops it before it starts, and the command that helps
+---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?, string?, boolean?  what stops it before it starts, and the command that helps
 ---@field preview? fun(ctx: noethervim.RunContext): string?  what running means, where working out the command would start something
 ---@field install { text: string, link: string }
 ---@field toolchain fun(path?: string): noethervim.Check
@@ -69,7 +71,7 @@ local M = {}
 ---@field plain_tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))  tests neotest cannot see, as a command; nil when it can
 ---@field test_file? fun(ctx: noethervim.RunContext): { path: string, lines?: string[] }?  where the tests of a file go, and how they begin; nil for a test itself
 ---@field repl? table<string, string>  filetypes with an interpreter to send code to, and its name
----@field library? fun(path: string): string  how a project takes in a library
+---@field library? fun(path: string): { type?: string, example?: string, text?: string }  how a project takes in a library: the command up to its name, or in words
 ---@field commands? { [1]: string, [2]: string }[]  what else its bundle can do
 ---@field learn { [1]: string, [2]: string }[]
 

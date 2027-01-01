@@ -96,7 +96,7 @@ local function show(meta)
   vim.list_extend(lines, { "",
     "<CR>   turn all of it on: shows the change to your init.lua first",
     ("o      only the %s bundle"):format(meta.name),
-    ("<Esc>  not now; %scl turns them on one by one"):format(vim.fn.keytrans(require("noethervim.util").search_leader)), "" })
+    require("noethervim.util").shown("<Esc>  not now; <SearchLeader>cl turns them on one by one"), "" })
   vim.list_extend(lines, notice.wrap(once, width))
   notice.float({
     lines = lines,

@@ -400,6 +400,17 @@ do
     end
   end
 end
+-- A key in a message is the one you press.
+for _, case in ipairs({ { "\\", "<space>", "`\\dT` <Space>cl <F5>" }, { " ", "|", "`<Space>dT` |cl <F5>" } }) do
+  ran = ran + 1
+  vim.g.mapleader = case[1]
+  local util = require("noethervim.util")
+  local before = util.search_leader
+  util.search_leader = case[2]
+  local got = util.shown("`<Leader>dT` <SearchLeader>cl <F5>")
+  if got ~= case[3] then fail("shown", got) end
+  util.search_leader = before
+end
 -- What the card says first, and what it offers.
 do
   local card = require("noethervim.inspect.language")

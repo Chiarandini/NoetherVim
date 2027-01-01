@@ -3586,8 +3586,9 @@ A: NoetherVim uses nvim-lint alongside conform.nvim. Most linting is
                                           *noethervim-diagnostic-display*
 Q: The error message beside my cursor is cut off. Can I see all of it?~
 A: `gl` opens the full text in a float; `]d` and `[d` jump to the next
-   or previous diagnostic and open it there. The inline text is a
-   one-line preview, clipped where the window ends.
+   or previous diagnostic and open it there. `gl` with the float open
+   puts the cursor in it, to scroll or to copy, and `q` closes it. The
+   inline text is a one-line preview, clipped where the window ends.
 
    To let it continue over the lines below instead:
 >lua

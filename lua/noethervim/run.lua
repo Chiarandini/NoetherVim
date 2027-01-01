@@ -359,7 +359,8 @@ function M.pick(ctx, choose, done)
     if item then
       picked[key] = item.label
       if item.label ~= before[key] then
-        vim.notify(("%s is what runs in this project until you quit. %srw asks again."):format(item.label, vim.g.mapleader))
+        vim.notify(("%s is what runs in this project until you quit. `%s` asks again."):format(item.label,
+          require("noethervim.util").shown("<Leader>rw")))
       end
     end
     done(item)

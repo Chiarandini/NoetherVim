@@ -26,14 +26,12 @@ function M.outdated() return (require("snipdex").api or 0) < M.API end
 
 --- `<LocalLeader>` as you would press it.
 local function localleader()
-  return vim.fn.keytrans(vim.g.maplocalleader or "\\")
+  return require("noethervim.util").shown("<LocalLeader>")
 end
 
 --- SearchLeader as you would press it.
 local function searchleader()
-  local ok, util = pcall(require, "noethervim.util")
-  local key = ok and util.search_leader or "<Space>s"
-  return vim.fn.keytrans(vim.api.nvim_replace_termcodes(key, true, true, true))
+  return require("noethervim.util").shown("<SearchLeader>")
 end
 
 --- NoetherVim's default records (§15.3), from the catalog snipdex passes.

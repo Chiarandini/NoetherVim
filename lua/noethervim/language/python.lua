@@ -342,7 +342,7 @@ function M.test_file(ctx)
 end
 
 function M.library(path)
-  return (M.add_command(project.python(path), "<package>"):gsub(" %-%-dev", ""):gsub(" %-%-group dev", ""):gsub(" %-dG dev", ""))
+  return { type = (M.add_command(project.python(path), ""):gsub(" %-%-dev", ""):gsub(" %-%-group dev", ""):gsub(" %-dG dev", "")), example = "requests" }
 end
 
 function M.start()

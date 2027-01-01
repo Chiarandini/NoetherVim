@@ -209,7 +209,7 @@ end
 
 function M.library(path)
   local pm = project.package_manager(M.root(path) --[[@as string]])
-  return ("%s %s <package>"):format(pm, pm == "npm" and "install" or "add")
+  return { type = ("%s %s "):format(pm, pm == "npm" and "install" or "add"), example = "zod" }
 end
 
 function M.start()

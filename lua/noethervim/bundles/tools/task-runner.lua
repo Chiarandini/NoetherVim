@@ -50,7 +50,7 @@ local function show(task, focus)
 	end)
 	vim.keymap.set("n", "q", function()
 		if task:is_running() then
-			vim.notify("Still running. <C-w>p goes back to your code; <C-w><C-r> hides this.")
+			vim.notify("Still running. `<C-w>p` goes back to your code; `<C-w><C-r>` hides this.")
 			return
 		end
 		vim.cmd.wincmd("p")
@@ -61,10 +61,11 @@ local function show(task, focus)
 	if win then
 		vim.api.nvim_set_current_win(win)
 		if task:is_running() then vim.cmd.startinsert() end
-		require("noethervim.util.notice").teach("run-focus", "What you type now goes to the program.\n"
-			.. "<Esc><Esc><C-w>p  back to your code\n"
-			.. "q                 close it, when it has ended\n"
-			.. "<C-w><C-r>        bring it back, or hide it", "Run")
+		require("noethervim.util.notice").teach("run-focus", "What you type now goes to the program.", "Run", {
+			{ "<Esc><Esc><C-w>p", "back to your code" },
+			{ "q", "close it, when it has ended" },
+			{ "<C-w><C-r>", "bring it back, or hide it" },
+		})
 	end
 end
 

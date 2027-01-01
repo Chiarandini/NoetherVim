@@ -212,7 +212,7 @@ function M.test_file(ctx)
     ("    fn %s_works() {"):format(fn), "        assert_eq!(1 + 1, 2);", "    }", "}" } }
 end
 
-function M.library() return "cargo add <crate>, for example cargo add rand" end
+function M.library() return { type = "cargo add ", example = "rand" } end
 
 function M.start()
   return { here = "cargo init", new = "cargo new hello && cd hello", open = "src/main.rs",

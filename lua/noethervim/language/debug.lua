@@ -218,8 +218,8 @@ function M.start(dap, again)
       end, started)
       table.insert(started, 1, { name = config.name, where = where })
       if config ~= last then
-        vim.notify(("<F5> starts \"%s\" %s until you quit. %sdD asks again."):format(config.name,
-          own and "in this file" or "in this project", vim.g.mapleader), vim.log.levels.INFO, { title = "Debugger" })
+        vim.notify(("`<F5>` starts \"%s\" %s until you quit. `%s` asks again."):format(config.name,
+          own and "in this file" or "in this project", require("noethervim.util").shown("<Leader>dD")), vim.log.levels.INFO, { title = "Debugger" })
       end
       go(config)
     end)
