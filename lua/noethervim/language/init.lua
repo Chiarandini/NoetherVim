@@ -52,7 +52,7 @@ local M = {}
 
 local FILES = { python = "python", rust = "rust", go = "go", gomod = "go", c = "c", cpp = "c", objc = "c",
   cmake = "c", java = "java", javascript = "web", typescript = "web", javascriptreact = "web",
-  typescriptreact = "web" }
+  typescriptreact = "web", html = "web" }
 
 ---@param ft string
 ---@return noethervim.Language?

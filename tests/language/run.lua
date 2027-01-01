@@ -32,7 +32,7 @@ local function stub(name, body)
   vim.uv.fs_chmod(tmp .. "/bin/" .. name, 493)
 end
 for _, name in ipairs({ "python3", "uv", "cargo", "rustc", "go", "cmake", "make", "cc", "c++", "java", "mvn", "gradle",
-  "npm", "pnpm", "yarn", "bun", "lua" }) do stub(name) end
+  "npm", "pnpm", "yarn", "bun", "lua", "xdg-open" }) do stub(name) end
 stub("node", "echo v24.1.0")
 stub("poetry", 'test -f penv && echo "$PWD/penv-dir/bin/python" || exit 1')
 
@@ -164,6 +164,8 @@ local cases = {
   -- JavaScript and TypeScript
   { "js loose", { ["a.js"] = "" }, "a.js", file = { "'node' '@/a.js'", "@" }, project = "!No JavaScript project" },
   { "ts loose, enum", { ["a.ts"] = "enum A { B }" }, "a.ts", file = { "'node' '@/a.ts'", "@", note = "enum" } },
+  { "html page", { ["index.html"] = "" }, "index.html", file = { (vim.fn.executable("open") == 1 and "open" or "xdg-open") .. " '@/index.html'", "@" } },
+  { "html in a project", { ["package.json"] = '{"scripts":{"dev":"vite"}}', ["index.html"] = "" }, "index.html", file = { "npm run 'dev'", "@" } },
   { "ts tsx", { ["package.json"] = "{}", ["node_modules/.bin/tsx"] = "", ["src/a.ts"] = "" }, "src/a.ts", file = { "'@/node_modules/.bin/tsx' '@/src/a.ts'", "@/src" } },
   { "vite", { ["package.json"] = '{"scripts":{"dev":"vite","build":"vite build"},"devDependencies":{"vite":"1"}}', ["package-lock.json"] = "", ["node_modules/x"] = "",
     ["src/App.tsx"] = "" }, "src/App.tsx", file = { "npm run 'dev'", "@" }, project = { "npm run 'dev'", "@" } },
@@ -270,6 +272,16 @@ do
     end
   end
   debug.sethook()
+end
+-- The name of one Vitest test.
+do
+  local function node(type, name, parent)
+    return { data = function() return { type = type, name = name } end, parent = function() return parent end }
+  end
+  local group = node("namespace", "add (ints)", node("file", "a.test.ts"))
+  ran = ran + 1
+  local got = require("noethervim.lib.web_dev.test").vitest_pattern(node("test", "a + b", group))
+  if got ~= [[^\s?add\s\(ints\)(?: >)?\sa\s\+\sb$]] then fail("vitest pattern", got) end
 end
 print(("%d checks, %d failing"):format(ran, failed))
 vim.cmd(failed > 0 and "cquit 1" or "quitall!")

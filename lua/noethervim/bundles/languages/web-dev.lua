@@ -1,6 +1,7 @@
 ---@bundle web-dev
----@desc TypeScript, CSS and ESLint servers
----@about Installs the ts_ls, cssls and eslint language servers on demand, and
+---@desc JavaScript, TypeScript, HTML and CSS: servers, linters, tests, debugging
+---@about Installs the ts_ls, html, cssls and eslint language servers on demand,
+---       uses Biome or oxlint in a project that has them, and
 ---       adds two editing aids: strings convert to template literals as soon
 ---       as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors
 ---       preview inline. TypeScript diagnostics cover the whole project, not
@@ -8,11 +9,11 @@
 ---       Jest and Vitest adapters.
 ---@requires exe=node label="Node.js"
 ---          ft=javascript,typescript,javascriptreact,typescriptreact,vue,svelte,css,scss,less
----          why="the ts_ls, cssls and eslint servers Mason installs"
+---          why="the ts_ls, html, cssls and eslint servers Mason installs"
 ---          install="https://nodejs.org/"
 ---@requires exe=npm label="npm"
 ---          ft=javascript,typescript,javascriptreact,typescriptreact,vue,svelte,css,scss,less
----          why="Mason installs the ts_ls, cssls and eslint servers with it"
+---          why="Mason installs the ts_ls, html, cssls and eslint servers with it"
 ---          install="ships with Node.js; a package of its own on some Linux distributions"
 ---@recommended ft=javascript,typescript,javascriptreact,typescriptreact,html,css
 -- NoetherVim bundle: Web development
@@ -22,8 +23,9 @@
 --   • template-string.nvim:    auto-convert string → template literal on interpolation
 --   • nvim-highlight-colors:   inline color preview for CSS/hex/rgb/hsl/tailwind
 --   • workspace-diagnostics:   ts_ls diagnostics for files not opened yet
---   • ts_ls, cssls, eslint:    TypeScript / CSS / ESLint LSPs (Mason-installed
---                              only when this bundle is enabled)
+--   • ts_ls, html, cssls, eslint: language servers (Mason-installed only when
+--                              this bundle is enabled)
+--   • biome, oxlint:           the project's own, when it has them
 --
 -- Also registers the JavaScript/TypeScript DAP adapter and the Jest and
 -- Vitest test adapters, but only when tools/debug.lua and tools/test.lua are
@@ -33,10 +35,23 @@ return {
 	-- ── Web LSPs (Mason install scoped to this bundle) ─────────────────────
 	-- ts_ls, cssls and eslint are in core's enable list (core/coding/lsp.lua)
 	-- and idle until their binaries are installed; this only installs them.
+	-- Biome and oxlint come from the project's node_modules, and start only
+	-- where there is a configuration file of theirs.
 	{ "neovim/nvim-lspconfig",
 		opts = function(_, opts)
 			opts.ensure_installed = opts.ensure_installed or {}
-			vim.list_extend(opts.ensure_installed, { "ts_ls", "cssls", "eslint" })
+			vim.list_extend(opts.ensure_installed, { "ts_ls", "html", "cssls", "eslint" })
+			opts.servers = vim.list_extend(opts.servers or {}, { "html", "biome", "oxlint" })
+		end,
+	},
+
+	{ "stevearc/conform.nvim",
+		opts = function(_, opts)
+			local by_ft = opts.formatters_by_ft or {}
+			opts.formatters_by_ft = by_ft
+			for _, ft in ipairs({ "javascript", "javascriptreact", "typescript", "typescriptreact", "css", "html", "json", "jsonc" }) do
+				by_ft[ft] = require("noethervim.lib.web_dev.format").by_project(by_ft[ft] or { "prettierd" })
+			end
 		end,
 	},
 
@@ -140,23 +155,9 @@ return {
 				}
 			end
 
-			-- `${workspaceFolder}` is resolved by nvim-dap per session, so the
-			-- debuggee runs from wherever the session starts. A literal
-			-- `vim.fn.getcwd()` here would be evaluated once, at load, and
-			-- freeze that directory.
 			for _, ft in ipairs({ "javascript", "typescript", "javascriptreact", "typescriptreact" }) do
-				dap.configurations[ft] = {
-					{
-						type = "pwa-node", name = "Launch file", request = "launch",
-						program = "${file}", cwd = "${workspaceFolder}",
-						sourceMaps = true, protocol = "inspector",
-					},
-					{
-						type = "pwa-node", name = "Attach to process", request = "attach",
-						processId = require("dap.utils").pick_process, cwd = "${workspaceFolder}",
-						sourceMaps = true, protocol = "inspector",
-					},
-				}
+				dap.configurations[ft] = vim.list_extend(require("noethervim.lib.web_dev.debug").entries(dap, ft),
+					dap.configurations[ft] or {})
 			end
 		end,
 	},
@@ -179,8 +180,7 @@ return {
 		},
 		opts = function(_, opts)
 			opts.adapters = opts.adapters or {}
-			table.insert(opts.adapters, require("neotest-jest")({}))
-			table.insert(opts.adapters, require("neotest-vitest"))
+			vim.list_extend(opts.adapters, require("noethervim.lib.web_dev.test").adapters())
 		end,
 	},
 }

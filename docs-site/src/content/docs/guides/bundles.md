@@ -122,7 +122,7 @@ Requires:
 
 ### `web-dev`
 
-Installs the ts_ls, cssls and eslint language servers on demand, and adds two editing aids: strings convert to template literals as soon as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors preview inline. TypeScript diagnostics cover the whole project, not only the files you have open. With the test bundle also enabled, registers the Jest and Vitest adapters.
+Installs the ts_ls, html, cssls and eslint language servers on demand, uses Biome or oxlint in a project that has them, and adds two editing aids: strings convert to template literals as soon as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors preview inline. TypeScript diagnostics cover the whole project, not only the files you have open. With the test bundle also enabled, registers the Jest and Vitest adapters.
 
 ```lua
 { import = "noethervim.bundles.languages.web-dev" }
@@ -130,9 +130,9 @@ Installs the ts_ls, cssls and eslint language servers on demand, and adds two ed
 
 Requires:
 
-- **Node.js**: the ts_ls, cssls and eslint servers Mason installs
+- **Node.js**: the ts_ls, html, cssls and eslint servers Mason installs
   <br />https://nodejs.org/
-- **npm**: Mason installs the ts_ls, cssls and eslint servers with it
+- **npm**: Mason installs the ts_ls, html, cssls and eslint servers with it
   <br />ships with Node.js; a package of its own on some Linux distributions
 
 ## Tools

@@ -5,7 +5,7 @@ local esc = vim.fn.shellescape
 
 ---@class noethervim.language.web: noethervim.Language
 local M = { name = "JavaScript/TypeScript",
-  fts = { "javascript", "typescript", "javascriptreact", "typescriptreact" } }
+  fts = { "javascript", "typescript", "javascriptreact", "typescriptreact", "html" } }
 
 M.install = { text = "Node", link = "https://nodejs.org/en/download" }
 
@@ -38,7 +38,34 @@ function M.not_installed(root)
     :format(vim.fn.fnamemodify(root, ":~"), project.package_manager(root))
 end
 
+--- What runs a JavaScript or TypeScript file by itself.
+---@param ctx noethervim.RunContext
+---@return string? exe, string? error
+function M.runner(ctx)
+  local typescript = ctx.ft == "typescript"
+  local tsx = typescript and project.node_bin(ctx.path, "tsx")
+  if tsx then return tsx end
+  local node = project.tool("node", ctx.dir)
+  if typescript and not strips_types(node) then
+    return nil, "This Node is too old to run TypeScript by itself: Node 22.18 or newer does, or add `tsx` "
+      .. "to the project (npm install --save-dev tsx)."
+  end
+  return node
+end
+
+--- A page: the project's server shows it where there is one, and a browser
+--- opens the file itself where there is none.
+local function page(ctx, done)
+  local root = M.root(ctx.path)
+  if root and next((project.package(root) or {}).scripts or {}) then return M.project(ctx, done) end
+  for _, opener in ipairs({ "open", "wslview", "xdg-open" }) do
+    if vim.fn.executable(opener) == 1 then return done({ cmd = opener .. " " .. esc(ctx.path) }) end
+  end
+  done({ error = "No program was found that opens a page in the browser (xdg-open)." })
+end
+
 function M.file(ctx, done)
+  if ctx.ft == "html" then return page(ctx, done) end
   local root = M.root(ctx.path)
   if ctx.ft:find("react$") then
     if root then return M.project(ctx, done) end
@@ -50,23 +77,61 @@ function M.file(ctx, done)
     if jest then return done({ cmd = esc(jest) .. " " .. esc(ctx.path), cwd = root }) end
   end
   local typescript = ctx.ft == "typescript"
-  local tsx = typescript and project.node_bin(ctx.path, "tsx")
-  if tsx then return done({ cmd = esc(tsx) .. " " .. esc(ctx.path) .. args(ctx) }) end
-  if root and project.package_manager(root) == "bun" and vim.fn.executable("bun") == 1 then
+  if root and project.package_manager(root) == "bun" and vim.fn.executable("bun") == 1
+    and not (typescript and project.node_bin(ctx.path, "tsx")) then
     return done({ cmd = "bun " .. esc(ctx.path) .. args(ctx) })
   end
-  local node = project.tool("node", ctx.dir)
-  if typescript and not strips_types(node) then
-    return done({ error = "This Node is too old to run TypeScript by itself: Node 22.18 or newer does, or add `tsx` "
-      .. "to the project (npm install --save-dev tsx)." })
-  end
+  local exe, why = M.runner(ctx)
+  if not exe then return done({ error = why }) end
   local text = "\n" .. ctx.text()
-  local compiled = typescript and (text:find("\n%s*enum%s+%w") or text:find("\n%s*export%s+enum%s")
+  local compiled = typescript and not exe:find("tsx$") and (text:find("\n%s*enum%s+%w") or text:find("\n%s*export%s+enum%s")
     or text:find("\n%s*const%s+enum%s") or text:find("\n%s*export%s+const%s+enum%s"))
-  done({ cmd = esc(node) .. " " .. esc(ctx.path) .. args(ctx),
+  done({ cmd = esc(exe) .. " " .. esc(ctx.path) .. args(ctx),
     -- Said and not in the way: a file may need none of them.
     note = root and M.not_installed(root) or compiled and "Node runs TypeScript by removing the types, and `enum` is not only a type. With `tsx` in the "
       .. "project (npm install --save-dev tsx) this file runs." or nil })
+end
+
+--- The script that starts the project of `path`.
+---@param path string
+---@return string? root, string? name, string? why
+function M.main_script(path)
+  local root = M.root(path)
+  if not root then return nil, nil, "No JavaScript project here (looked for package.json)." end
+  local missing = M.not_installed(root)
+  if missing then return root, nil, missing end
+  local scripts = (project.package(root) or {}).scripts or {}
+  for _, name in ipairs({ "start", "dev" }) do
+    if scripts[name] then return root, name end
+  end
+  return root, nil, "package.json has neither a `start` nor a `dev` script."
+end
+
+--- Test runners that are not Vitest or Jest. Their adapter is yours to add,
+--- so nothing is said about a project that has one.
+local OTHERS = { "@playwright/test", "mocha", "ava", "jasmine", "cypress" }
+
+function M.ready(kind, ctx)
+  if ctx.ft == "html" then
+    return kind == "test" and "A page has no tests of its own: run them from a test file."
+      or "A page is debugged from the script it loads: <F5> there offers \"The page in a browser\"."
+  end
+  if vim.fn.executable("node") ~= 1 then return "Node is not installed: " .. M.install.link end
+  if kind == "debug" then
+    if vim.fn.executable("js-debug-adapter") == 1 then return nil end
+    return "The debugger, js-debug-adapter, is not installed yet. NoetherVim installs it by itself: :Mason shows how far it is."
+  end
+  local root = M.root(ctx.path)
+  if not root then return "JavaScript tests run in a project, and there is no package.json here." end
+  local missing = M.not_installed(root)
+  if missing then return missing end
+  if project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then return nil end
+  for _, name in ipairs(OTHERS) do
+    if project.up(root, { "node_modules/" .. name }) then return nil end
+  end
+  if ctx.text():find("node:test", 1, true) or ctx.text():find("bun:test", 1, true) then return nil end
+  return ("This project has no test runner yet. Vitest (https://vitest.dev/guide/) is the usual one: %s %s vitest"):format(
+    project.package_manager(root), project.package_manager(root) == "npm" and "install --save-dev" or "add --dev")
 end
 
 function M.project(ctx, done)
