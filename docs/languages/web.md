@@ -52,7 +52,8 @@ npm init -y && npm pkg set type=module
   `npm run` does. From a library, `<Leader>rp` and `<F5>` ask which of them
   to start.
 - `<F5>` offers the file, the project, and the page in a browser. For the
-  page, start the project first. Breakpoints in components work.
+  page, the project starts by itself when it is not running, and `<C-c>` in
+  its output ends it. Breakpoints in components work.
 - The project's own tools are used where it has them: Biome, Deno or oxfmt
   for formatting, and ESLint, Biome or oxlint for linting. TypeScript 7 and
   later is its own language server; before that, and outside a project, it is

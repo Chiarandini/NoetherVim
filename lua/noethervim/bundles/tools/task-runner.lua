@@ -108,11 +108,19 @@ local function launch(r)
 			{ "unique", replace = true },
 		},
 	})
-	local lines = {} ---@type string[]
+	local lines, address = {}, nil ---@type string[], string?
 	task:subscribe("on_output_lines", function(_, new)
 		vim.list_extend(lines, new)
 		-- A server's output is endless, and its last words are what counts.
 		if #lines > 4000 then lines = vim.list_slice(lines, #lines - 2000) end
+		if not address then
+			address = run.address_in(new)
+			if address then run.served[r.cwd] = address end
+		end
+	end)
+	task:subscribe("on_complete", function()
+		if run.served[r.cwd] == address then run.served[r.cwd] = nil end
+		return true
 	end)
 	task:subscribe("on_complete", function(_, status)
 		if status ~= "FAILURE" then return true end
@@ -132,7 +140,7 @@ local function launch(r)
 	show(task, r.focus)
 end
 
-run.launch = launch
+run.launch, run.serve = launch, launch
 
 return {
 	{

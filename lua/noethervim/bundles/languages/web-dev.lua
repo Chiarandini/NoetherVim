@@ -157,6 +157,7 @@ return {
 				}
 			end
 
+			require("noethervim.lib.web_dev.debug").keep_inside(dap)
 			for _, ft in ipairs({ "javascript", "typescript", "javascriptreact", "typescriptreact" }) do
 				dap.configurations[ft] = vim.list_extend(require("noethervim.lib.web_dev.debug").entries(dap, ft),
 					dap.configurations[ft] or {})

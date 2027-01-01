@@ -450,6 +450,30 @@ do
     end
   end
 end
+-- Where a dev server answers, from what it prints.
+for line, want in pairs({
+  ["  \27[32m➜\27[39m  Local:   \27[36mhttp://localhost:\27[1m5174\27[22m/\27[39m"] = "http://localhost:5174",
+  ["ready on http://127.0.0.1:8080/app"] = "http://127.0.0.1:8080",
+  ["see https://vite.dev/guide/"] = false,
+}) do
+  ran = ran + 1
+  local got = require("noethervim.run").address_in({ "", line })
+  if (got or false) ~= want then fail("address in " .. line, tostring(got)) end
+end
+-- Node's step off the last line stays in the file, and only JavaScript's.
+do
+  write(tmp .. "/end.js", "a()\nb()\n")
+  vim.cmd.edit(tmp .. "/end.js")
+  local dap = { listeners = { before = { stackTrace = {} } } }
+  require("noethervim.lib.web_dev.debug").keep_inside(dap)
+  for kind, want in pairs({ ["pwa-node"] = 2, codelldb = 5 }) do
+    ran = ran + 1
+    local response = { stackFrames = { { line = 5, column = 61, source = { path = vim.api.nvim_buf_get_name(0) } }, { line = 9 } } }
+    dap.listeners.before.stackTrace["noethervim_js_end"]({ config = { type = kind } }, nil, response)
+    if response.stackFrames[1].line ~= want then fail("the end of a file, " .. kind, response.stackFrames[1].line) end
+  end
+  vim.cmd.bwipeout()
+end
 -- A key in a message is the one you press.
 for _, case in ipairs({ { "\\", "<space>", "`\\dT` <Space>cl <F5>" }, { " ", "|", "`<Space>dT` |cl <F5>" } }) do
   ran = ran + 1

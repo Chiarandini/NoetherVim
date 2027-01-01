@@ -304,6 +304,28 @@ end
 ---@type fun(run: noethervim.Run)?
 M.launch = nil
 
+--- The same beside your code, for a server something else waits for. Only the
+--- task runner can: core's float covers the code until the program ends.
+---@type fun(run: noethervim.Run)?
+M.serve = nil
+
+--- The addresses the running programs have printed, by the directory each
+--- runs in. A dev server takes another port when its own is in use.
+---@type table<string, string>
+M.served = {}
+
+--- The address in a program's output: `http://localhost:5174`.
+---@param lines string[]
+---@return string?
+function M.address_in(lines)
+  for _, line in ipairs(lines) do
+    -- Vite prints the port in bold.
+    local plain = line:gsub("\27%[[%d;]*m", "")
+    local url = plain:match("https?://localhost:%d+") or plain:match("https?://127%.0%.0%.1:%d+")
+    if url then return url end
+  end
+end
+
 -- ── A key press ──────────────────────────────────────────────────────
 
 --- Write the buffer, and the project's other changed files: what is
