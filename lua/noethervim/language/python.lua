@@ -39,9 +39,33 @@ end
 --- Said when the project's own tool has not made its environment: the run
 --- goes ahead, and a missing import would otherwise be the first sign.
 local MAKE = { poetry = "poetry install", pipenv = "pipenv install", pdm = "pdm install", pixi = "pixi install" }
+
+--- The command that makes the environment of the project at `root`, with what
+--- the project says it needs.
+---@param python noethervim.Python
+---@param root string
+---@return string cmd, boolean listed  whether the project lists packages
+local function make_environment(python, root)
+  if python.manager == "uv" then return "uv sync", true end
+  if MAKE[python.manager] then return MAKE[python.manager], true end
+  if project.exists(root, "requirements.txt") then
+    return uv() and "uv venv && uv pip install -r requirements.txt"
+      or "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt", true
+  end
+  if ("\n" .. (project.read(root .. "/pyproject.toml") or "")):find("\n%[project%]") then
+    return uv() and "uv sync" or "python3 -m venv .venv && .venv/bin/python -m pip install -e .", true
+  end
+  return uv() and "uv venv" or "python3 -m venv .venv", false
+end
+
 local function note(python)
-  if not python.missing or python.manager == "uv" or python.manager == "pip" then return nil end
+  if not python.missing or python.manager == "uv" then return nil end
   local cmd = MAKE[python.manager]
+  if python.manager == "pip" then
+    local make, listed = make_environment(python, python.root)
+    if not listed then return nil end
+    cmd = make
+  end
   return cmd and ("No environment for this project yet, so this is the system's Python: %s"):format(cmd)
     or ("NoetherVim cannot tell where %s keeps this project's environment: :VenvSelect picks it."):format(python.manager)
 end
@@ -130,6 +154,12 @@ function M.ready(kind, ctx)
     return "This uv project has no environment yet. `uv sync` in a terminal makes it, with everything the project needs.",
       "uv sync"
   end
+  if kind == "test" and not python.env and python.root and python.missing and not imports(python.exe, "pytest") then
+    local cmd, listed = make_environment(python, python.root)
+    if listed then
+      return "This project has no environment yet, so its packages and pytest are not found: " .. cmd, cmd
+    end
+  end
   if kind == "test" and not python.env and not ctx.text():find("unittest", 1, true) and not imports(python.exe, "pytest") then
     local cmd = uv() and (M.root(ctx.path) and "uv add --dev pytest" or "uv init && uv add --dev pytest")
       or "python3 -m venv .venv && .venv/bin/python -m pip install pytest"
@@ -216,13 +246,8 @@ function M.place(path)
     return { id = "environment", state = "waiting", text = ("asking %s where its environment is"):format(python.manager) }
   end
   if root then
-    local make = python.manager == "uv" and "uv sync" or MAKE[python.manager]
-    if not make and project.exists(root, "requirements.txt") then
-      make = uv() and "uv venv && uv pip install -r requirements.txt"
-        or "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
-    end
     return { id = "environment", state = "missing", text = ("this %s has no environment yet, so packages are not found")
-      :format(managed or "project"), cmd = make or (uv() and "uv venv" or "python3 -m venv .venv"), cwd = root }
+      :format(managed or "project"), cmd = (make_environment(python, root)), cwd = root }
   end
   return { id = "environment", state = "note", outside = true, text = "no project here: the file runs with the system's Python, which is "
     .. "enough until you need a package", cmd = M.start().here, cwd = vim.fs.dirname(path) }
