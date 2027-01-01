@@ -3,26 +3,34 @@
 
 local M = {}
 
---- Whether `path` is a test that `runner` runs: by its name, and by what its
---- package, or the workspace above it, has installed. The plugins' own answer
---- also reads a package.json in the working directory, and reports an error
---- for every file when there is none.
+--- The package around `path`, when `runner` runs its tests: by what it, or
+--- the workspace above it, has installed.
+---@param runner "jest"|"vitest"
+---@param path string
+---@return string? root
+local function package_of(runner, path)
+  local project = require("noethervim.project")
+  local root = project.up(path, { "package.json" })
+  if not root then return nil end
+  local pkg = project.package(root) or {}
+  if (pkg.devDependencies or {})[runner] or (pkg.dependencies or {})[runner] then return root end
+  -- A workspace may keep the runner at its top, for a package that names
+  -- none of its own.
+  local other = runner == "jest" and "vitest" or "jest"
+  if (pkg.devDependencies or {})[other] or (pkg.dependencies or {})[other] then return nil end
+  return project.node_bin(path, runner) and root or nil
+end
+
+--- Whether a path is a test that `runner` runs. The plugins' own answer also
+--- reads a package.json in the working directory, and reports an error for
+--- every file when there is none.
 ---@param runner "jest"|"vitest"
 ---@return fun(path?: string): boolean
 local function is_test_file(runner)
   return function(path)
     if not path or not path:find("%.[cm]?[jt]sx?$") then return false end
     if not (path:find("/__tests__/", 1, true) or path:find("%.test%.%w+$") or path:find("%.spec%.%w+$")) then return false end
-    local project = require("noethervim.project")
-    local root = project.up(path, { "package.json" })
-    if not root then return false end
-    local pkg = project.package(root) or {}
-    if (pkg.devDependencies or {})[runner] or (pkg.dependencies or {})[runner] then return true end
-    -- A workspace may keep the runner at its top, for a package that names
-    -- none of its own.
-    local other = runner == "jest" and "vitest" or "jest"
-    if (pkg.devDependencies or {})[other] or (pkg.dependencies or {})[other] then return false end
-    return project.node_bin(path, runner) ~= nil
+    return package_of(runner, path) ~= nil
   end
 end
 
@@ -57,12 +65,36 @@ local function name_tests(adapter)
   end
 end
 
+--- A test being debugged: no time limit, since it counts the time spent at a
+--- breakpoint and the test then fails, and no stepping into the runner.
+---@param adapter table
+---@param limits string[]
+local function for_debugging(adapter, limits)
+  local build_spec = adapter.build_spec
+  adapter.build_spec = function(args)
+    local spec = build_spec(args)
+    if spec and args.strategy == "dap" and type(spec.strategy) == "table" then
+      vim.list_extend(spec.strategy.args, limits)
+      spec.strategy.skipFiles = require("noethervim.lib.web_dev.debug").SKIP
+    end
+    return spec
+  end
+end
+
 ---@return table[]
 function M.adapters()
   local function cwd(path) return require("noethervim.language.web").root(path) end
   local adapters = { require("neotest-jest")({ cwd = cwd }), require("neotest-vitest")({ cwd = cwd }) }
   adapters[1].is_test_file, adapters[2].is_test_file = is_test_file("jest"), is_test_file("vitest")
+  -- Each claims only a package it runs. The plugins claim any package, and
+  -- "all the tests here" then went to whichever had looked first: for a
+  -- Vitest project often Jest, which found none and said nothing.
+  for i, runner in ipairs({ "jest", "vitest" }) do
+    adapters[i].root = function(dir) return package_of(runner, dir) end
+  end
   name_tests(adapters[2])
+  for_debugging(adapters[1], { "--testTimeout=86400000" })
+  for_debugging(adapters[2], { "--testTimeout=0", "--hookTimeout=0" })
   return adapters
 end
 

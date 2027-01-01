@@ -45,7 +45,20 @@ local function test(fn, debug)
 		local language = require("noethervim.language")
 		local why = language.ready("test") or (debug and language.ready("debug")) or run.save(vim.api.nvim_get_current_buf())
 		if why then return vim.notify(why, vim.log.levels.WARN) end
-		fn(require("neotest"), vim.api.nvim_buf_get_name(0))
+		local file, ctx = vim.api.nvim_buf_get_name(0), run.context(0)
+		local lang = ctx and language.get(ctx.ft)
+		if not (ctx and lang and lang.plain_tests) then return fn(require("neotest"), file) end
+		-- Tests with nothing in the source that marks them: all of them run,
+		-- and the output says which failed.
+		lang.plain_tests(ctx, function(plan)
+			if not plan then return fn(require("neotest"), file) end
+			if plan.error or debug then
+				return vim.notify(plan.error or "These tests are plain programs: <F5> in the source of one debugs it, and "
+					.. "<Leader>ra sets its arguments.", vim.log.levels.WARN, { title = "Tests" })
+			end
+			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
+				name = "Tests of " .. vim.fs.basename(plan.cwd) }))
+		end)
 	end
 end
 
@@ -68,6 +81,8 @@ return {
 		cmd    = { "Neotest" },
 
 		config = function(_, opts)
+			opts.consumers = opts.consumers or {}
+			opts.consumers.noethervim = require("noethervim.lib.test.results").consumer
 			require("neotest").setup(opts)
 		end,
 
@@ -94,7 +109,7 @@ return {
 			{ "<leader>tl", function() require("neotest").run.run_last() end,                   desc = "run [l]ast test" },
 			{ "<leader>tq", function() require("neotest").run.stop() end,                       desc = "[q]uit running test" },
 			{ "<leader>ts", function() require("neotest").summary.toggle() end,                 desc = "toggle [s]ummary" },
-			{ "<leader>to", function() require("neotest").output.open({ enter = true }) end,    desc = "show test [o]utput" },
+			{ "<leader>to", function() require("neotest").noethervim.output() end,              desc = "show test [o]utput" },
 			{ "<leader>tO", function() require("neotest").output_panel.toggle() end,            desc = "toggle [O]utput panel" },
 			{ "<leader>tw", test(function(neotest, file) neotest.watch.toggle(file) end),       desc = "toggle [w]atch on file" },
 		}, {
@@ -118,7 +133,7 @@ return {
 				elseif ctx.sign == "neotest_test" or ctx.sign == "neotest_namespace" then
 					neotest.run.run()
 				else
-					neotest.output.open({ enter = true })
+					neotest.noethervim.output()
 				end
 			end },
 		}) } },

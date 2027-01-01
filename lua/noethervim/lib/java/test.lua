@@ -88,6 +88,17 @@ function M.adapter()
     return answer
   end
 
+  -- By the project the file is in. The plugin asks which project the working
+  -- directory is in, and from a directory above it finds no test at all.
+  adapter.is_test_file = function(path)
+    if not vim.endswith(path, ".java") then return false end
+    local root = require("noethervim.language.java").root(path)
+    local rel = root and vim.fs.relpath(root, path)
+    if not rel or ("/" .. rel):find("/main/", 1, true) then return false end
+    local class = vim.fs.basename(path):gsub("%.java$", "")
+    return vim.iter(adapter.config.test_classname_patterns):any(function(pattern) return class:match(pattern) ~= nil end)
+  end
+
   return require("noethervim.language.tests").before(adapter, function(args)
     return runner() and compiled(args.tree:data().path)
   end)

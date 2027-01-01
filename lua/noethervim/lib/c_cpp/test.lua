@@ -27,7 +27,7 @@ local function build(path)
   local out = built.wait()
   nio.scheduler()
   if out.code ~= 0 then
-    require("noethervim.language.debug").show_errors(out, answer.dir)
+    require("noethervim.language.debug").show_errors(out, answer.dir, "Build for the tests")
     return say("No tests ran: the build failed. Its errors are in the list below; ]q goes to the next.")
   end
   if not vim.uv.fs_stat(answer.dir .. "/CTestTestfile.cmake") then
@@ -37,27 +37,11 @@ local function build(path)
   return answer.dir
 end
 
---- A file that includes a test framework holds tests, whatever its name:
---- the plugin takes only names ending in `_test`.
----@param path string
----@return boolean
-local function is_test_file(path)
-  if not path:find("%.c[pcx+]*$") then return false end
-  local fd = io.open(path, "r")
-  local text = fd and fd:read(8192) or ""
-  if fd then fd:close() end
-  for header in text:gmatch('#%s*include%s*[<"]([^>"]+)') do
-    if header:find("^gtest/") or header:find("^gmock/") or header:find("^catch2/") or header:find("doctest%.h$")
-      or header:find("^catch_amalgamated") or header:find("^CppUTest/") then return true end
-  end
-  return false
-end
-
 ---@return table adapter
 function M.adapter()
   local adapter = require("neotest-ctest").setup({
     dap_adapter = "codelldb",
-    is_test_file = is_test_file,
+    is_test_file = function(path) return require("noethervim.language.c").uses_framework(path) end,
     root = function(dir) return require("noethervim.language.c").cmake_root(dir) end,
   })
 
