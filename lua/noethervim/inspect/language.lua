@@ -368,6 +368,26 @@ local function open(lang, buf)
   key("<Tab>", function() go(1) end, "next")
   key("<S-Tab>", function() go(-1) end, "previous")
   key("r", look, "refresh")
+  -- A server that starts late changes what the card says of itself, and of
+  -- what goes through it.
+  if buf then
+    local function state()
+      local language = require("noethervim.language")
+      return ("%d %s %s"):format(#vim.lsp.get_clients({ bufnr = buf }), tostring((language.ready("test", buf))),
+        tostring((language.ready("debug", buf))))
+    end
+    local before = state()
+    local function again()
+      if not vim.api.nvim_buf_is_valid(float) or not vim.api.nvim_buf_is_valid(buf) then return end
+      local now = state()
+      if now ~= before then
+        before = now
+        look()
+      end
+      vim.defer_fn(again, 1000)
+    end
+    vim.defer_fn(again, 1000)
+  end
   key("q", close, "close")
   key("<Esc>", close, "close")
   look()

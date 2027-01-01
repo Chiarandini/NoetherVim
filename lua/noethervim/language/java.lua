@@ -77,19 +77,19 @@ function M.ready(kind, ctx)
   local client = vim.lsp.get_clients({ name = "jdtls", bufnr = vim.fn.bufnr(ctx.path) })[1]
   if not client then
     return ("%s Java needs its language server, which is not running yet. Try again in a moment, or run "
-      .. "`:checkhealth noethervim`."):format(kind == "test" and "Testing" or "Debugging")
+      .. "`:checkhealth noethervim`."):format(kind == "test" and "Testing" or "Debugging"), nil, vim.fn.executable("jdtls") == 1
   end
   -- Two minutes: a server that never says it is done is not waited for.
   local server = M.servers[client.id]
   if server and not server.ready and vim.uv.now() - server.started < 120000 then
-    return "The Java language server is still starting. Try again in a moment."
+    return "The Java language server is still starting. Try again in a moment.", nil, true
   end
   if kind == "debug" then
     local jars = vim.tbl_get(client.config, "init_options", "bundles") or {}
     for _, jar in ipairs(jars) do
       if jar:find("com.microsoft.java.debug.plugin", 1, true) then return nil end
     end
-    return "The Java debugger is being installed (`:Mason` shows progress). Try again in a moment."
+    return "The Java debugger is being installed (`:Mason` shows progress). Try again in a moment.", nil, true
   end
 end
 
