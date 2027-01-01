@@ -3,8 +3,9 @@
 ---@about Running, tests, the debugger and the language server all use the
 ---       project's own environment: .venv, uv, poetry, pipenv or conda.
 ---       :VenvSelect switches to another one, for all of them at once, and is
----       remembered per project. With the test bundle it runs pytest and
----       unittest, and with the debug bundle it debugs with debugpy.
+---       remembered per project. With the test bundle it runs pytest,
+---       unittest and Django tests, and with the debug bundle it debugs
+---       with debugpy.
 ---@requires exe=python3 label="Python 3" ft=python
 ---          why="virtual-environment discovery"
 ---          install="https://www.python.org/downloads/"

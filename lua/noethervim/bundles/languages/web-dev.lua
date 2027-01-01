@@ -6,7 +6,7 @@
 ---       as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors
 ---       preview inline. TypeScript diagnostics cover the whole project, not
 ---       only the files you have open. With the test bundle also enabled, registers the
----       Jest and Vitest adapters.
+---       Jest and Vitest adapters; other runners go through `npm test`.
 ---@requires exe=node label="Node.js"
 ---          ft=javascript,typescript,javascriptreact,typescriptreact,vue,svelte,css,scss,less
 ---          why="the ts_ls, html, cssls and eslint servers Mason installs"

@@ -53,13 +53,17 @@ its tests then run under the same keys.
 
 - **CMake**, with the preset if the project has one. NoetherVim asks for
   `compile_commands.json`, which tells clangd how the project is compiled.
-- **Make**: `make`, and `make run` when the Makefile has that target.
+- **Meson**: set up in `build/` the first time.
+- **Make**: the program the Makefile builds under the file's name, or
+  `make`, and `make run` when the Makefile has that target.
 - **Neither**: the compiler directly, C++ as C++17, into NoetherVim's
   cache and not your directory.
 
 `<Leader>ta` runs the project's tests with CTest. Those of GoogleTest, Catch2
 and doctest are marked beside the code and run one at a time; plain programs
 registered with `add_test()` run together, and the output says which failed.
+Meson's tests run with `meson test`, and a Makefile's with its `test` or
+`check` target, all of them at once.
 GoogleTest's `TEST_P` is one test here, whatever the number of its values.
 
 Programs run from the top directory, so a path you give with `<Leader>ra`

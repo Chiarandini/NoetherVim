@@ -57,6 +57,15 @@ A script with its dependencies written at the top (`# /// script`) runs
 through uv too. `<Leader>rp` runs `[project.scripts]`, a package's
 `__main__.py`, or `main.py`.
 
+In a Django project `<Leader>rp` is `manage.py runserver`, and `<F5>` offers
+it as "The project". Tests run with pytest where the project uses it, and
+otherwise with unittest or Django's own runner, which need nothing installed.
+
+A conda project is one with an `environment.yml`. The environment it names is
+found without activating it.
+
+Notebooks (`.ipynb`) are not in the beta.
+
 A file of a package that is installed in the environment, as uv does with the
 project's own, runs as a module from the project's top directory. One that
 only defines the `main()` of a script runs that script, and a test file runs

@@ -12,7 +12,7 @@
 --
 -- Adapters live with their language, and activate only when both that
 -- bundle and this one are enabled (lazy.nvim `optional = true`):
---   • languages/python.lua:  pytest / unittest, via neotest-python
+--   • languages/python.lua:  pytest, unittest, Django, via neotest-python
 --   • languages/go.lua:      go test, via neotest-golang
 --   • languages/rust.lua:    cargo nextest, via neotest-rust
 --   • languages/c-cpp.lua:   CTest, via neotest-ctest

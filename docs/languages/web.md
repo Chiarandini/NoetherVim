@@ -48,11 +48,12 @@ npm init -y && npm pkg set type=module
 - `<Leader>rp` runs the `start` or `dev` script, with npm, pnpm, yarn or bun
   as the lockfile says.
 - Tests are Vitest's or Jest's, from the package the file is in.
-  `<Leader>ta` runs those of every package in a workspace.
-- In an npm, pnpm or yarn workspace each package with a `start` or `dev`
-  script has arguments of its own, and runs in its own directory, as
-  `npm run` does. From a library, `<Leader>rp` and `<F5>` ask which of them
-  to start.
+  `<Leader>ta` runs those of every package in a workspace. With another
+  runner, Node's own for one, `<Leader>ta` runs `npm test`: all of them, and
+  `<F5>` in a test file debugs that file.
+- In an npm, pnpm or yarn workspace a package with a `start` or `dev`
+  script runs in its own directory, as `npm run` does. From a library,
+  `<Leader>rp` and `<F5>` ask which of them to start.
 - `<F5>` offers the file, the project, and the page in a browser. For the
   page, the project starts by itself when it is not running, and `<C-c>` in
   its output ends it. Breakpoints in components work.

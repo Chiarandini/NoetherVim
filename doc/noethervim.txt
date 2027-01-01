@@ -1092,8 +1092,8 @@ and flags an override left without a spec to extend under
 Available bundles (grouped by category): ~
 
     languages/ ~
-    `c-cpp`          C and C++: clangd, CMake builds, CTest and GoogleTest,
-                     debugging with codelldb.
+    `c-cpp`          C and C++: clangd, CMake, Meson and Make, CTest and
+                     GoogleTest, debugging with codelldb.
     `rust`           Rust: rustaceanvim on rust-analyzer, tests, debugging.
     `go`             Go: gopls, tests, debugging with delve, struct tags,
                      interface stubs (go.nvim).
@@ -1122,7 +1122,8 @@ Available bundles (grouped by category): ~
                      For citations, see the `zotero` bundle under writing/.
     `web-dev`        JavaScript, TypeScript, HTML and CSS: their servers,
                      ESLint, Biome or oxlint as the project has them, Jest
-                     and Vitest, debugging in Node and the browser.
+                     and Vitest, `npm test` for other runners, debugging in
+                     Node and the browser.
 
     `:NoetherVim language` says what each has, and lacks, for the file
     you are in. See |noethervim-language|.
@@ -1273,12 +1274,16 @@ Adapters: ~
 The `test` bundle installs neotest and no adapters. An adapter arrives
 from its language bundle, and only when both bundles are enabled:
 
-    `languages/python`   pytest / unittest, via neotest-python
+    `languages/python`   pytest, unittest and Django, via neotest-python
     `languages/go`       go test, via neotest-golang
     `languages/rust`     cargo-nextest, via neotest-rust
     `languages/c-cpp`    CTest, via neotest-ctest
     `languages/java`     JUnit, via neotest-java
     `languages/web-dev`  Jest and Vitest
+
+Tests that no adapter lists can still run together: `<Leader>ta` uses
+`npm test` for Node's own runner, `make test` or `make check`, and
+`meson test`. Press `<F5>` in the file of one to debug it.
 
 So `test` on its own gives you the UI and nothing to run: `:Neotest run`
 finds no tests. The `debug` bundle is arranged the same way.
@@ -1683,7 +1688,7 @@ Running code: ~
 
     `<Leader>rf`        Run the current file
     `<Leader>rp`        Run the project around it
-    `<Leader>ra`        Set the arguments programs of this project are given
+    `<Leader>ra`        Set the arguments of the program `rf` would run
     `<Leader>rc`        Run the current file in a floating window
     `<Leader>rT`        Send the run command to a betterTerm terminal
 
@@ -1700,6 +1705,9 @@ Running code: ~
     brings it back, or hides it while the program runs. Running again
     replaces the run before.
 
+    Each program keeps arguments of its own, so those of one file are not
+    given to another.
+
     Where a project has several programs you are asked which, once: `rf`,
     `rp` and `<F5>` then run that one until you quit Neovim. `<Leader>rw`
     asks again.
@@ -1713,14 +1721,17 @@ Running code: ~
               project without a `.venv` runs through `uv run`, which makes
               it. A file with relative imports runs as a module; one with
               inline dependencies (`# /// script`) through uv. `rp` runs
-              [project.scripts], a package's __main__.py, or main.py.
+              [project.scripts], a package's __main__.py, or main.py; in a
+              Django project, `manage.py runserver`.
     Rust      Cargo's target for the file: a binary, an example, a test. A
               library runs its tests, a file outside a crate compiles alone.
     Go        The file's package, or the tests of a library. `rp` runs the
               module's main package, or asks which of cmd/*.
     C, C++    CMake: configured when it has to be (by preset if there is
               one), then the program the file belongs to is built and run.
-              Make: `make`, and `make run` if the Makefile has that target.
+              Meson: set up in `build/` when it has to be, then the same.
+              Make: a program the Makefile builds under the file's own
+              name, else `make`, and `make run` if it has that target.
               Without either, the file is compiled with the sources beside
               it whose headers it includes, as C++17, into the cache.
     Java      Maven or Gradle, through the project's wrapper when it has
