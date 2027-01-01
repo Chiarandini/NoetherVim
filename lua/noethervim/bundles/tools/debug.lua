@@ -360,6 +360,38 @@ local stepping = {
 	{ keys = { "<S-F11>", "<F23>" }, action = "step_out",  label = "Step Out",  alias = "df" },
 }
 
+local followed = {} ---@type table<integer, true>
+
+---Keep the console at its last lines in a window you are not in. Starting a
+---program clears the terminal, and such a window stayed scrolled to where
+---the program before had ended: it looked empty, with a question in it.
+---@param buf integer
+local function follow(buf)
+	if followed[buf] or not vim.api.nvim_buf_is_valid(buf) then return end
+	local waiting = false
+	followed[buf] = vim.api.nvim_buf_attach(buf, false, {
+		on_lines = function()
+			if waiting then return end
+			waiting = true
+			vim.defer_fn(function()
+				waiting = false
+				if not vim.api.nvim_buf_is_valid(buf) then return end
+				for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+					if win ~= vim.api.nvim_get_current_win() then
+						vim.api.nvim_win_call(win, function()
+							-- Not the last line: blank ones of the program before stay.
+							local last = math.max(1, vim.fn.prevnonblank("$"))
+							local top = math.max(1, last - vim.api.nvim_win_get_height(win) + 1)
+							vim.fn.winrestview({ topline = top, lnum = last, col = 0 })
+						end)
+					end
+				end
+			end, 30)
+		end,
+		on_detach = function() followed[buf] = nil end,
+	}) or nil
+end
+
 ---Start, or continue a stopped session. Starting saves first, since what is
 ---debugged is what is on disk, and says what is known to be in the way.
 local function continue()
@@ -472,6 +504,7 @@ return {
 							pcall(dapui.open, {})
 							local buf = console(config)
 							local win = vim.fn.bufwinid(buf)
+							vim.schedule(function() follow(buf) end)
 							return buf, win ~= -1 and win or nil
 						end
 					end

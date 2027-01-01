@@ -171,8 +171,10 @@ function M.executables(path, done)
   local found = targets(root, build)
   if found then return done(found, build) end
   local commands = project.read(build .. "/compile_commands.json")
-  vim.notify("Configuring with CMake: " .. table.concat(vim.tbl_map(function(a) return vim.fn.fnamemodify(a, ":~") end,
-    configure), " "))
+  local home = vim.fs.normalize("~") .. "/"
+  vim.notify("Configuring with CMake: " .. table.concat(vim.tbl_map(function(a)
+    return vim.startswith(a, home) and "~/" .. a:sub(#home + 1) or a
+  end, configure), " "))
   vim.system(configure, { cwd = root, text = true }, vim.schedule_wrap(function(r)
     if r.code ~= 0 then
       local out = vim.trim((r.stderr or "") ~= "" and r.stderr or r.stdout or "")

@@ -65,6 +65,15 @@ function M.consumer(client)
       require("nio").run(function()
         local id = failed_at(path, row)
         vim.schedule(function()
+          local ctx = not id and require("noethervim.run").context(0)
+          local lang = ctx and require("noethervim.language").get(ctx.ft)
+          if lang and lang.plain_tests then
+            return lang.plain_tests(ctx, function(plan)
+              if not plan then return require("neotest").output.open({ enter = true }) end
+              vim.notify(("These tests are plain programs, run together: %sta shows what they print."):format(vim.g.mapleader),
+                vim.log.levels.INFO, { title = "Tests" })
+            end)
+          end
           require("neotest").output.open({ enter = true, position_id = id })
           -- Where the building is in the output too, start at what failed.
           vim.defer_fn(function()
