@@ -65,10 +65,11 @@ local SCHEMA = {
   },
   lsp               = "table",
   run = {
-    save    = "boolean",
-    focus   = { "boolean", "table" },
-    file    = "table",
-    project = "table",
+    save      = "boolean",
+    focus     = { "boolean", "table" },
+    configure = "boolean",
+    file      = "table",
+    project   = "table",
   },
   pick = {
     route   = "table",

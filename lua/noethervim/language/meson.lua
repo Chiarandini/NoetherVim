@@ -72,6 +72,30 @@ function M.programs(dir)
   return found
 end
 
+local waiting = {} ---@type table<string, fun(err?: string)[]>
+
+--- Set the project at `root` up in its build/. `done` gets what went wrong.
+---@param root string
+---@param done fun(err?: string)
+function M.setup(root, done)
+  if waiting[root] then return table.insert(waiting[root], done) end
+  waiting[root] = { done }
+  local working = require("noethervim.statusline.busy").start("configuring")
+  vim.notify("Setting up with Meson: meson setup build")
+  vim.system({ "meson", "setup", "build" }, { cwd = root, text = true }, vim.schedule_wrap(function(r)
+    local err
+    if r.code ~= 0 then
+      err = "Meson could not set up this project:\n" .. vim.trim((r.stdout or "") .. (r.stderr or "")):sub(-1500)
+    else
+      vim.api.nvim_exec_autocmds("User", { pattern = "NoethervimCMakeConfigured", modeline = false, data = { root = root } })
+    end
+    local all = waiting[root]
+    waiting[root] = nil
+    working()
+    for _, one in ipairs(all) do one(err) end
+  end))
+end
+
 --- What running means for `ctx`: the program its file is in, else the
 --- project's. Sets the project up first when nobody has.
 ---@param ctx noethervim.RunContext
@@ -102,14 +126,10 @@ function M.project(ctx, done)
     done({ choose = { prompt = "Which program?", items = items } })
   end
   if ready then return answer() end
-  vim.notify("Setting up with Meson: meson setup build")
-  vim.system({ "meson", "setup", "build" }, { cwd = root, text = true }, vim.schedule_wrap(function(r)
-    if r.code ~= 0 then
-      return done({ error = "Meson could not set up this project:\n" .. vim.trim((r.stdout or "") .. (r.stderr or "")):sub(-1500) })
-    end
-    vim.api.nvim_exec_autocmds("User", { pattern = "NoethervimCMakeConfigured", modeline = false, data = { root = root } })
+  M.setup(root, function(err)
+    if err then return done({ error = err }) end
     answer()
-  end))
+  end)
 end
 
 return M

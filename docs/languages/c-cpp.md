@@ -51,9 +51,11 @@ its tests then run under the same keys.
 
 ## What is recognised
 
-- **CMake**, with the preset if the project has one. NoetherVim asks for
-  `compile_commands.json`, which tells clangd how the project is compiled.
-- **Meson**: set up in `build/` the first time.
+- **CMake**, with the preset if the project has one. A project that was never
+  configured is when you open its first file, as clangd needs
+  `compile_commands.json` to find the headers. This runs the project's own
+  CMake files; `run = { configure = false }` in `lua/config.lua` turns it off.
+- **Meson**: set up in `build/`, when you open it as well.
 - **Make**: the program the Makefile builds under the file's name, or
   `make`, and `make run` when the Makefile has that target.
 - **Neither**: the compiler directly, C++ as C++17, into NoetherVim's
@@ -73,7 +75,8 @@ project's programs to start.
 ## When something is wrong
 
 - **clangd underlines an `#include` that compiles.** It does not know the
-  project's flags. With CMake, run the program once. With Make,
+  project's flags. With CMake, run the program once: a message says why it
+  could not be configured. With Make,
   [Bear](https://github.com/rizsotto/Bear) writes them down:
   `bear -- make`.
 - **No tests are found.** CTest learns of them from `enable_testing()` and

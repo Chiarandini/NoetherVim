@@ -4,6 +4,7 @@
 local M = {}
 
 local said = {} ---@type table<string, true>
+local setting_up = {} ---@type table<string, true>  projects being configured because one of their files was opened
 
 --- The directory CMake or Meson builds `root` in, where clangd would not
 --- look by itself: it tries each directory above a file, and its build/.
@@ -33,7 +34,7 @@ local function check(buf)
     return
   end
   local root = c.root(path)
-  if not root or said[root] or M.elsewhere(root) then return end
+  if not root or said[root] or setting_up[root] or M.elsewhere(root) then return end
   said[root] = true
   local built = c.cmake_root(path) or require("noethervim.language.meson").root(path)
   local how = built and "`<Leader>rp` creates it." or "`bear -- make` creates it (https://github.com/rizsotto/Bear)."
@@ -58,6 +59,44 @@ local function restart(root)
   end
 end
 
+local tried = {} ---@type table<string, true>
+
+--- Whether `root` is the work of whoever opened it, and not a library's
+--- source: below a build directory, or where a package manager keeps them.
+---@param root string
+---@return boolean
+function M.yours(root)
+  if require("noethervim.project").up(vim.fs.dirname(root), { "CMakeCache.txt", "meson-info" }) then return false end
+  for _, place in ipairs({ "/%.[^/]+/", "/node_modules/", "/site%-packages/", "/_deps/", "/subprojects/" }) do
+    if (root .. "/"):find(place) then return false end
+  end
+  return vim.uv.fs_access(root, "W") == true
+end
+
+--- Set up the project of `buf` where it has never been: until then clangd
+--- calls its headers missing. Once for each project; running it tries again.
+---@param buf integer
+local function configure(buf)
+  local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
+  local c, meson, exists = require("noethervim.language.c"), require("noethervim.language.meson"), require("noethervim.project").exists
+  local cmake = c.cmake_root(path)
+  local root = cmake or meson.root(path)
+  if not root or tried[root] or vim.fn.executable(cmake and "cmake" or "meson") ~= 1 or not M.yours(root) then return end
+  tried[root] = true
+  local function ended(err)
+    setting_up[root] = nil
+    if err then vim.notify(require("noethervim.util").shown(err), vim.log.levels.WARN, { title = "C/C++" }) end
+  end
+  if cmake then
+    if exists(c.build_dir(root), "CMakeCache.txt") then return end
+    setting_up[root] = true
+    c.executables(path, function(_, _, err) ended(err) end)
+  elseif not select(2, meson.build_dir(root)) then
+    setting_up[root] = true
+    meson.setup(root, ended)
+  end
+end
+
 function M.setup()
   vim.lsp.config("clangd", {
     -- One server for each project, as each is built in a place of its own.
@@ -75,6 +114,20 @@ function M.setup()
     end,
   })
   local group = vim.api.nvim_create_augroup("noethervim.compile_commands", { clear = true })
+  if require("noethervim.run").config().configure ~= false then
+    vim.api.nvim_create_autocmd("FileType", {
+      group = group,
+      pattern = { "c", "cpp" },
+      desc = "noethervim: set up a CMake or Meson project that was never built",
+      callback = function(ev)
+        vim.schedule(function()
+          -- A file somebody looks at, and not a picker's preview.
+          if #vim.api.nvim_list_uis() > 0 and vim.api.nvim_buf_is_valid(ev.buf) and vim.bo[ev.buf].buftype == "" and vim.bo[ev.buf].buflisted
+            and vim.api.nvim_buf_get_name(ev.buf) ~= "" and #vim.fn.win_findbuf(ev.buf) > 0 then configure(ev.buf) end
+        end)
+      end,
+    })
+  end
   vim.api.nvim_create_autocmd("User", {
     group = group,
     pattern = "NoethervimCMakeConfigured",

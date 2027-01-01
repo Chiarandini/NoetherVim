@@ -159,6 +159,9 @@ local function targets(root, build)
   return found
 end
 
+--- Whoever asked while CMake was configuring, by build directory.
+local configuring = {} ---@type table<string, fun(...)[]>
+
 --- The executables of the CMake project `path` is in, configuring it when
 --- it has not been, or when a CMakeLists.txt changed since. Nothing is built.
 ---@param path string
@@ -177,6 +180,15 @@ function M.executables(path, done)
   end
   local found = targets(root, build)
   if found then return done(found, build) end
+  if configuring[build] then return table.insert(configuring[build], done) end
+  configuring[build] = { done }
+  local working = require("noethervim.statusline.busy").start("configuring")
+  function done(...)
+    local waiting = configuring[build]
+    configuring[build] = nil
+    working()
+    for _, one in ipairs(waiting) do one(...) end
+  end
   local commands = project.read(build .. "/compile_commands.json")
   local home = vim.fs.normalize("~") .. "/"
   vim.notify("Configuring with CMake: " .. table.concat(vim.tbl_map(function(a)
@@ -297,7 +309,8 @@ local function make(ctx, done)
     return true
   end
   if text:find("\nrun%s*:[^=]") or text:find("\nrun%s*:$") then
-    done({ cmd = "make && make run" .. (ctx.given() ~= "" and " ARGS=" .. esc(ctx.given()) or ""), cwd = root,
+    local given = ctx.given("make run")
+    done({ cmd = "make && make run" .. (given ~= "" and " ARGS=" .. esc(given) or ""), cwd = root, takes = "make run",
       build = "make", program = function() return M.newest_program(root) end })
   else
     done({ cmd = "make", cwd = root, build = "make", program = function() return M.newest_program(root) end,
@@ -469,14 +482,12 @@ function M.place(path)
         link = "https://cmake.org/download/", cwd = root }
     end
     local build = M.build_dir(root)
+    local name = ("\n" .. (project.read(root .. "/CMakeLists.txt") or "")):match("\n%s*[pP][rR][oO][jJ][eE][cC][tT]%s*%(%s*([%w_.-]+)")
+      or vim.fs.basename(root)
     if not project.exists(build, "CMakeCache.txt") then
-      return { id = "project", state = "waiting", text = "a CMake project, not configured yet",
-        cmd = ("cmake -S . -B %s -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
-          :format(esc(vim.fs.relpath(root, build) or build)), cwd = root }
+      return { id = "project", state = "ok", cwd = root, text = name .. " (CMake), set up when you first run it" }
     end
-    return { id = "project", state = "ok", cwd = root, text = ("%s (CMake), built in %s"):format(
-      ("\n" .. (project.read(root .. "/CMakeLists.txt") or "")):match("\n%s*[pP][rR][oO][jJ][eE][cC][tT]%s*%(%s*([%w_.-]+)")
-        or vim.fs.basename(root), vim.fs.relpath(root, build) or build) }
+    return { id = "project", state = "ok", cwd = root, text = ("%s (CMake), built in %s"):format(name, vim.fs.relpath(root, build) or build) }
   end
   root = M.root(path)
   if root and not project.up(path, MAKE) and meson.root(path) then
