@@ -694,6 +694,33 @@ do
   if first ~= "/one/node" or second ~= "/two/node" then fail("version switched", first .. ", " .. second) end
 end
 
+-- A class the debugger opens again while jdtls is still answering is asked
+-- for once, and the second caller has its text.
+do
+  ran = ran + 1
+  local asked, second = 0, nil
+  local buf = vim.api.nvim_create_buf(false, true)
+  package.loaded.jdtls = { settings = { jdt_uri_timeout_ms = 2000 }, open_classfile = function(b)
+    asked = asked + 1
+    local answered = false
+    vim.defer_fn(function()
+      vim.api.nvim_buf_set_lines(b, 0, -1, false, { "class A {}" })
+      vim.bo[b].modifiable, answered = false, true
+    end, 60)
+    vim.wait(2000, function() return answered end, 5)
+  end }
+  require("noethervim.lib.java.server").read_once()
+  local open = require("jdtls").open_classfile
+  vim.defer_fn(function()
+    open(buf, "jdt://a")
+    second = vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+  end, 10)
+  open(buf, "jdt://a")
+  vim.wait(500, function() return second ~= nil end, 5)
+  package.loaded.jdtls = nil
+  if asked ~= 1 or second ~= "class A {}" then fail("a class read twice", asked .. ", " .. tostring(second)) end
+end
+
 -- The major version of Java, asked for without waiting.
 for _, case in ipairs({ { 'openjdk version "27.0.1" 2026-10-21', 27 }, { 'java version "1.8.0_392"', 8 }, { "no such thing", nil } }) do
   ran = ran + 1

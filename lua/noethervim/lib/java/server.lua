@@ -157,4 +157,25 @@ function M.watch(config)
     end
 end
 
+--- Read each class of a library once. The debugger opens the class it stops
+--- in, and a second stop while jdtls is still answering asked for it again;
+--- the second answer then failed on a buffer the first had made read-only.
+function M.read_once()
+  local jdtls = require("jdtls")
+  local open = jdtls.open_classfile
+  local reading = {} ---@type table<integer, true>
+  jdtls.open_classfile = function(buf, name)
+    local function read() return vim.api.nvim_buf_is_valid(buf) and not vim.bo[buf].modifiable end
+    if reading[buf] then
+      -- Never answered: the next time asks again.
+      if not vim.wait(jdtls.settings.jdt_uri_timeout_ms, read) then reading[buf] = nil end
+      return
+    end
+    reading[buf] = true
+    local ok, err = pcall(open, buf, name)
+    if not ok or read() then reading[buf] = nil end
+    if not ok then error(err, 0) end
+  end
+end
+
 return M

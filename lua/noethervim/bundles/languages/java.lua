@@ -117,6 +117,7 @@ return {
 			if require("lazy.core.config").plugins["nvim-dap"] then
 				require("noethervim.util.mason_install").ensure({ "java-debug-adapter", "java-test" })
 			end
+			server.read_once()
 			server.on_install(function()
 				for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
 					if vim.api.nvim_buf_is_loaded(bufnr) then vim.api.nvim_buf_call(bufnr, function() start(bufnr) end) end
