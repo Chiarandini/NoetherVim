@@ -40,6 +40,8 @@ local function progress(client)
   end
 
   client.listeners.run = function(adapter, _, ids)
+    local tests = require("noethervim.language.tests")
+    tests.round = tests.round + 1
     local run = running[adapter] or { runs = 0, all = {}, ended = {} }
     running[adapter] = run
     run.runs = run.runs + 1

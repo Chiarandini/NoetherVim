@@ -4,6 +4,10 @@
 
 local M = {}
 
+--- Counts the runs neotest starts. It asks an adapter about a directory and
+--- then about each file below it: one run, for which one build is enough.
+M.round = 0
+
 --- For a key about one test, where the project only runs them all.
 ---@param plan noethervim.RunPlan  a language's `tests_command`
 ---@param debug? boolean

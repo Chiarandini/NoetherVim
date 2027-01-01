@@ -120,6 +120,7 @@ function M.adapter()
   local ctest = require("neotest-ctest.ctest")
   local new = ctest.new
   local dir ---@type string?
+  local built ---@type { round: integer, root: string? }?  what `dir` was built for
   -- The build directory itself: the plugin takes the first one it finds
   -- with a CTest file, which can be a dependency's.
   ctest.new = function(self, cwd)
@@ -128,7 +129,11 @@ function M.adapter()
     return session
   end
   return require("noethervim.language.tests").before(adapter, function(args)
-    dir = build(args.tree:data().path)
+    local path = args.tree:data().path
+    local round, root = require("noethervim.language.tests").round, require("noethervim.language.c").cmake_root(path)
+    if built and built.round == round and built.root == root then return dir ~= nil end
+    dir = build(path)
+    built = { round = round, root = root }
     return dir ~= nil
   end)
 end
