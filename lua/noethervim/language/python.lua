@@ -273,7 +273,7 @@ function M.ready(kind, ctx)
     return ("pytest is not installed in %s: `%s`"):format(vim.fn.fnamemodify(python.env, ":~:."), add), add
   end
   if kind == "debug" and vim.fn.executable("debugpy") ~= 1 and not imports("python3", "debugpy") then
-    local absent, soon = require("noethervim.language.debug").absent("Python", "debugpy")
+    local absent, soon = require("noethervim.language.debugger").absent("Python", "debugpy")
     return absent, nil, soon
   end
 end

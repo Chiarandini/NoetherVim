@@ -85,7 +85,7 @@ return {
 
 			local dap = require("dap")
 
-			require("noethervim.language.debug").codelldb(dap)
+			require("noethervim.lib.shared.debug").codelldb(dap)
 
 			-- Assigned per key, never as a whole table -- the same discipline
 			-- the debug bundle follows, so language bundles don't erase each
@@ -93,7 +93,7 @@ return {
 			--
 			-- The first entry builds and debugs the program <Leader>rf runs.
 			-- The second is for a program built some other way.
-			local native = require("noethervim.language.debug")
+			local native = require("noethervim.lib.shared.debug")
 			for _, ft in ipairs({ "c", "cpp" }) do
 				dap.configurations[ft] = {
 					native.program(dap, { name = "This program", type = "codelldb" }, function(path)

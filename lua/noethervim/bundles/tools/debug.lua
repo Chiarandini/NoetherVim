@@ -457,7 +457,7 @@ local function start(again)
 	local why = require("noethervim.language").ready("debug")
 		or require("noethervim.run").save(vim.api.nvim_get_current_buf())
 	if why then return vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
-	require("noethervim.language.debug").start(require("dap"), again)
+	require("noethervim.lib.shared.debug").start(require("dap"), again)
 end
 
 ---Start, or continue a stopped session.
@@ -769,8 +769,8 @@ return {
 
 			-- Joining a program shows nothing until a breakpoint is reached.
 			dap.listeners.after.attach["noethervim_joined"] = function(session, err)
-				if err or session.parent or not (session.config.name or ""):find("^A program already running") then return end
-				vim.notify(("Joined %s. It stops when the program reaches a breakpoint."):format(session.config.joins or "the program"),
+				if err or session.parent or not session.config.joins then return end
+				vim.notify(("Joined %s. It stops when the program reaches a breakpoint."):format(session.config.joins),
 					vim.log.levels.INFO, { title = "Debugger" })
 			end
 

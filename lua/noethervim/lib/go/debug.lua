@@ -39,23 +39,12 @@ end
 --- module's where that package is a library.
 ---@param dap table
 local function program(dap)
-  return setmetatable({ type = "go", request = "launch", name = "This program" }, { __call = function(self)
-    local run = require("noethervim.run")
-    local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal" }
-    local ctx, err = run.context(0)
-    local function stop(why)
-      if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
-      config.program = dap.ABORT
-      return config
-    end
-    if not ctx then return stop(err) end
-    local plan, why = require("noethervim.language.debug").plan(ctx, "program")
-    if not plan then return stop(why) end
-    config.program, config.cwd = plan.program, plan.cwd
-    local args = ctx.given(plan.takes)
-    if args ~= "" then config.args = run.words(args, plan.cwd) end
-    return config
-  end })
+  local shared = require("noethervim.lib.shared.debug")
+  return shared.entry(dap, { type = "go", name = "This program", console = "integratedTerminal" }, function(config, ctx)
+    local plan, why = shared.plan(ctx, "program")
+    if not plan then return why end
+    config.program, config.cwd, config.args = plan.program, plan.cwd, shared.args(ctx, plan.takes, plan.cwd)
+  end)
 end
 
 function M.setup()
@@ -68,7 +57,7 @@ function M.setup()
   local kept = {}
   for _, config in ipairs(dap.configurations.go or {}) do
     if names[config.name] then
-      kept[#kept + 1] = vim.tbl_extend("force", config, { name = names[config.name],
+      kept[#kept + 1] = vim.tbl_extend("force", config, { name = names[config.name], joins = config.request == "attach" and "the program" or nil,
         program = config.mode == "test" and "${fileDirname}" or config.program })
     elseif not stock[config.name] then
       kept[#kept + 1] = config

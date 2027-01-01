@@ -175,9 +175,9 @@ function M.ready(kind, buf)
     if why then return why, cmd, soon end
   end
   if kind == "debug" and lang.debugger then
-    local absent, soon = require("noethervim.language.debug").absent(lang.name, lang.debugger.package, lang.debugger.exe)
+    local absent, soon = require("noethervim.language.debugger").absent(lang.name, lang.debugger.package, lang.debugger.exe)
     if absent then return absent, nil, soon end
-    local blocked = require("noethervim.language.debug").blocked()
+    local blocked = require("noethervim.language.debugger").blocked()
     if blocked then return blocked end
   end
 end

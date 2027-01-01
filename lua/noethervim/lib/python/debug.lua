@@ -5,82 +5,58 @@
 
 local M = {}
 
---- The configuration that runs the current file, worked out when it is
---- picked. nvim-dap calls it in a coroutine, so it may wait.
----@param extra table
-local function this_file(extra)
-  return setmetatable(vim.tbl_extend("error", { type = "python", request = "launch" }, extra), { __call = function(self)
-    local dap = require("dap")
-    local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal",
-      args = self.args }
-    local ctx, err = require("noethervim.run").context(0)
-    if not ctx then
-      vim.notify(require("noethervim.util").shown(err --[[@as string]]), vim.log.levels.WARN)
-      config.program = dap.ABORT
-      return config
-    end
+local shared = require("noethervim.lib.shared.debug")
+
+--- The current file, started as <Leader>rf starts it.
+---@param dap table
+---@param name string
+---@param ask? boolean  for arguments, this once
+local function this_file(dap, name, ask)
+  return shared.entry(dap, { type = "python", name = name, own = true, console = "integratedTerminal" }, function(config, ctx)
+    local python = require("noethervim.language.python")
     ---@type { python: noethervim.Python, module?: string, cwd: string, error?: string }
-    local how = require("noethervim.run").await(function(done)
-      require("noethervim.language.python").launch(ctx, done)
-    end)
+    local how = require("noethervim.run").await(function(done) python.launch(ctx, done) end)
+    if how.error then return how.error end
     config.pythonPath, config.cwd = how.python.exe, how.cwd
-    local script = not how.error and require("noethervim.language.python").script_of(ctx, how) or nil
-    if how.error then
-      vim.notify(require("noethervim.util").shown(how.error), vim.log.levels.WARN)
-      config.program = dap.ABORT
-    elseif script then
-      config.program = script
-    elseif how.module then
-      config.module = how.module
+    local script = python.script_of(ctx, how)
+    if script or not how.module then
+      config.program = script or ctx.path
     else
-      config.program = ctx.path
+      config.module = how.module
     end
-    local given = ctx.given(script and vim.fs.basename(script) or ctx.itself)
-    if config.args == nil and given ~= "" then config.args = require("noethervim.run").words(given, how.cwd) end
-    return config
-  end })
+    if ask then
+      config.args = require("noethervim.run").words(vim.fn.input("Arguments: "))
+    else
+      config.args = shared.args(ctx, script and vim.fs.basename(script) or ctx.itself, how.cwd)
+    end
+  end)
 end
 
 --- What <Leader>rp runs, for a breakpoint in a module that is not the program.
-local function the_project()
-  return setmetatable({ type = "python", request = "launch", name = "The project" }, { __call = function(self)
-    local dap, run = require("dap"), require("noethervim.run")
-    local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal" }
-    local function stop(why)
-      if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
-      config.program = dap.ABORT
-      return config
-    end
-    local ctx, err = run.context(0)
-    if not ctx then return stop(err) end
-    local plan = run.await(function(done) run.resolve("project", 0, done) end) ---@type noethervim.RunPlan
-    if plan.choose then
-      local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
-      if not picked then return stop() end
-      plan = picked.plan
-    end
+---@param dap table
+local function the_project(dap)
+  return shared.entry(dap, { type = "python", name = "The project", console = "integratedTerminal" }, function(config, ctx)
+    local run = require("noethervim.run")
+    local plan = run.chosen(ctx, run.await(function(done) run.resolve("project", 0, done) end))
+    if not plan then return false end
     if not plan.debug then
-      return stop(plan.error or "The project's command is not one the Python debugger can start. \"This file\" debugs the file you are in.")
+      return plan.error or "The project's command is not one the Python debugger can start. \"This file\" debugs the file you are in."
     end
     config.program, config.module, config.cwd = plan.debug.program, plan.debug.module, plan.cwd
     config.pythonPath = require("noethervim.project").python(ctx.path).exe
-    local given = ctx.given(plan.takes)
-    config.args = vim.list_extend(vim.list_slice(plan.debug.args or {}), run.words(given, plan.cwd))
-    return config
-  end })
+    config.args = vim.list_extend(vim.list_slice(plan.debug.args or {}), shared.args(ctx, plan.takes, plan.cwd) or {})
+  end)
 end
 
 function M.setup()
   local dap = require("dap")
   dap.configurations.python = vim.list_extend(dap.configurations.python or {}, {
-    this_file({ name = "This file" }),
-    the_project(),
-    this_file({ name = "This file, asking for arguments", args = function()
-      return require("noethervim.run").words(vim.fn.input("Arguments: "))
-    end }),
+    this_file(dap, "This file"),
+    the_project(dap),
+    this_file(dap, "This file, asking for arguments", true),
     { type = "python", request = "launch", name = "The examples in this file's docstrings (doctest)",
       module = "doctest", args = { "-v", "${file}" }, console = "integratedTerminal" },
-    { type = "python", request = "attach", name = "A program already running under debugpy",
+    { type = "python", request = "attach", name = "A program already running under debugpy", joins = "the program",
       connect = function()
         local host = vim.fn.input("Host: ", "127.0.0.1")
         return { host = host, port = tonumber(vim.fn.input("Port: ", "5678")) }

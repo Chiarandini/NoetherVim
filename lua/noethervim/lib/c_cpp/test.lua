@@ -28,7 +28,7 @@ local function build(path)
   done()
   nio.scheduler()
   if out.code ~= 0 then
-    require("noethervim.language.debug").show_errors(out, answer.dir, "Build for the tests")
+    require("noethervim.lib.shared.debug").show_errors(out, answer.dir, "Build for the tests")
     return say("Build failed, no tests ran. Press `]q` / `[q` to navigate errors.")
   end
   if not vim.uv.fs_stat(answer.dir .. "/CTestTestfile.cmake") then
@@ -128,9 +128,9 @@ function M.adapter()
     session._test_dir = dir or session._test_dir
     return session
   end
-  return require("noethervim.language.tests").before(adapter, function(args)
+  return require("noethervim.lib.shared.tests").before(adapter, function(args)
     local path = args.tree:data().path
-    local round, root = require("noethervim.language.tests").round, require("noethervim.language.c").cmake_root(path)
+    local round, root = require("noethervim.lib.shared.tests").round, require("noethervim.language.c").cmake_root(path)
     if built and built.round == round and built.root == root then return dir ~= nil end
     dir = build(path)
     built = { round = round, root = root }

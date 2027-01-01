@@ -501,6 +501,17 @@ function M.start(kind, launch)
   end, 400)
 end
 
+--- The program of `plan`, from a coroutine: the reader is asked where there
+--- are several. nil when nothing was picked.
+---@param ctx noethervim.RunContext
+---@param plan noethervim.RunPlan
+---@return noethervim.RunPlan?
+function M.chosen(ctx, plan)
+  if not plan.choose then return plan end
+  local picked = M.await(function(done) M.pick(ctx, plan.choose, done) end)
+  return picked and picked.plan or nil
+end
+
 --- Choose again which program of the project runs, and run it.
 ---@param launch fun(run: noethervim.Run)
 function M.which(launch)

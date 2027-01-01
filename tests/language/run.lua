@@ -912,6 +912,27 @@ do
   if not vim.deep_equal(counts, { 0, 0, 0, 1, 1, 1, 1 }) then fail("a step out of main()", vim.inspect(counts)) end
 end
 
+-- What a debug entry does with the answer of its `fill`.
+do
+  local dap, said, notify = { ABORT = {} }, {}, vim.notify
+  vim.notify = function(text) said[#said + 1] = text end
+  write(tmp .. "/entry/a.lua", "")
+  vim.cmd.edit(tmp .. "/entry/a.lua")
+  vim.bo.filetype = "lua"
+  for _, case in ipairs({ { "why not", true, 1 }, { false, true, 0 }, { nil, false, 0 } }) do
+    ran, said = ran + 1, {}
+    local entry = require("noethervim.lib.shared.debug").entry(dap, { name = "x", type = "t", own = true }, function(config)
+      config.cwd = "/"
+      return case[1]
+    end)
+    local config = entry()
+    if (config.program == dap.ABORT) ~= case[2] or #said ~= case[3] or config.own or config.cwd ~= "/" or config.request ~= "launch"
+      or entry.cwd then fail("debug entry", vim.inspect({ case, config, said })) end
+  end
+  vim.notify = notify
+  vim.cmd.bwipeout()
+end
+
 -- Work in progress: the latest that has something to say is shown.
 do
   ran = ran + 1

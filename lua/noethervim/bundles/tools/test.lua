@@ -56,7 +56,7 @@ local function test(fn, kind)
 		local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
 		if own and kind == "all" then return launch(own) end
 		if own then
-			return vim.notify(require("noethervim.util").shown(require("noethervim.language.tests").only_all(own, debug)),
+			return vim.notify(require("noethervim.util").shown(require("noethervim.lib.shared.tests").only_all(own, debug)),
 				vim.log.levels.WARN, { title = "Tests" })
 		end
 		--- A first run reads the project's files before it starts any test.

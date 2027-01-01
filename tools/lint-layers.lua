@@ -28,6 +28,9 @@
 -- R3   Core names no bundle module: core works the same with none enabled.
 -- R4   lib/<unit>/ is required only from that unit (core/*/<unit>.lua or
 --      bundles/*/<unit>.lua, underscores for hyphens) and lib/<unit>/ itself.
+--      lib/shared/ is for what several bundles do with one plugin: any bundle
+--      and any lib/ may require it. The runtime may not, so that no plugin
+--      is driven from there.
 -- R10  Unit names (file names under core/ and bundles/) are unique across
 --      both trees: a user's lua/plugins/<name>.lua names one unit.
 -- TEX  No code outside the latex bundle (bundles/languages/latex.lua and
@@ -187,10 +190,10 @@ for _, rel in ipairs(files()) do
       elseif is_unit then
         hit(rel, i, "R2", mod .. ": units cooperate through host fragments and seams, not each other's files")
       end
-      if where == "core" and sub and vim.startswith(sub, "bundles.") then
+      if where == "core" and sub and (vim.startswith(sub, "bundles.") or lib_owner == "shared") then
         hit(rel, i, "R3", mod .. ": core works the same with no bundle enabled")
       end
-      if lib_owner and not vim.startswith(rel, "lib/" .. lib_owner .. "/")
+      if lib_owner and lib_owner ~= "shared" and not vim.startswith(rel, "lib/" .. lib_owner .. "/")
         and not ((where == "core" or where == "bundle") and unit == lib_owner) then
         hit(rel, i, "R4", mod .. ": lib/" .. lib_owner .. "/ belongs to the " .. lib_owner .. " unit")
       end

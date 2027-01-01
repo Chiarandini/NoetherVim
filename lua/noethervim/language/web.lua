@@ -215,7 +215,7 @@ function M.ready(kind, ctx)
   end
   if vim.fn.executable("node") ~= 1 then return "Node is not installed, or not on your PATH: " .. M.install.link end
   if kind == "debug" then
-    local absent, soon = require("noethervim.language.debug").absent(M.name, "js-debug-adapter")
+    local absent, soon = require("noethervim.language.debugger").absent(M.name, "js-debug-adapter")
     return absent, nil, soon
   end
   local root = M.root(ctx.path)

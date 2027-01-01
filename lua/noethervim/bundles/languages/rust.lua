@@ -151,9 +151,9 @@ return {
 			table.insert(opts.mason_install, "codelldb")
 
 			local dap = require("dap")
-			require("noethervim.language.debug").codelldb(dap)
+			require("noethervim.lib.shared.debug").codelldb(dap)
 			dap.configurations.rust = vim.list_extend(dap.configurations.rust or {}, {
-				require("noethervim.language.debug").program(dap, { name = "This program", type = "codelldb",
+				require("noethervim.lib.shared.debug").program(dap, { name = "This program", type = "codelldb",
 					sourceLanguages = { "rust" } }),
 			})
 		end,

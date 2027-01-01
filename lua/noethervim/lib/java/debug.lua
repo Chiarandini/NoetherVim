@@ -51,7 +51,7 @@ function M.setup()
       vim.notify(require("noethervim.util").shown("No class with a main method was found. In a test, press `<Leader>td`."),
         vim.log.levels.WARN, { title = "Debugger" })
     end
-    entries[#entries + 1] = { type = "java", request = "attach", name = "A program already running (started with -agentlib:jdwp)",
+    entries[#entries + 1] = { type = "java", request = "attach", name = "A program already running (started with -agentlib:jdwp)", joins = "the program",
       hostName = function() return vim.fn.input("Host: ", "127.0.0.1") end,
       port = function() return tonumber(vim.fn.input("Port: ", "5005")) end }
     return entries

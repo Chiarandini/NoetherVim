@@ -40,7 +40,7 @@ local function progress(client)
   end
 
   client.listeners.run = function(adapter, _, ids)
-    local tests = require("noethervim.language.tests")
+    local tests = require("noethervim.lib.shared.tests")
     tests.round = tests.round + 1
     local run = running[adapter] or { runs = 0, all = {}, ended = {} }
     running[adapter] = run
@@ -118,7 +118,7 @@ function M.consumer(client)
           local lang = ctx and require("noethervim.language").get(ctx.ft)
           local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
           if own then
-            return vim.notify(require("noethervim.util").shown(require("noethervim.language.tests").only_all(own)),
+            return vim.notify(require("noethervim.util").shown(require("noethervim.lib.shared.tests").only_all(own)),
               vim.log.levels.INFO, { title = "Tests" })
           end
           if ctx and lang and lang.plain_tests then

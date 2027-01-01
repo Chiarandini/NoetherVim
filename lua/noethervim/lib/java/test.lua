@@ -173,7 +173,7 @@ function M.adapter()
   end
 
   by_module(adapter)
-  return require("noethervim.language.tests").before(adapter, function(args)
+  return require("noethervim.lib.shared.tests").before(adapter, function(args)
     return runner() and compiled(args.tree:data().path, modules(args.tree))
   end)
 end

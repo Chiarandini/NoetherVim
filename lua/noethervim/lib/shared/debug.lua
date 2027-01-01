@@ -6,18 +6,6 @@
 
 local M = {}
 
---- macOS with Developer Mode off: the system refuses debuggers, each of
---- which then fails in words of its own, or in none. nil when it is on.
----@return string?
-function M.blocked()
-  if vim.fn.has("mac") ~= 1 or M._allowed then return nil end
-  local ok, r = pcall(function() return vim.system({ "DevToolsSecurity", "-status" }, { text = true }):wait(2000) end)
-  if ok and (r.stdout or ""):find("disabled", 1, true) then
-    return "Debugging on macOS needs Developer Mode: `sudo DevToolsSecurity -enable`"
-  end
-  M._allowed = true
-end
-
 --- The errors of a build, in the quickfix list.
 ---@param out vim.SystemCompleted
 ---@param cwd string
@@ -45,26 +33,6 @@ function M.show_errors(out, cwd, title)
     if back ~= "" then vim.fn.chdir(back) end
   end
   vim.cmd("botright copen | wincmd p")
-end
-
---- Why the debugger of a language is not there, when it is not. Asking gets
---- the installation going where nothing has yet.
----@param name string  the language
----@param package string  Mason's name for it
----@param program? string  its executable, when that has another name
----@return string? why, boolean? soon  whether it is on its way
-function M.absent(name, package, program)
-  if vim.fn.executable(program or package) == 1 then return nil end
-  local mason = require("noethervim.util.mason_install")
-  local what = ("%s, the debugger for %s, is"):format(package, name)
-  if vim.g.noethervim_auto_install == false then
-    return ("%s not installed: `:MasonInstall %s`"):format(what, package), false
-  end
-  if not mason.installing(package) then mason.ensure({ package }) end
-  if require("noethervim.util.notice").seen("install-failed:" .. package) then
-    return ("%s not installed: the last try failed (`:MasonLog` says why)."):format(what), false
-  end
-  return what .. " being installed (`:Mason` shows progress). Try again in a moment.", true
 end
 
 --- Register codelldb, which debugs every compiled language here. Two bundles
@@ -98,76 +66,90 @@ function M.codelldb(dap)
   end
 end
 
+--- An nvim-dap configuration that is worked out when it is picked. nvim-dap
+--- calls it in a coroutine, so `fill` may wait. It adds to the configuration;
+--- what it returns stops the start: why, or false when the reader knows,
+--- having picked nothing.
+---
+--- `base.own` marks an entry that means the file you are in: what was started
+--- is then remembered for that file, and not for the project.
+---@param dap table  the plugin, from the bundle that has it
+---@param base table  `name`, `type` and what else the adapter takes
+---@param fill fun(config: table, ctx: noethervim.RunContext): string|false|nil
+---@return table
+function M.entry(dap, base, fill)
+  return setmetatable(vim.tbl_extend("keep", base, { request = "launch" }), { __call = function(self)
+    local config = {}
+    for k, v in pairs(self) do config[k] = v end
+    config.own = nil
+    local ctx, why = require("noethervim.run").context(0) ---@type noethervim.RunContext?, string|false|nil
+    if ctx then why = fill(config, ctx) end
+    if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
+    if why ~= nil then config.program = dap.ABORT end
+    return config
+  end })
+end
+
+--- The arguments a program is given, as an adapter takes them: nil for none.
+---@param ctx noethervim.RunContext
+---@param program? string  a plan's `takes`
+---@param cwd? string
+---@return string[]?
+function M.args(ctx, program, cwd)
+  local given = ctx.given(program)
+  return given ~= "" and require("noethervim.run").words(given, cwd) or nil
+end
+
 --- What to debug for the current file, from a coroutine: the program
 --- <Leader>rf runs, or for a file that is part of none, like a library's, the
 --- project's. `field` is what such a plan has, `build` or `program`.
 ---@param ctx noethervim.RunContext
 ---@param field "build"|"program"
----@return noethervim.RunPlan? plan, string? why  neither when the reader picked nothing
+---@return noethervim.RunPlan? plan, string|false|nil why  false when the reader picked nothing
 function M.plan(ctx, field)
   local run = require("noethervim.run")
   local first ---@type string?
   for _, kind in ipairs({ "file", "project" }) do
-    local plan = run.await(function(done) run.resolve(kind, 0, done) end) ---@type noethervim.RunPlan
-    if plan.choose then
-      local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
-      if not picked then return nil end
-      plan = picked.plan
-    end
+    local plan = run.chosen(ctx, run.await(function(done) run.resolve(kind, 0, done) end))
+    if not plan then return nil, false end
     if plan[field] then return plan end
     first = first or plan.error
   end
   return nil, first or "Nothing to debug in this file. In a test, press `<Leader>td`."
 end
 
---- An nvim-dap configuration for the program of the current file. nvim-dap
---- calls it, in a coroutine, when it is picked.
+--- The entry that builds the program of the current file, then starts it.
 ---@param dap table  the plugin, from the bundle that has it
----@param config table  `name`, `type` and what else the adapter takes
+---@param base table  `name`, `type` and what else the adapter takes
 ---@param check? fun(path: string): string?  why a program that builds cannot be debugged
 ---@return table
-function M.program(dap, config, check)
-  return setmetatable(vim.tbl_extend("keep", config, { request = "launch" }), { __call = function(self)
-    local run = require("noethervim.run")
-    local result = {}
-    for k, v in pairs(self) do result[k] = v end
-
-    local function stop(why)
-      if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
-      result.program = dap.ABORT
-      return result
-    end
-
-    local ctx, err = run.context(0)
-    if not ctx then return stop(err) end
+function M.program(dap, base, check)
+  return M.entry(dap, base, function(config, ctx)
     local plan, none = M.plan(ctx, "build")
-    if not plan then return stop(none) end
+    if not plan then return none end
     local why = check and check(ctx.path)
-    if why then return stop(why) end
+    if why then return why end
 
     local built = require("noethervim.statusline.busy").start("building")
-    local out = run.await(function(done)
+    local out = require("noethervim.run").await(function(done)
       vim.system({ vim.o.shell, vim.o.shellcmdflag, plan.build }, { cwd = plan.cwd, text = true }, vim.schedule_wrap(done))
     end) ---@type vim.SystemCompleted
     built()
     if out.code ~= 0 then
       M.show_errors(out, plan.cwd --[[@as string]])
-      return stop("Build failed. Press `]q` / `[q` to navigate errors.")
+      return "Build failed. Press `]q` / `[q` to navigate errors."
     end
-    local program = plan.program
+    local program, err = plan.program, nil
     if type(program) == "function" then
       program, err = program(out.stdout or "")
-      if not program then return stop(err) end
+      if not program then return err or false end
     end
-    result.program, result.cwd = program, plan.cwd
-    local args = ctx.given(plan.takes)
-    if args ~= "" then result.args = run.words(args, plan.cwd) end
-    return result
-  end })
+    config.program, config.cwd, config.args = program, plan.cwd, M.args(ctx, plan.takes, plan.cwd)
+  end)
 end
 
---- What was started, the latest first. "This file" is remembered for the file
---- it was: in another one it would start another program. Anything else is the
+--- What was started, the latest first. An entry's `own` is remembered for the
+--- file it was: in another one it would start another program. Anything else is the
 --- whole project's.
 local started = {} ---@type { name: string, where: string }[]
 
@@ -211,8 +193,7 @@ function M.start(dap, again)
 
     vim.ui.select(configs, { prompt = "Debug what?", format_item = function(c) return c.name end }, function(config)
       if not config then return end
-      local own = config.name:lower():find("this file", 1, true) ~= nil
-      local where = own and ctx.path or root
+      local where = config.own and ctx.path or root
       -- Picked in this file, so it is what this file means from now on.
       started = vim.tbl_filter(function(s)
         return s.where ~= ctx.path and not (s.where == where and s.name == config.name)

@@ -4,24 +4,12 @@ local M = {}
 
 M.SKIP = { "<node_internals>/**", "**/node_modules/**" }
 
---- An entry worked out when it is picked. `fill` adds to the configuration,
---- or answers why it cannot.
 ---@param dap table
 ---@param base table
----@param fill fun(config: table, ctx: noethervim.RunContext): string?
+---@param fill fun(config: table, ctx: noethervim.RunContext): string|false|nil
 local function entry(dap, base, fill)
-  return setmetatable(vim.tbl_extend("keep", base, { type = "pwa-node", request = "launch" }), { __call = function(self)
-    local config = {}
-    for k, v in pairs(self) do config[k] = v end
-    config.sourceMaps, config.skipFiles = true, M.SKIP
-    local ctx, why = require("noethervim.run").context(0)
-    if ctx then why = fill(config, ctx) end
-    if why then
-      vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" })
-      config.program = dap.ABORT
-    end
-    return config
-  end })
+  return require("noethervim.lib.shared.debug").entry(dap,
+    vim.tbl_extend("keep", base, { type = "pwa-node", sourceMaps = true, skipFiles = M.SKIP }), fill)
 end
 
 --- A browser js-debug can drive: any that is Chromium underneath.
@@ -109,7 +97,7 @@ end
 ---@param config table
 ---@param ctx noethervim.RunContext
 ---@param plan? noethervim.RunPlan  how the project starts, when that is known
----@return string? why
+---@return string|false|nil why
 local function page(config, ctx, plan)
   local web, run = require("noethervim.language.web"), require("noethervim.run")
   local exe = browser()
@@ -119,12 +107,8 @@ local function page(config, ctx, plan)
   -- Two projects share the default: another one of yours can be what answers.
   local other = vim.iter(run.served):any(function(cwd, at) return cwd ~= root and at == url end)
   if root and (other or not run.await(function(done) listening(url, done) end)) then
-    plan = plan or run.await(function(done) web.project(ctx, done) end)
-    if plan.choose then
-      local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
-      if not picked then return "Nothing started: no program was chosen." end
-      plan = picked.plan
-    end
+    plan = run.chosen(ctx, plan or run.await(function(done) web.project(ctx, done) end))
+    if not plan then return false end
     if plan.error then return plan.error end
     if not run.serve then return ("Nothing answers at %s. Start the project first."):format(url) end
     local served = run.await(function(done) serve(plan, ctx, done) end)
@@ -169,22 +153,18 @@ function M.entries(dap, ft)
   local list = {}
   -- JSX is compiled by the project: Node cannot start such a file.
   if not ft:find("react$") then
-    list[#list + 1] = entry(dap, { name = "This file", console = "integratedTerminal" }, function(config, ctx)
+    list[#list + 1] = entry(dap, { name = "This file", own = true, console = "integratedTerminal" }, function(config, ctx)
       local node, why = web.runner(ctx)
       if not node then return why end
       config.runtimeExecutable, config.program, config.cwd = node, ctx.path, web.root(ctx.path) or ctx.dir
-      if ctx.args ~= "" then config.args = require("noethervim.run").words(ctx.args, config.cwd) end
+      config.args = require("noethervim.lib.shared.debug").args(ctx, ctx.itself, config.cwd)
     end)
   end
   list[#list + 1] = entry(dap, { name = "The project, by its start or dev script", console = "integratedTerminal" },
     function(config, ctx)
       local run = require("noethervim.run")
-      local plan = run.await(function(done) web.project(ctx, done) end)
-      if plan.choose then
-        local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
-        if not picked then return "Nothing started: no program was chosen." end
-        plan = picked.plan
-      end
+      local plan = run.chosen(ctx, run.await(function(done) web.project(ctx, done) end))
+      if not plan then return false end
       if plan.error then return plan.error end
       -- Vite only serves the files. The program is the page: a breakpoint in
       -- it is never reached in Vite itself.
@@ -213,7 +193,7 @@ function M.entries(dap, ft)
         one = run.await(function(done)
           vim.ui.select(found, { prompt = "Which program?", format_item = function(p) return ("%s (port %d)"):format(p.title, p.port) end }, done)
         end)
-        if not one then return "Nothing started: no program was chosen." end
+        if not one then return false end
       end
       config.joins = one.title
       config.port, config.cwd = one.port, web.root(ctx.path) or ctx.dir
