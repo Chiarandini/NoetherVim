@@ -74,6 +74,8 @@ return {
 			-- so the server fails to start and nothing looks missing.
 			["rust.analyzer"] = function()
 				vim.api.nvim_create_autocmd("FileType", { pattern = "rust", once = true, callback = function()
+					-- Nothing on PATH at all: the bundle's own notice says it.
+					if vim.fn.executable("rust-analyzer") ~= 1 then return end
 					local rust = require("noethervim.language.rust")
 					rust.analyzer(function(fine)
 						if not fine then vim.notify(rust.ANALYZER, vim.log.levels.WARN) end

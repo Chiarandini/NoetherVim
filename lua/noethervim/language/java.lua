@@ -152,6 +152,10 @@ function M.file(ctx, done)
   if not root then
     return done({ cmd = "java " .. esc(ctx.path) .. (ctx.args ~= "" and " " .. ctx.args or "") })
   end
+  -- Maven and Gradle would say so in words of their own.
+  if vim.fn.executable("java") ~= 1 and not (vim.env.JAVA_HOME and vim.uv.fs_stat(vim.env.JAVA_HOME)) then
+    return done({ error = "There is no JDK on PATH: " .. M.install.link })
+  end
   local class, pom = M.class_of(ctx.path, text), project.exists(root, "pom.xml")
   if ctx.path:find("/src/test/", 1, true) then
     local cmd, err

@@ -124,6 +124,11 @@ local function ready(kind, buf)
   local leader = vim.g.mapleader
   local check = { id = kind == "test" and "tests" or "debug", state = "ok", text = "ready",
     key = kind == "test" and leader .. "tt" or leader .. "db, then <F5>" }
+  -- On in init.lua and not there: the first start had no connection.
+  local plugin = require("lazy.core.config").plugins[kind == "test" and "neotest" or "nvim-dap"]
+  if plugin and not plugin._.installed then
+    return { id = check.id, state = "missing", text = "its plugins are not installed: :Lazy install fetches them" }
+  end
   local why, cmd = language.ready(kind, buf)
   if why then check.state, check.text, check.cmd, check.key = "missing", why, cmd, nil end
   return check
@@ -149,7 +154,7 @@ function M.file(buf, lang, update)
   end
   local place = lang.place(ctx.path)
   add(place)
-  if lang.library and not place.outside then
+  if lang.library and place.state == "ok" then
     add({ id = "add library", state = "note", text = lang.library(ctx.path) })
   end
   add(server(buf, lang))
