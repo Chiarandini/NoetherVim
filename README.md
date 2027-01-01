@@ -250,6 +250,7 @@ with the [onboarding guide for mathematicians](docs/onboarding/mathematicians.md
 | Problems with your setup | `:checkhealth noethervim` |
 | Every `:NoetherVim` subcommand | `:NoetherVim` |
 | Enabling bundles, adding plugins, overriding defaults | [Configuration](docs/configuration.md) |
+| Running, testing and debugging code, per language | [Programming languages](docs/languages/README.md) |
 | What each key prefix is for | [Keybinding philosophy](docs/keybindings.md) |
 | The full reference | `:help noethervim`, or [on the web](https://nathanaelsrawley.com/noethervim/reference/) |
 

@@ -3,8 +3,8 @@
 --   nvim --headless -l tools/gen-docs.lua
 --
 -- Writes docs-site/src/content/docs/guides/bundles.md and fills the
--- BEGIN/END GENERATED marker blocks in README.md. Both are committed; CI
--- reruns this and fails on a diff.
+-- BEGIN/END GENERATED marker blocks in README.md and docs/languages/. All
+-- are committed; CI reruns this and fails on a diff.
 --
 -- Reads every bundle's `@bundle` / `@desc` / `@requires` annotation through
 -- util.bundle_meta -- the same parser :checkhealth uses -- so the site, the
@@ -182,33 +182,70 @@ local BLOCKS = {
   ['bundle-table'] = bundle_table(),
 }
 
-local readme_path = root .. '/README.md'
-local readme = table.concat(vim.fn.readfile(readme_path), '\n')
-local replaced = 0
-
 --- Escape Lua pattern magic so a literal string can be matched.
 local function lit(s)
   return (s:gsub('[%^%$%(%)%%%.%[%]%*%+%-%?]', '%%%0'))
 end
 
-for name, body in pairs(BLOCKS) do
-  local open_tag = ('<!-- BEGIN GENERATED: %s -->'):format(name)
-  local close_tag = ('<!-- END GENERATED: %s -->'):format(name)
-  -- `.-` spans newlines in Lua patterns, and must also match the empty case
-  -- where the two markers sit on consecutive lines.
-  local pattern = '(' .. lit(open_tag) .. ').-(' .. lit(close_tag) .. ')'
-  local new, n = readme:gsub(pattern, function(o, c)
-    return o .. '\n' .. body .. '\n' .. c
-  end)
-  if n > 0 then
-    readme = new
-    replaced = replaced + 1
-  else
-    io.stderr:write(('README.md: no marker block for "%s"\n'):format(name))
+--- Fill the marker blocks of a file; each of `blocks` has to be there.
+---@param rel string
+---@param blocks table<string, string>
+---@return integer replaced
+local function fill(rel, blocks)
+  local path, replaced = root .. '/' .. rel, 0
+  local text = table.concat(vim.fn.readfile(path), '\n')
+  for name, body in pairs(blocks) do
+    local open_tag = ('<!-- BEGIN GENERATED: %s -->'):format(name)
+    local close_tag = ('<!-- END GENERATED: %s -->'):format(name)
+    -- `.-` spans newlines in Lua patterns, and must also match the empty case
+    -- where the two markers sit on consecutive lines.
+    local pattern = '(' .. lit(open_tag) .. ').-(' .. lit(close_tag) .. ')'
+    local new, n = text:gsub(pattern, function(o, c)
+      return o .. '\n' .. body .. '\n' .. c
+    end)
+    if n > 0 then
+      text = new
+      replaced = replaced + 1
+    else
+      io.stderr:write(('%s: no marker block for "%s"\n'):format(rel, name))
+    end
   end
+  write(path, text .. '\n')
+  return replaced
 end
 
-write(readme_path, readme .. '\n')
+local replaced = fill('README.md', BLOCKS)
+
+-- ── The language pages ───────────────────────────────────────────────
+-- The commands and links that `:NoetherVim language` shows, from the same
+-- tables, and one table of keys on every page.
+local LANGUAGE_KEYS = table.concat({
+  '| Key | |',
+  '|---|---|',
+  '| `<Leader>rf` | run the file |',
+  '| `<Leader>rp` | run the project |',
+  '| `<Leader>ra` | set the arguments the program is given |',
+  '| `<Leader>ff` | format |',
+  '| `<Leader>tt` | run the test under the cursor; `<Leader>to` shows its output |',
+  '| `<Leader>ta` | run every test |',
+  '| `<Leader>td` | debug the test under the cursor |',
+  '| `<Leader>db` | breakpoint on or off |',
+  '| `<F5>` | start the debugger, and continue |',
+  '| `<F10>`, `<F11>` | step over, step into |',
+}, '\n')
+local PAGES = { python = 'python', rust = 'rust', go = 'go', ['c-cpp'] = 'c', java = 'java', web = 'web' }
+fill('docs/languages/README.md', { ['language-keys'] = LANGUAGE_KEYS })
+for name, module in pairs(PAGES) do
+  local lang = require('noethervim.language.' .. module)
+  local commands, learn = {}, {}
+  for _, c in ipairs(lang.commands) do commands[#commands + 1] = ('- `%s`: %s'):format(c[1], c[2]) end
+  for _, l in ipairs(lang.learn) do learn[#learn + 1] = ('- [%s](%s)'):format(l[1], l[2]) end
+  fill('docs/languages/' .. name .. '.md', {
+    ['language-keys'] = LANGUAGE_KEYS,
+    [name .. '-commands'] = table.concat(commands, '\n'),
+    [name .. '-learn'] = table.concat(learn, '\n'),
+  })
+end
 
 -- The vimdoc's bundle count, which drifted to 37 while there were 39.
 --

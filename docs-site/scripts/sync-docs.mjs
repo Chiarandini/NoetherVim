@@ -67,6 +67,17 @@ const FILES = [
     description: 'A worked LaTeX setup the distribution does not impose, and which snippets expect it.',
     sidebar: 6,
   },
+  ...[
+    ['README', 'index', 'Programming languages', 'Running, testing and debugging code, and what is missing for it.'],
+    ['python', 'python', 'Python', 'Environments, running, pytest and the debugger.'],
+    ['rust', 'rust', 'Rust', 'Cargo, rust-analyzer, tests and the debugger.'],
+    ['go', 'go', 'Go', 'Modules, running, tests and the debugger.'],
+    ['c-cpp', 'c-cpp', 'C and C++', 'Single files, CMake, CTest and the debugger.'],
+    ['java', 'java', 'Java', 'Maven and Gradle, JUnit and the debugger.'],
+    ['web', 'web', 'JavaScript, TypeScript and the web', 'Node, Vite, Vitest and Jest, and debugging in the browser.'],
+  ].map(([src, dest, title, description], i) => ({
+    src: `docs/languages/${src}.md`, dest: `languages/${dest}.md`, title, description, sidebar: i,
+  })),
 ];
 
 // Sections sliced out of README.md by heading. A slice runs to the next
@@ -118,6 +129,9 @@ const LINKS = [
   [/\]\(\.\.\/latex-setup\.md(#[a-z0-9-]*)?\)/g, '](/noethervim/guides/latex-setup/)'],
   [/\]\(docs\/latex-setup\.md(#[a-z0-9-]*)?\)/g, '](/noethervim/guides/latex-setup/)'],
   [/\]\((?:docs\/)?user-config-examples\.md\)/g, '](/noethervim/guides/recipes/)'],
+  [/\]\((?:docs\/|\.\.\/)?languages\/(?:README\.md)?\)/g, '](/noethervim/languages/)'],
+  [/\]\((?:(?:docs\/|\.\.\/)?languages\/)?(python|rust|go|c-cpp|java|web)\.md\)/g, '](/noethervim/languages/$1/)'],
+  [/\]\(\.\.\/onboarding\/mathematicians\.md\)/g, '](/noethervim/start/mathematicians/)'],
   [/\]\(NEWS\.md\)/g, '](https://github.com/Chiarandini/NoetherVim/blob/main/NEWS.md)'],
   [/\]\(`?docs\/bundles\.md`?(#[a-z-]*)?\)/g, '](/noethervim/guides/bundles/)'],
   [/\]\(#migrating-from-an-existing-config\)/g, '](/noethervim/guides/managing/#migrating-from-an-existing-config)'],
@@ -502,7 +516,7 @@ async function main() {
   // not this script's to manage.
   const FOREIGN = new Set(['guides/bundles.md']);
   const owned = new Set([...FILES, ...SECTIONS].map((f) => f.dest));
-  for (const dir of ['start', 'guides']) {
+  for (const dir of ['start', 'guides', 'languages']) {
     await mkdir(join(out, dir), { recursive: true });
     for (const name of await readdir(join(out, dir))) {
       if (!name.endsWith('.md')) continue;

@@ -50,6 +50,18 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Languages',
+          items: [
+            { label: 'Running, testing, debugging', link: '/languages/' },
+            { label: 'Python', link: '/languages/python/' },
+            { label: 'Rust', link: '/languages/rust/' },
+            { label: 'Go', link: '/languages/go/' },
+            { label: 'C and C++', link: '/languages/c-cpp/' },
+            { label: 'Java', link: '/languages/java/' },
+            { label: 'JavaScript and the web', link: '/languages/web/' },
+          ],
+        },
+        {
           label: 'Guides',
           items: [
             { label: 'Bundles', link: '/guides/bundles/' },
