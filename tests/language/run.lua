@@ -144,6 +144,7 @@ local cases = {
     file = { "go run './cmd/srv'", "@" }, project = { "go run './cmd/srv'", "@" } },
   { "go library file", { ["go.mod"] = "", ["lib/l.go"] = GOLIB, ["cmd/a/m.go"] = GOMAIN, ["cmd/b/m.go"] = GOMAIN }, "lib/l.go",
     file = { "go test -v", "@/lib" }, project = "?a|b" },
+  { "go program in the wrong package", { ["go.mod"] = "", ["hello.go"] = "package gonew\nfunc main() {}\n" }, "hello.go", file = "!`package gonew`" },
   { "go ignored file", { ["go.mod"] = "", ["gen.go"] = "//go:build ignore\n\npackage main\n" }, "gen.go", file = { "go run '@/gen.go'", "@" }, project = { "go test ./...", "@" } },
 
   -- C and C++

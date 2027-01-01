@@ -36,7 +36,16 @@ function M.file(ctx, done)
   if not root or ("\n" .. text):find("\n//go:build ignore") then
     return done({ cmd = "go run " .. esc(ctx.path) .. args(ctx), program = ctx.path })
   end
-  if ctx.path:find("_test%.go$") or package_of(text) ~= "main" then return done({ cmd = "go test -v" }) end
+  local package = package_of(text)
+  if ctx.path:find("_test%.go$") or package ~= "main" then
+    -- Completion offers the folder's name first, and `go test` then calls it
+    -- a success.
+    if package and not ctx.path:find("_test%.go$") and ("\n" .. text):find("\nfunc%s+main%s*%(%s*%)") then
+      return done({ error = ("Only `package main` runs as a program, and this file says `package %s`. "
+        .. "Change that line to `package main`."):format(package) })
+    end
+    return done({ cmd = "go test -v" })
+  end
   -- The package, so that the files beside this one are compiled with it.
   -- From the module's top, where you would type it and where the paths you
   -- give the program begin.
