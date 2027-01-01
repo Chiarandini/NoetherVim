@@ -634,6 +634,17 @@ do
   end
 end
 
+-- gopls is not started without Go: looking for the root asks Go itself.
+do
+  ran = ran + 1
+  local path = vim.env.PATH
+  local with = dofile(root .. "/after/lsp/gopls.lua").root_dir
+  vim.env.PATH = tmp .. "/none"
+  local without = dofile(root .. "/after/lsp/gopls.lua").root_dir
+  vim.env.PATH = path
+  if with ~= nil or type(without) ~= "function" then fail("gopls without Go", vim.inspect({ with, without })) end
+end
+
 -- What a message says of a tool is true now, not when the session began.
 do
   local web, project = require("noethervim.language.web"), require("noethervim.project")
