@@ -188,7 +188,11 @@ end
 ---@return table[]
 function M.adapters()
   local web = require("noethervim.language.web")
-  local adapters = { require("neotest-jest")({ cwd = web.root }), require("neotest-vitest")({ cwd = web.vitest_dir }) }
+  local adapters = { require("neotest-jest")({ cwd = web.root }), require("neotest-vitest")({ cwd = web.vitest_dir,
+    -- The plugin looks in the nearest node_modules only. In a workspace that
+    -- is the cache Vitest itself leaves in the package, and every run after
+    -- the first failed: the command is at the top.
+    vitestCommand = function(path) return require("noethervim.project").node_bin(path, "vitest") or "vitest" end }) }
   adapters[1].is_test_file, adapters[2].is_test_file = is_test_file("jest"), is_test_file("vitest")
   -- Each claims only a package it runs. The plugins claim any package, and
   -- "all the tests here" then went to whichever had looked first: for a
