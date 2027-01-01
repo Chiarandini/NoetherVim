@@ -681,6 +681,14 @@ do
   stub("mise", "echo /two/node")
   later = 6000
   local second = project.tool("node", tmp .. "/now")
+  -- The card names the Node that runs the file, and not the one on PATH.
+  write(tmp .. "/now/node", "#!/bin/sh\necho v22.5.1")
+  vim.uv.fs_chmod(tmp .. "/now/node", 493)
+  stub("mise", "echo " .. tmp .. "/now/node")
+  later = 12000
+  ran = ran + 1
+  local said = require("noethervim.language.web").toolchain(tmp .. "/now/a.ts").text
+  if said ~= "Node 22.5.1" then fail("the card's Node", said) end
   vim.uv.now = now
   os.remove(tmp .. "/bin/mise")
   if first ~= "/one/node" or second ~= "/two/node" then fail("version switched", first .. ", " .. second) end

@@ -237,8 +237,10 @@ function M.project(ctx, done)
     items = vim.tbl_map(function(name) return { label = name, plan = plan(name) } end, names) } })
 end
 
-function M.toolchain()
-  local node = require("noethervim.language").version({ "node", "--version" })
+function M.toolchain(path)
+  -- The Node that runs the file: a version manager may pick another than PATH.
+  local exe = path and project.tool("node", vim.fs.dirname(path)) or "node"
+  local node = require("noethervim.language").version({ exe, "--version" })
   if not node then
     return { id = "toolchain", state = "missing", text = "Node is not installed, or not on your PATH", absent = true, link = M.install.link }
   end
