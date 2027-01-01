@@ -211,10 +211,10 @@ local function missing_tool(cmd, lang)
   local bin = cmd:match("^'([^']+)'") or cmd:match("^(%S+)")
   if vim.fn.executable(bin) == 1 then return nil end
   if lang and lang.install and lang.install.exe == bin then
-    return ("%s is not installed, or not on your PATH: %s"):format(lang.install.text, lang.install.link)
+    return require("noethervim.language").absent(lang.install.text, lang.install.link)
   end
-  return ("`%s` is not installed, or not on your PATH.%s"):format(bin,
-    lang and lang.install and (" " .. lang.install.text .. ": " .. lang.install.link) or "")
+  return require("noethervim.language").absent("`" .. bin .. "`")
+    .. (lang and lang.install and (". " .. lang.install.text .. ": " .. lang.install.link) or ".")
 end
 
 --- What a language is told about the buffer's file; nil and why when it has
@@ -344,7 +344,7 @@ function M.errors(lines, ft, cwd, root)
       if vim.trim(item.text or "") == "" then item.text = vim.trim(said) end
       items[#items + 1] = item
       local own = vim.fs.relpath(root, real)
-      if own and not own:find("node_modules/", 1, true) and not own:find("^%.venv/") and (lang.error_last or not first) then
+      if own and not project.library("/" .. own) and (lang.error_last or not first) then
         first = #items
       end
     end

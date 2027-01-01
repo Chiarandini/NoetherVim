@@ -119,6 +119,14 @@ function M.bundle(ft)
   end
 end
 
+--- The sentence for a tool that is not there.
+---@param name string
+---@param link? string  where to get it
+---@return string
+function M.absent(name, link)
+  return name .. " is not installed, or not on your PATH" .. (link and ": " .. link or "")
+end
+
 --- The first line of what `cmd --version` prints, or nil when it does not
 --- run.
 ---@param cmd string[]

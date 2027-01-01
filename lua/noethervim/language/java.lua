@@ -24,7 +24,7 @@ function M.root(path) return (project.up(path, BUILD)) end
 function M.workspace(path)
   if path == "" then return nil end
   path = vim.fs.abspath(path)
-  local top = project.up(path, { "settings.gradle", "settings.gradle.kts" })
+  local top = project.climb(path, { "settings.gradle", "settings.gradle.kts" })()
   if top then return top end
   local root = M.root(path)
   -- A parent pom sits right above its modules.
@@ -292,16 +292,34 @@ function M.project(ctx, done)
   done({ choose = { prompt = "Run which class?", items = items } })
 end
 
+--- What jdtls needs: 1.63 bundles an Eclipse JDT compiled for Java 25, while
+--- its launcher still only checks for 21. On 21 it starts and never comes up.
+M.JDK = 25
+
+--- The Java that jdtls's launcher picks.
+---@return string
+function M.exe()
+  return vim.env.JAVA_HOME and vim.fs.joinpath(vim.env.JAVA_HOME, "bin", "java") or "java"
+end
+
+--- The major version in what `java -version` prints, which for Java 8 is
+--- "1.8.0_x".
+---@param out string
+---@return integer?
+function M.major(out)
+  return tonumber(out:match('"1%.(%d+)') or out:match('"(%d+)') or out:match("^%a+ 1%.(%d+)") or out:match("^%a+ (%d+)"))
+end
+
 function M.toolchain()
-  local java = require("noethervim.language").version({ "java", "-version" })
+  local java = require("noethervim.language").version({ M.exe(), "-version" })
   if not java then
     return { id = "toolchain", state = "missing", text = "There is no JDK", absent = true, link = M.install.link }
   end
   local version = java:match('"([^"]+)"') or java
-  local major = tonumber(version:match("^1%.(%d+)") or version:match("^%d+"))
+  local major = M.major(java)
   -- What the language server runs on, whatever the project is written for.
-  if major and major < 25 then
-    return { id = "toolchain", state = "missing", text = ("Java %s. The language server needs Java 25 or newer"):format(version), link = M.install.link }
+  if major and major < M.JDK then
+    return { id = "toolchain", state = "missing", text = ("Java %s. The language server needs Java %d or newer"):format(version, M.JDK), link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = "Java " .. version }
 end

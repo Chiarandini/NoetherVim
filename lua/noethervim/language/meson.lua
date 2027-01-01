@@ -7,18 +7,15 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.meson: noethervim.BuildSystem
 local M = { name = "Meson", exe = "meson", link = "https://mesonbuild.com/Getting-meson.html" }
 
-M.MISSING = "This is a Meson project and `meson` is not installed, or not on your PATH: " .. M.link
+M.MISSING = "This is a Meson project. " .. require("noethervim.language").absent("`meson`", M.link)
 
 --- The project's top directory: the one whose meson.build calls project().
 ---@param path string
 ---@return string?
 function M.root(path)
-  local dir = project.up(path, { "meson.build" })
-  while dir do
+  for dir in project.climb(path, { "meson.build" }) do
     local text = "\n" .. (project.read(dir .. "/meson.build") or "")
     if text:find("\n%s*project%s*%(") then return dir end
-    local above = vim.fs.dirname(dir)
-    dir = above ~= dir and project.up(above, { "meson.build" }) or nil
   end
 end
 

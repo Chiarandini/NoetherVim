@@ -34,8 +34,7 @@ end
 ---@param root string
 ---@return string? top, string[] patterns
 local function workspace(root)
-  local dir = root ---@type string?
-  while dir do
+  for dir in project.climb(root, { "package.json", "pnpm-workspace.yaml" }) do
     local yaml, pkg = project.read(dir .. "/pnpm-workspace.yaml"), project.package(dir)
     local patterns = pkg and pkg.workspaces
     if type(patterns) == "table" then patterns = patterns.packages or patterns end
@@ -48,9 +47,6 @@ local function workspace(root)
       end
     end
     if type(patterns) == "table" and #patterns > 0 then return dir, patterns end
-    if project.exists(dir, ".git") then return nil, {} end
-    local above = project.up(vim.fs.dirname(dir), { "package.json", "pnpm-workspace.yaml" })
-    dir = above ~= dir and above or nil
   end
   return nil, {}
 end
@@ -244,7 +240,7 @@ function M.ready(kind, ctx)
     return kind == "test" and "A page has no tests of its own: run them from a test file."
       or "A page is debugged from the script it loads: <F5> there offers \"The page in a browser\"."
   end
-  if vim.fn.executable("node") ~= 1 then return "Node is not installed, or not on your PATH: " .. M.install.link end
+  if vim.fn.executable("node") ~= 1 then return require("noethervim.language").absent("Node", M.install.link) end
   if kind == "debug" then
     local absent, soon = require("noethervim.language.debugger").absent(M.name, "js-debug-adapter")
     return absent, nil, soon
@@ -302,7 +298,7 @@ function M.toolchain(path)
   local exe = path and project.tool("node", vim.fs.dirname(path)) or "node"
   local node = require("noethervim.language").version({ exe, "--version" })
   if not node then
-    return { id = "toolchain", state = "missing", text = "Node is not installed, or not on your PATH", absent = true, link = M.install.link }
+    return { id = "toolchain", state = "missing", text = require("noethervim.language").absent("Node"), absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = "Node " .. node:gsub("^v", "") }
 end

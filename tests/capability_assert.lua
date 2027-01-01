@@ -509,6 +509,12 @@ else
 						and ("project did not build: " .. prep_err)
 						or ("no results within budget; configured: "
 							.. table.concat(names, ", ") .. extra))
+				elseif not vim.iter(ntcfg.adapters):any(function(a)
+					return a.root(vim.fs.dirname(test_path)) == require("noethervim.project").top(test_path, vim.bo[tbuf].filetype)
+				end) then
+					-- "All the tests" asks neotest for the one directory, and
+					-- finds them under the other.
+					record("5 test", "FAIL", "the adapter's root is not the project NoetherVim finds")
 				elseif counts.passed >= 1 and counts.failed >= 1 then
 					record("5 test", "PASS", ("%d passed, %d failed of %d")
 						:format(counts.passed, counts.failed, counts.total))

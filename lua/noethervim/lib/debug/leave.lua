@@ -5,8 +5,6 @@
 
 local M = {}
 
-local NOT_YOURS = { "/node_modules/", "/site-packages/", "/.cargo/registry/", "/go/pkg/mod/" }
-
 --- Whether one of `frames` is in a file below one of `dirs`.
 ---@param frames table[]  dap.StackFrame[]
 ---@param dirs string[]
@@ -14,8 +12,7 @@ local NOT_YOURS = { "/node_modules/", "/site-packages/", "/.cargo/registry/", "/
 local function yours(frames, dirs)
   for _, frame in ipairs(frames) do
     local path = vim.fs.normalize((frame.source or {}).path or "")
-    local other = vim.iter(NOT_YOURS):any(function(part) return path:find(part, 1, true) ~= nil end)
-    if not other and vim.iter(dirs):any(function(dir) return vim.startswith(path, dir .. "/") end) then return true end
+    if not require("noethervim.project").library(path) and vim.iter(dirs):any(function(dir) return vim.startswith(path, dir .. "/") end) then return true end
   end
   return false
 end

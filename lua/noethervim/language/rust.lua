@@ -21,12 +21,6 @@ function M.top(path)
   return root and (project.workspace(root, "Cargo.toml", "[workspace]"))
 end
 
----@param root string
----@return string?
-local function package_name(root)
-  return ("\n" .. (project.read(root .. "/Cargo.toml") or "")):match("\n%s*%[package%].-\n%s*name%s*=%s*[\"']([^\"']+)")
-end
-
 --- Where Cargo is started for the package at `root`, and how it is told which
 --- package is meant: in a workspace, from its top, where you would type it
 --- and where the paths you give the program begin.
@@ -34,7 +28,7 @@ end
 ---@return string cwd, string option  `` or ` -p name`
 local function place(root)
   local top = project.workspace(root, "Cargo.toml", "[workspace]")
-  local name = package_name(root)
+  local name = project.toml_name(root, "Cargo.toml", "[package]")
   if top == root or not name then return root, "" end
   return top, " -p " .. name
 end
@@ -212,7 +206,7 @@ end
 M.ANALYZER = "rust-analyzer, the Rust language server, is not installed: `rustup component add rust-analyzer`"
 
 function M.ready(kind, ctx)
-  if vim.fn.executable("cargo") ~= 1 then return "Cargo is not installed, or not on your PATH. " .. M.install.text .. ": " .. M.install.link end
+  if vim.fn.executable("cargo") ~= 1 then return require("noethervim.language").absent("Cargo") .. ". " .. M.install.text .. ": " .. M.install.link end
   if not M.root(ctx.path) and kind == "test" then
     return "Rust tests need a project: `cargo init`", "cargo init"
   end
@@ -224,7 +218,7 @@ end
 function M.toolchain()
   local cargo = require("noethervim.language").version({ "cargo", "--version" })
   if not cargo then
-    return { id = "toolchain", state = "missing", text = "Rust is not installed, or not on your PATH",
+    return { id = "toolchain", state = "missing", text = require("noethervim.language").absent("Rust"),
       absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = cargo:match("^cargo [%d.]+") or cargo }
@@ -241,10 +235,10 @@ end
 function M.place(path)
   local root = M.root(path)
   if root then
-    local name = package_name(root)
+    local name = project.toml_name(root, "Cargo.toml", "[package]")
     local top = M.top(path) --[[@as string]]
     return { id = "project", state = "ok", cwd = root, text = name
-      and "the package " .. project.described(name, top ~= root and (package_name(top) or vim.fs.basename(top)) or nil)
+      and "the package " .. project.described(name, top ~= root and (project.toml_name(top, "Cargo.toml", "[package]") or vim.fs.basename(top)) or nil)
       or "the workspace " .. vim.fs.basename(root) }
   end
   return { id = "project", state = "note", outside = true, text = "no project: this file runs by itself, without libraries",

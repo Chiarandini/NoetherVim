@@ -368,7 +368,7 @@ function M.toolchain(path)
   local python = version({ path and project.python(path).exe or "python3", "--version" })
   local has_uv = uv() and version({ "uv", "--version" }) or nil
   if not python and not has_uv then
-    return { id = "toolchain", state = "missing", text = "Python is not installed, or not on your PATH", absent = true, link = M.install.link }
+    return { id = "toolchain", state = "missing", text = require("noethervim.language").absent("Python"), absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = table.concat({ python or "no python3 (uv fetches one)",
     has_uv and has_uv:match("^uv [%d.]+") or nil }, ", ") }

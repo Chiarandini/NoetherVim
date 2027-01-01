@@ -66,7 +66,7 @@ function M.file(ctx, done)
 end
 
 function M.ready(kind, ctx)
-  if vim.fn.executable("go") ~= 1 then return "Go is not installed, or not on your PATH: " .. M.install.link end
+  if vim.fn.executable("go") ~= 1 then return require("noethervim.language").absent("Go", M.install.link) end
   if kind == "test" and not M.root(ctx.path) then
     return "Go tests need a module: `go mod init example.com/name`",
       M.start(ctx.dir).here
@@ -97,7 +97,7 @@ end
 function M.toolchain()
   local go = require("noethervim.language").version({ "go", "version" })
   if not go then
-    return { id = "toolchain", state = "missing", text = "Go is not installed, or not on your PATH", absent = true, link = M.install.link }
+    return { id = "toolchain", state = "missing", text = require("noethervim.language").absent("Go"), absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = (go:gsub("^go version go", "Go "):gsub(" %S+$", "")) }
 end

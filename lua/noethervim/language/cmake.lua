@@ -7,7 +7,7 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.cmake: noethervim.BuildSystem
 local M = { name = "CMake", exe = "cmake", link = "https://cmake.org/download/" }
 
-M.MISSING = "This is a CMake project and `cmake` is not installed, or not on your PATH: " .. M.link
+M.MISSING = "This is a CMake project. " .. require("noethervim.language").absent("`cmake`", M.link)
 
 ---@param ctx noethervim.RunContext
 ---@param takes string
@@ -27,13 +27,9 @@ end
 ---@return string?
 function M.root(path)
   local found
-  local dir = project.up(path, { "CMakeLists.txt" })
-  while dir do
+  for dir in project.climb(path, { "CMakeLists.txt" }) do
     local text = project.read(dir .. "/CMakeLists.txt") or ""
     if ("\n" .. text):lower():find("\n%s*project%s*%(") then found = dir end
-    if project.exists(dir, ".git") then break end
-    local parent = vim.fs.dirname(dir)
-    dir = parent ~= dir and project.up(parent, { "CMakeLists.txt" }) or nil
   end
   return found
 end

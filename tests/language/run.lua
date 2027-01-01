@@ -633,6 +633,21 @@ do
     end
   end
 end
+-- Which Java it is, by what each vendor prints.
+for out, want in pairs({ ['openjdk version "25.0.1" 2025-10-21'] = 25, ['java version "1.8.0_402"'] = 8,
+  ['openjdk version "26-ea"'] = 26, ["no such thing"] = false }) do
+  ran = ran + 1
+  local got = require("noethervim.language.java").major(out)
+  if (got or false) ~= want then fail("java " .. out, tostring(got)) end
+end
+-- A search upward ends at the repository, whether or not it has the marker.
+do
+  ran = ran + 1
+  for _, name in ipairs({ "CMakeLists.txt", "repo/.git/HEAD", "repo/a/CMakeLists.txt", "repo/a/b/CMakeLists.txt" }) do write(tmp .. "/climb/" .. name, "project(x)") end
+  local found = {}
+  for dir in project.climb(tmp .. "/climb/repo/a/b/c.c", { "CMakeLists.txt" }) do found[#found + 1] = vim.fs.relpath(tmp .. "/climb", dir) end
+  if table.concat(found, " ") ~= "repo/a/b repo/a" then fail("climb", vim.inspect(found)) end
+end
 -- Where a dev server answers, from what it prints.
 for line, want in pairs({
   ["  \27[32m➜\27[39m  Local:   \27[36mhttp://localhost:\27[1m5174\27[22m/\27[39m"] = "http://localhost:5174",

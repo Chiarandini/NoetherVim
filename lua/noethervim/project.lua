@@ -94,6 +94,34 @@ local function boundary(path)
   end
 end
 
+--- The directories at or above `path` holding one of `markers`, the nearest
+--- first, as far as what is above can belong to the same project.
+---@param path string
+---@param markers string[]
+---@return fun(): string? dir
+function M.climb(path, markers)
+  local last, dir = boundary(path), M.dir(path) ---@type fun(dir: string): boolean, string?
+  return function()
+    while dir do
+      local at = dir
+      dir = not last(at) and vim.fs.dirname(at) or nil
+      for _, name in ipairs(markers) do
+        if M.exists(at, name) then return at end
+      end
+    end
+  end
+end
+
+--- Whether a file is a library's, by where the package managers put them.
+---@param path string
+---@return boolean
+function M.library(path)
+  for _, part in ipairs({ "/node_modules/", "/site-packages/", "/.venv/", "/.cargo/registry/", "/go/pkg/mod/" }) do
+    if path:find(part, 1, true) then return true end
+  end
+  return false
+end
+
 -- ── Version managers ─────────────────────────────────────────────────
 
 --- Ones that manage every tool, then ones for a single tool. All answer
@@ -423,12 +451,9 @@ end
 ---@param header string  `[workspace]`
 ---@return string top, string? text  of its file, when there is a workspace
 function M.workspace(root, file, header)
-  local last, dir = boundary(root), root
-  while dir do
+  for dir in M.climb(root, { file }) do
     local text = M.read(dir .. "/" .. file)
     if text and ("\n" .. text):find("\n%s*" .. vim.pesc(header)) then return dir, text end
-    if last(dir) then break end
-    dir = vim.fs.dirname(dir)
   end
   return root
 end
