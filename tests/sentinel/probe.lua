@@ -106,6 +106,9 @@ local function picker_keys()
   is("KEYS-PLUGIN", listed("<C-w>t", "n"), "REPLACED oil.nvim", "the picker: a key a plugin replaced, and which")
   vim.fn.mapset("n", false, kept)
 
+  is("KEY-TERM-EXIT", vim.fn.maparg("<C-[><C-[>", "t"), vim.fn.maparg("<Esc><Esc>", "t"),
+    "<C-[><C-[> leaves terminal mode too, where the terminal tells it from <Esc>")
+
   -- A Lua mapping's number is new each time it is set.
   local function rhs() return (vim.fn.maparg("n", "n"):gsub("<Lua %d+", "<Lua")) end
   local before, was = listed("n", "n"), rhs()

@@ -162,6 +162,8 @@ end, { set = "remaps", desc = "toggle terminal" })
 -- program, and autocmds.lua shortens 'timeoutlen' while terminal mode is
 -- active so it is not held back for the full default second.
 map("t", "<esc><esc>", "<c-\\><c-n>", { desc = "exit terminal mode" })
+-- A terminal emulator that tells <C-[> from <Esc> sends another pair of keys.
+map("t", "<C-[><C-[>", "<c-\\><c-n>", { desc = "exit terminal mode" })
 
 -- Toggle the quickfix window. A one-shot action rather than a search, so it
 -- lives under <Leader> and not in the SearchLeader namespace.

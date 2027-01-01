@@ -259,7 +259,7 @@ effortless as possible outweighs the default `;`. `:help noethervim-semicolon` g
   scroll the window ten lines, leaving the cursor on the same buffer line.
 - **`<C-w>t`**: a twelve-line terminal along the bottom that toggles rather
   than stacking a new buffer per press, so the shell from five minutes ago is
-  still there. `<Esc><Esc>` leaves terminal mode. `'timeoutlen'` is global and
+  still there. `<Esc><Esc>` (or `<C-[><C-[>`) leaves terminal mode. `'timeoutlen'` is global and
   defaults to a full second, which would hold a single `<Esc>` back for that
   long before passing it to the program in the terminal, so NoetherVim drops it
   to 300ms on `TermEnter` and restores it on `TermLeave`.
