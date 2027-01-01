@@ -7,7 +7,7 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.c: noethervim.Language
 local M = { name = "C/C++", fts = { "c", "cpp", "objc", "cmake" } }
 
-M.debugger = "codelldb"
+M.debugger = { package = "codelldb" }
 
 -- The last two are what assert() prints, on macOS and on Linux.
 M.errors = [[%f:%l:%c: %trror: %m,%f:%l:%c: fatal %trror: %m,%EAssertion failed: %m\, function %.%#\, file %f\, line %l.,%E%.%#: %f:%l: %.%#: Assertion %m]]

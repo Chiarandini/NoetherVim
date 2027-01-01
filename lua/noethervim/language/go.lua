@@ -6,7 +6,7 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.go: noethervim.Language
 local M = { name = "Go", fts = { "go", "gomod" } }
 
-M.debugger = "dlv"
+M.debugger = { package = "delve", exe = "dlv" }
 
 M.errors = [[%f:%l:%c: %m,%*\s%f:%l +0x%.%#]]
 
@@ -70,10 +70,6 @@ function M.ready(kind, ctx)
   if kind == "test" and not M.root(ctx.path) then
     return "Go tests need a module: `go mod init example.com/name`",
       M.start(ctx.dir).here
-  end
-  if kind == "debug" then
-    local absent, soon = require("noethervim.language.debug").absent("Go", "delve", "dlv")
-    return absent, nil, soon
   end
 end
 

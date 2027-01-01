@@ -527,11 +527,22 @@ do
   write(tree .. "/js/package.json", '{"scripts":{"start":"node main.js"}}')
   write(tree .. "/js/order.js", "")
   for _, file in ipairs({ "site/shop/models.py", "js/order.js" }) do give(file, "9") end
+  -- Two commands of yours are two programs as well.
+  user = { file = { lua = "lua -x" }, project = { lua = "make serve" } }
+  write(tree .. "/.git/HEAD", "")
+  write(tree .. "/mine.lua", "")
+  offered[#offered + 1] = "yours"
+  give("mine.lua", "-z")
+  local mine = { command("mine.lua", "file"), (command("mine.lua", "project")) }
+  user = {}
   for _, case in ipairs({
+    { #mine, 2 },
+    { tostring(mine[1]):find("-z", 1, true) ~= nil, true },
+    { mine[2], "make serve" },
     { table.concat(asked, "|"), "Arguments for one: |Arguments for two: |Arguments for two: -b|Arguments for alone.py: "
-      .. "|Arguments for models.py: |Arguments for order.js: " },
-    { picks, 3 },
-    { table.concat(offered, "|"), "runserver   (`\\rp`)|models.py   (`\\rf`)|start   (`\\rp`)|order.js   (`\\rf`)" },
+      .. "|Arguments for models.py: |Arguments for order.js: |Arguments for mine.lua: " },
+    { picks, 4 },
+    { table.concat(offered, "|"), "runserver   (`\\rp`)|models.py   (`\\rf`)|start   (`\\rp`)|order.js   (`\\rf`)|yours|project   (`\\rp`)|mine.lua   (`\\rf`)" },
     { command("cmd/one/main.go", "file"), "go run './cmd/one' -a" },
     { command("cmd/two/main.go", "file"), "go run './cmd/two' -c" },
     { command("../alone.py", "file"):gsub(".* ", ""), "-d" },
@@ -798,7 +809,14 @@ do
   vim.wait(2000, function() return said ~= nil end, 5)
   local test = go.ready("test", { path = tmp .. "/nogo/a.go", dir = tmp .. "/nogo" })
   local card = go.toolchain()
+  local language = require("noethervim.language")
+  local bundle = language.bundle
+  language.bundle = function() return "languages.go", true end
+  local debug = language.ready("debug", 0)
+  language.bundle = bundle
   vim.env.PATH = path
+  ran = ran + 1
+  if debug ~= test then fail("debugging without Go", tostring(debug)) end
   if said ~= test or said ~= card.text .. ": " .. card.link then fail("no Go", vim.inspect({ said, test, card.text })) end
 end
 

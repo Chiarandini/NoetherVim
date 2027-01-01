@@ -73,7 +73,7 @@ local M = {}
 ---@field top? fun(path: string): string?  the workspace the package at `root` is one of, or `root`
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
----@field debugger? string  a debugger that runs native programs, by its executable
+---@field debugger? { package: string, exe?: string }  a debugger that runs native programs: Mason's name for it, and its executable where that has another
 ---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?, string?, boolean?  what stops it before it starts, and the command that helps
 ---@field preview? fun(ctx: noethervim.RunContext): string?  what running means, where working out the command would start something
 ---@field install { text: string, link: string, exe?: string, cmd?: string }  `exe`: the program itself, when `text` is its name
@@ -169,13 +169,17 @@ function M.ready(kind, buf)
       kind == "test" and "Testing" or "Debugging", lang and lang.name or ctx.ft, bundle:match("[^.]+$"))
   end
   if not lang then return nil end
+  -- The language first: without it there is no use in its debugger.
+  if lang.ready then
+    local why, cmd, soon = lang.ready(kind, ctx)
+    if why then return why, cmd, soon end
+  end
   if kind == "debug" and lang.debugger then
-    local absent, soon = require("noethervim.language.debug").absent(lang.name, lang.debugger)
+    local absent, soon = require("noethervim.language.debug").absent(lang.name, lang.debugger.package, lang.debugger.exe)
     if absent then return absent, nil, soon end
     local blocked = require("noethervim.language.debug").blocked()
     if blocked then return blocked end
   end
-  if lang.ready then return lang.ready(kind, ctx) end
 end
 
 --- The filetypes a language file covers.

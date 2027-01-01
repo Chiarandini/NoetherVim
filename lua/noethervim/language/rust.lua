@@ -6,7 +6,7 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.rust: noethervim.Language
 local M = { name = "Rust", fts = { "rust" } }
 
-M.debugger = "codelldb"
+M.debugger = { package = "codelldb" }
 
 M.errors = [[%Eerror: %m,%Eerror[%.%#]: %m,%C%*\s--> %f:%l:%c,thread%.%#panicked at %f:%l:%c:]]
 
