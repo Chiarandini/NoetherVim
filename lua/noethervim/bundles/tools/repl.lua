@@ -1,5 +1,6 @@
 ---@bundle repl
 ---@desc send code to an interactive interpreter
+---@companion repl
 ---@about iron.nvim keeps a REPL beside the buffer and sends lines, selections
 ---       or whole files to it. Works with any interpreter; you supply the
 ---       binary for the language you are using.
@@ -54,7 +55,12 @@ return {
 		},
 		config = function(_, opts)
 			opts.config.repl_definition.python = opts.config.repl_definition.python or {
-				command = { "python3" },
+				-- The project's, so that `import` finds what the project has.
+				-- iron asks again when it sends, and does not say for which file.
+				command = function(meta)
+					local buf = type(meta) == "table" and meta.current_bufnr or 0
+					return { require("noethervim.project").python(vim.api.nvim_buf_get_name(buf)).exe }
+				end,
 				format  = require("iron.fts.common").bracketed_paste_python,
 			}
 			opts.config.repl_open_cmd = opts.config.repl_open_cmd or require("iron.view").bottom(15)
