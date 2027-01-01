@@ -160,7 +160,9 @@ end
 ---@return string?
 local function python_manager(root)
   local toml = M.read(root .. "/pyproject.toml") or ""
-  if M.exists(root, "uv.lock") or toml:find("%[tool%.uv[%].]") then return "uv" end
+  -- A member of a uv workspace need not say so itself.
+  if M.exists(root, "uv.lock") or toml:find("%[tool%.uv[%].]")
+    or toml ~= "" and M.workspace(root, "pyproject.toml", "[tool.uv.workspace]") ~= root then return "uv" end
   if M.exists(root, "poetry.lock") or toml:find("%[tool%.poetry[%].]") then return "poetry" end
   if M.exists(root, "pdm.lock") or toml:find("%[tool%.pdm[%].]") then return "pdm" end
   if M.exists(root, "pixi.toml") or M.exists(root, "pixi.lock") or toml:find("%[tool%.pixi[%].]") then return "pixi" end
@@ -369,6 +371,24 @@ function M.workspace(root, file, header)
     dir = vim.fs.dirname(dir)
   end
   return root
+end
+
+--- What a package is called in its file.
+---@param dir string
+---@param file string
+---@param header string  `[project]`
+---@return string?
+function M.toml_name(dir, file, header)
+  return ("\n" .. (M.read(dir .. "/" .. file) or "")):match("\n%s*" .. vim.pesc(header) .. ".-\n%s*name%s*=%s*[\"']([^\"']+)")
+end
+
+--- A package, and the whole it is in when that is something else.
+---@param name string
+---@param whole? string
+---@param what? string  "workspace" by default
+---@return string
+function M.described(name, whole, what)
+  return whole and ("%s, in the %s %s"):format(name, what or "workspace", whole) or name
 end
 
 --- The packages a workspace names: `members = ["crates/*", "tool"]`.

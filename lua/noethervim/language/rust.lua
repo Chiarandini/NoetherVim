@@ -196,8 +196,10 @@ function M.place(path)
   local root = M.root(path)
   if root then
     local name = package_name(root)
-    return { id = "project", state = "ok", cwd = root, text = name and ("the package " .. name
-      .. (M.top(path) ~= root and ", in a workspace" or "")) or "a Cargo workspace" }
+    local top = M.top(path) --[[@as string]]
+    return { id = "project", state = "ok", cwd = root, text = name
+      and "the package " .. project.described(name, top ~= root and (package_name(top) or vim.fs.basename(top)) or nil)
+      or "the workspace " .. vim.fs.basename(root) }
   end
   return { id = "project", state = "note", outside = true, text = "no Cargo project here: the file runs by itself, and cannot use a library",
     cmd = "cargo init", cwd = vim.fs.dirname(path) }

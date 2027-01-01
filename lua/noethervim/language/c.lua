@@ -445,7 +445,9 @@ function M.place(path)
         cmd = ("cmake -S . -B %s -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
           :format(esc(vim.fs.relpath(root, build) or build)), cwd = root }
     end
-    return { id = "project", state = "ok", text = "CMake, built in " .. (vim.fs.relpath(root, build) or build), cwd = root }
+    return { id = "project", state = "ok", cwd = root, text = ("%s (CMake), built in %s"):format(
+      ("\n" .. (project.read(root .. "/CMakeLists.txt") or "")):match("\n%s*[pP][rR][oO][jJ][eE][cC][tT]%s*%(%s*([%w_.-]+)")
+        or vim.fs.basename(root), vim.fs.relpath(root, build) or build) }
   end
   root = M.root(path)
   if root then

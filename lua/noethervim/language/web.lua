@@ -247,8 +247,13 @@ function M.place(path)
   if M.not_installed(root) then
     return { id = "project", state = "missing", text = "its packages are not installed yet", cmd = pm .. " install", cwd = root }
   end
-  return { id = "project", state = "ok", text = ("%s (%s)"):format(type(pkg.name) == "string" and pkg.name or vim.fs.basename(root), pm),
-    cwd = root }
+  local function name(dir)
+    local its = (project.package(dir) or {}).name
+    return type(its) == "string" and its or vim.fs.basename(dir)
+  end
+  local top = workspace(root)
+  return { id = "project", state = "ok", cwd = root,
+    text = ("%s (%s)"):format(project.described(name(root), top and top ~= root and name(top) or nil), pm) }
 end
 
 M.repl = { javascript = "Node" }

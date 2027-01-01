@@ -110,9 +110,19 @@ local function render(checks, lang, buf, again)
       return c.does or "open", c.link, open_link(c.link)
     end
   end
+  --- A line that does something itself, and says so: among keys for the file,
+  --- a bare <CR> reads as one of them.
+  ---@param c noethervim.Check
+  ---@param rest { [1]: string, [2]: string? }[]
+  ---@param act fun()
+  local function here(c, rest, act)
+    add(vim.list_extend({ { "    " }, ICON[c.state], { " " }, { ("%-12s "):format(c.id), "Title" }, { "<CR>", "Special" },
+      { " on this line " } }, rest), act)
+  end
   ---@param c noethervim.Check
   local function status(c)
     local icon = ICON[c.state]
+    if c.open then return here(c, { { c.text } }, function() M.open_file(c.open --[[@as table]]) end) end
     local does, what, act = action(c)
     for i, part in ipairs(wrap(c.text, WIDTH - 20)) do
       add(i == 1 and { { "    " }, icon, { " " }, { ("%-12s "):format(c.id), "Title" }, { part } }
@@ -121,8 +131,7 @@ local function render(checks, lang, buf, again)
     end
     if does and not c.outside then offer(19, does, what, act) end
     if c.type then
-      add({ { "    " }, icon, { " " }, { ("%-12s "):format(c.id), "Title" }, { "<CR>", "Special" }, { " begins " },
-        { c.type .. "...", "String" }, { ("   for example %s%s"):format(c.type, c.example), "Comment" } },
+      here(c, { { "begins " }, { c.type .. "...", "String" }, { ("   (%s, for example)"):format(c.example), "Comment" } },
         function() M.type_command(c.type --[[@as string]], c.cwd or dir, "finish") end)
     end
   end
@@ -221,8 +230,7 @@ local function render(checks, lang, buf, again)
     status(c)
     if c.outside then begin(c) end
     for _, key in ipairs(c.keys or {}) do
-      row(key[1], key[2], key[3], key.open and function() M.open_file(key.open) end
-        or function() vim.api.nvim_feedkeys(vim.keycode(key[1]), "m", false) end)
+      row(key[1], key[2], key[3], function() vim.api.nvim_feedkeys(vim.keycode(key[1]), "m", false) end)
     end
     if c.absent then add({ { (" "):rep(19) .. "Then start Neovim from a new terminal.", "Comment" } }) end
     if i == 1 then

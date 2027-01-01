@@ -461,6 +461,30 @@ for _, case in ipairs({ { "\\", "<space>", "`\\dT` <Space>cl <F5>" }, { " ", "|"
   if got ~= case[3] then fail("shown", got) end
   util.search_leader = before
 end
+-- What a project is called, and the whole it is in.
+do
+  local function place(ft, file) local c = require("noethervim.language").get(ft).place(tmp .. file) return c.project or c.text end
+  write(tmp .. "/uvw/pyproject.toml", '[project]\nname = "shop-all"\n\n[tool.uv.workspace]\nmembers = ["packages/*"]\n')
+  write(tmp .. "/uvw/packages/pricing/pyproject.toml", '[project]\nname = "pricing"\n')
+  write(tmp .. "/uvw/packages/pricing/a.py")
+  write(tmp .. "/crates/Cargo.toml", '[workspace]\nmembers = ["one"]\n')
+  write(tmp .. "/crates/one/Cargo.toml", '[package]\nname = "one"\n')
+  write(tmp .. "/npmw/package.json", '{ "name": "all", "workspaces": ["a"] }')
+  write(tmp .. "/npmw/a/package.json", '{ "name": "@all/a" }')
+  for _, case in ipairs({
+    { "python", "/uvw/packages/pricing/a.py", "pricing, in the workspace shop-all" },
+    { "rust", "/crates/one/src/lib.rs", "the package one, in the workspace crates" },
+    { "typescript", "/npmw/a/x.ts", "@all/a, in the workspace all (npm)" },
+  }) do
+    ran = ran + 1
+    local got = place(case[1], case[2])
+    if got ~= case[3] then fail("called: " .. case[2], tostring(got)) end
+  end
+  -- A member that says nothing of uv is uv's all the same.
+  ran = ran + 1
+  local add = require("noethervim.language.python").library(tmp .. "/uvw/packages/pricing/a.py").type
+  if add ~= "uv add " then fail("library of a uv member", add) end
+end
 -- What the card says first, and what it offers.
 do
   local card = require("noethervim.inspect.language")
@@ -483,6 +507,9 @@ do
       "Everything is in place", {}, { "does repl (optional)" } },
     { "something missing", { keys, { id = "tests", state = "missing", text = "no pytest", cmd = "get it" } },
       "Missing: tests", { "Everything" }, { "✗ tests", "no pytest", "get it", "✓ run", "<F5>" } },
+    { "a line that does something itself", { keys, { id = "its tests", state = "note", text = "opens a_test.go", open = { path = "/a_test.go" } },
+      { id = "add library", state = "note", text = "", type = "go get ", example = "x/y" } },
+      "Everything is in place", {}, { "its tests    <CR> on this line opens a_test.go", "<CR> on this line begins go get ...   (x/y, for example)" } },
     { "one part for the two run keys", { keys, { id = "run project", state = "ok", text = "ready", keys = { { "<F6>", "all of it" } } } },
       "Everything is in place", { "run project" }, { "✓ run", "<F5>", "<F6>" } },
   }) do

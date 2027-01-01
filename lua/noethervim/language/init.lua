@@ -32,10 +32,9 @@ local M = {}
 ---@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 
 ---@class noethervim.CardKey
----@field [1] string   the key; <CR> for something only the card does
+---@field [1] string   the key
 ---@field [2] string   what it does
 ---@field [3]? string  with what: the command, the program
----@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
 
 ---@class noethervim.Check  one line of the language card
 ---@field id string  `toolchain`, `project`, `tests`, `debug`, ...
@@ -44,6 +43,8 @@ local M = {}
 ---@field cmd? string  the command that puts it right, typed into a terminal and not run
 ---@field type? string  a command you finish yourself: typed up to where your part begins
 ---@field example? string  what one would put there
+---@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
+---@field project? string  of a place that is about something else: the project's name, and its workspace's
 ---@field cwd? string  where; the file's directory by default
 ---@field link? string  the official page, when no command does it
 ---@field list? { key: string, name: string, desc: string, state: "on"|"off"|"restart", optional: boolean }[]  the bundles

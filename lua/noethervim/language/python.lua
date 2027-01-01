@@ -27,7 +27,7 @@ end
 ---@param root string?
 ---@return boolean
 local function installed(python, root)
-  local name = root and ("\n" .. (project.read(root .. "/pyproject.toml") or "")):match("\n%[project%].-\n%s*name%s*=%s*[\"']([^\"']+)")
+  local name = root and project.toml_name(root, "pyproject.toml", "[project]")
   if not name or not python.env then return false end
   name = name:lower():gsub("[-_.]+", "_")
   return #vim.fn.glob(vim.fn.escape(python.env, "[]*?") .. "/lib/python3*/site-packages/" .. name .. "-*.dist-info", true, true) > 0
@@ -297,23 +297,34 @@ function M.toolchain(path)
     has_uv and has_uv:match("^uv [%d.]+") or nil }, ", ") }
 end
 
+--- What the project is called, and the workspace it is in.
+---@param root string?
+---@return string?
+local function called(root)
+  if not root then return nil end
+  local function name(dir) return project.toml_name(dir, "pyproject.toml", "[project]") or vim.fs.basename(dir) end
+  local top = project.workspace(root, "pyproject.toml", "[tool.uv.workspace]")
+  return project.described(name(root), top ~= root and name(top) or nil)
+end
+
 --- How the project is set up, in the words of the tool that manages it.
 function M.place(path)
   local python = project.python(path)
   local gone = broken(python)
   if gone then return { id = "environment", state = "missing", text = gone.error } end
   local root = python.root or M.root(path)
+  local whole = called(root)
   local managed = python.manager and python.manager ~= "pip" and (python.manager .. " project") or nil
   if python.env and not python.missing then
     return { id = "environment", state = "ok", text = python.name .. (managed and (" (" .. managed .. ")") or ""),
-      cwd = root }
+      cwd = root, project = whole }
   end
   if python.pending then
-    return { id = "environment", state = "waiting", text = ("asking %s where its environment is"):format(python.manager) }
+    return { id = "environment", state = "waiting", text = ("asking %s where its environment is"):format(python.manager), project = whole }
   end
   if root then
     return { id = "environment", state = "missing", text = ("this %s has no environment yet, so packages are not found")
-      :format(managed or "project"), cmd = (make_environment(python, root)), cwd = root }
+      :format(managed or "project"), cmd = (make_environment(python, root)), cwd = root, project = whole }
   end
   return { id = "environment", state = "note", outside = true, text = "no project here: the file runs with the system's Python, which is "
     .. "enough until you need a package", cmd = M.start().here, cwd = vim.fs.dirname(path) }

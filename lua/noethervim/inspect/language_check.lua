@@ -150,18 +150,19 @@ end
 
 --- The test file that goes with this one: opened, or begun in a buffer that
 --- is nothing on disk until you save it.
----@param check noethervim.Check
 ---@param lang noethervim.Language
 ---@param ctx noethervim.RunContext
-local function offer_test(check, lang, ctx)
-  local file = check.state == "ok" and lang.test_file and lang.test_file(ctx)
-  if not file then return end
+---@return noethervim.Check?
+local function offer_test(lang, ctx)
+  local file = lang.test_file and lang.test_file(ctx)
+  if not file then return nil end
   local there = vim.uv.fs_stat(file.path) ~= nil
   local name = vim.fs.basename(file.path)
   if there and file.path ~= ctx.path then
-    table.insert(check.keys, { "<CR>", "open this file's tests", name, open = { path = file.path } })
+    return { id = "its tests", state = "note", text = "opens " .. name, open = { path = file.path } }
   elseif file.lines then
-    table.insert(check.keys, { "<CR>", "begin tests for this file", file.path == ctx.path and "at its end" or name, open = file })
+    return { id = "its tests", state = "note", open = file,
+      text = file.path == ctx.path and "begins some at the end of this file" or "begins " .. name }
   end
 end
 
@@ -206,6 +207,7 @@ function M.file(buf, lang, update)
     return update(checks)
   end
   local place = lang.place(ctx.path)
+  if place.project then add({ id = "project", state = "ok", text = place.project }) end
   add(place)
   if lang.library and place.state == "ok" then
     local library = lang.library(ctx.path)
@@ -231,8 +233,9 @@ function M.file(buf, lang, update)
     -- Said once, among the bundles.
     if not bundle or on[bundle] then
       local check = ready(kind, buf)
-      if kind == "test" then offer_test(check, lang, ctx) end
       add(check)
+      local its = kind == "test" and check.state == "ok" and offer_test(lang, ctx)
+      if its then add(its) end
     end
   end
   local interpreter = repl(lang, ft)

@@ -306,7 +306,16 @@ function M.place(path)
   local _, err = tool(root, maven and "mvnw" or "gradlew", maven and "mvn" or "gradle",
     maven and "https://maven.apache.org/install.html" or "https://gradle.org/install/")
   if err then return { id = "project", state = "missing", text = err, link = err:match("https://%S+"), cwd = root } end
-  return { id = "project", state = "ok", text = maven and "Maven" or "Gradle", cwd = M.workspace(path) }
+  local top = M.workspace(path) --[[@as string]]
+  --- Its name for itself: Maven's, or for the top of a Gradle build the one in the settings.
+  local function name(dir)
+    local pom = (project.read(dir .. "/pom.xml") or ""):gsub("<parent>.-</parent>", ""):gsub("<dependencies>.-</dependencies>", "")
+    local settings = project.read(dir .. "/settings.gradle.kts") or project.read(dir .. "/settings.gradle") or ""
+    return pom:match("<artifactId>%s*([^<%s]+)") or settings:match("rootProject%.name%s*=%s*[\"']([^\"']+)") or vim.fs.basename(dir)
+  end
+  local whole = top ~= root and (reactor(root) or not maven) and name(top) or nil
+  return { id = "project", state = "ok", cwd = top,
+    text = ("%s (%s)"):format(project.described(name(root), whole, "build"), maven and "Maven" or "Gradle") }
 end
 
 function M.test_file(ctx)
