@@ -1,0 +1,69 @@
+--- Debugging Python under the project's interpreter, and the entries <F5>
+--- offers. The entries are ours rather than nvim-dap-python's for two
+--- reasons: a file is started the way <Leader>rf starts it, and the names
+--- say what each does.
+
+local M = {}
+
+--- The configuration that runs the current file, worked out when it is
+--- picked. nvim-dap calls it in a coroutine, so it may wait.
+---@param extra table
+local function this_file(extra)
+  return setmetatable(vim.tbl_extend("error", { type = "python", request = "launch" }, extra), { __call = function(self)
+    local dap = require("dap")
+    local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal",
+      args = self.args }
+    local ctx, err = require("noethervim.run").context(0)
+    if not ctx then
+      vim.notify(err --[[@as string]], vim.log.levels.WARN)
+      config.program = dap.ABORT
+      return config
+    end
+    ---@type { python: noethervim.Python, module?: string, cwd: string, error?: string }
+    local how = require("noethervim.run").await(function(done)
+      require("noethervim.language.python").launch(ctx, done)
+    end)
+    config.pythonPath, config.cwd = how.python.exe, how.cwd
+    if how.error then
+      vim.notify(how.error, vim.log.levels.WARN)
+      config.program = dap.ABORT
+    elseif how.module then
+      config.module = how.module
+    else
+      config.program = ctx.path
+    end
+    if config.args == nil and ctx.args ~= "" then config.args = require("dap.utils").splitstr(ctx.args) end
+    return config
+  end })
+end
+
+function M.setup()
+  local dap = require("dap")
+  dap.configurations.python = vim.list_extend(dap.configurations.python or {}, {
+    this_file({ name = "This file" }),
+    this_file({ name = "This file, asking for arguments", args = function()
+      return require("dap.utils").splitstr(vim.fn.input("Arguments: "))
+    end }),
+    { type = "python", request = "launch", name = "The examples in this file's docstrings (doctest)",
+      module = "doctest", args = { "-v", "${file}" }, console = "integratedTerminal" },
+    { type = "python", request = "attach", name = "A program already running under debugpy",
+      connect = function()
+        local host = vim.fn.input("Host: ", "127.0.0.1")
+        return { host = host, port = tonumber(vim.fn.input("Port: ", "5678")) }
+      end },
+  })
+
+  -- Every other configuration, a launch.json's included, that names no
+  -- interpreter: nvim-dap-python would ask conda's variable first, which
+  -- belongs to the shell and not to the project.
+  dap.listeners.on_config["noethervim.python"] = function(config)
+    if (config.type == "python" or config.type == "debugpy") and config.request == "launch"
+      and not config.pythonPath and not config.python then
+      config = vim.tbl_extend("force", config, {
+        pythonPath = require("noethervim.project").python(vim.api.nvim_buf_get_name(0)).exe })
+    end
+    return config
+  end
+end
+
+return M

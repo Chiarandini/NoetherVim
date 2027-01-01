@@ -14,6 +14,7 @@
 ---          why="running Python tests, when the test bundle is also enabled"
 ---          install="pip install pytest, into the environment you test"
 ---          optional=true
+---@recommended ft=python
 -- NoetherVim bundle: Python
 -- Enable with: { import = "noethervim.bundles.languages.python" }
 --
@@ -34,17 +35,18 @@ return {
 		dependencies = { "neovim/nvim-lspconfig" },
 		cmd = { "VenvSelect" },
 		ft = "python",
-		-- `no venv` in the statusline while imports are missing and no
-		-- environment is in use. The module loads on the first draw in a
-		-- Python buffer.
+		-- The environment in use, named in the statusline; `no venv` while
+		-- imports are missing for want of one. The module loads on the first
+		-- draw in a Python buffer.
 		specs = { { "NoetherVim", optional = true, opts = { segments = {
 			["python.env"] = {
 				place    = { side = "right" },
-				hl       = "DiagnosticWarn",
 				cond     = function(ctx) return vim.bo[ctx.buf].filetype == "python" end,
 				provider = function(ctx) return require("noethervim.lib.python.env").segment(ctx) end,
 				click    = function(ctx) require("noethervim.lib.python.env").explain(ctx) end,
 			},
+		}, interpreters = {
+			python = function(path) return require("noethervim.lib.python.env").picked(path) end,
 		} } } },
 		opts = {
 			-- Added to the plugin's own searches, which know ~/.virtualenvs
@@ -62,14 +64,14 @@ return {
 	},
 
 	-- basedpyright and ruff are in core's `ensure_installed`, so the language
-	-- server half is already covered; black is not, and core does not claim
-	-- the filetype it cannot install for.
+	-- server half is already covered, and ruff is the formatter as well. A
+	-- project that configures black gets black.
 	{ "stevearc/conform.nvim",
 		opts = function(_, opts)
 			opts.formatters_by_ft = opts.formatters_by_ft or {}
-			opts.formatters_by_ft.python = { "black" }
-			opts.mason_install = opts.mason_install or {}
-			table.insert(opts.mason_install, "black")
+			opts.formatters_by_ft.python = function(buf)
+				return require("noethervim.lib.python.format").formatters(buf)
+			end
 		end,
 	},
 
@@ -80,9 +82,8 @@ return {
 	--
 	-- Two interpreters are in play and they are not the same one. The argument
 	-- to setup() is the interpreter that RUNS THE ADAPTER, and it must be able
-	-- to `import debugpy`; the interpreter the DEBUGGEE runs under is resolved
-	-- per session from VIRTUAL_ENV / CONDA_PREFIX, which is what venv-selector
-	-- above sets, and is untouched by this.
+	-- to `import debugpy`; the one your program runs under is the project's,
+	-- the same as <Leader>rf uses (noethervim.lib.python.debug).
 	--
 	-- Calling setup() with no argument points the adapter at `python3` from
 	-- PATH, which on a normal machine cannot import debugpy: Mason installs it
@@ -101,13 +102,14 @@ return {
 					local mason_python = vim.fs.joinpath(vim.fn.stdpath("data"),
 						"mason", "packages", "debugpy", "venv", "bin", "python")
 					require("dap-python").setup(
-						vim.uv.fs_stat(mason_python) and mason_python or "python3", opts)
+						vim.uv.fs_stat(mason_python) and mason_python or "python3",
+						vim.tbl_extend("keep", opts or {}, { include_configs = false }))
+					require("noethervim.lib.python.debug").setup()
 				end,
 			},
 		},
 		-- Mason's debugpy is a standalone copy, which is the right one for the
-		-- adapter process itself; the debuggee still runs under whichever
-		-- interpreter :VenvSelect exported.
+		-- adapter process itself.
 		opts = function(_, opts)
 			opts.mason_install = opts.mason_install or {}
 			table.insert(opts.mason_install, "debugpy")
@@ -120,17 +122,18 @@ return {
 	-- Built in an `opts` function so the `require` runs after the adapter
 	-- plugin loads; see tools/test.lua for why `adapters` merges as it does.
 	--
-	-- neotest-python resolves the interpreter from $VIRTUAL_ENV first, then
-	-- a project-local venv, which is exactly what :VenvSelect above exports.
-	-- It memoises that answer per project root, so switching venv mid-session
-	-- needs a restart before tests follow the new one.
+	-- The interpreter is a function, asked for every run: neotest-python's
+	-- own search stops at the first answer, so an environment made or picked
+	-- later would need a restart.
 	{
 		"nvim-neotest/neotest",
 		optional = true,
 		dependencies = { "nvim-neotest/neotest-python" },
 		opts = function(_, opts)
 			opts.adapters = opts.adapters or {}
-			table.insert(opts.adapters, require("neotest-python")({}))
+			table.insert(opts.adapters, require("neotest-python")({
+				python = function(root) return require("noethervim.lib.python.env").command(root) end,
+			}))
 		end,
 	},
 }
