@@ -51,7 +51,7 @@ local function test(fn, kind)
 		--- Run them all as a command, with its output below.
 		local function launch(plan)
 			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
-				name = "Tests of " .. vim.fs.basename(plan.cwd) }))
+				busy = plan.says or "testing", name = "Tests of " .. vim.fs.basename(plan.cwd) }))
 		end
 		local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
 		if own and kind == "all" then return launch(own) end
@@ -59,11 +59,20 @@ local function test(fn, kind)
 			return vim.notify(require("noethervim.util").shown(require("noethervim.language.tests").only_all(own, debug)),
 				vim.log.levels.WARN, { title = "Tests" })
 		end
-		if not (ctx and lang and lang.plain_tests) then return fn(require("neotest"), file) end
+		--- A first run reads the project's files before it starts any test.
+		local function go()
+			if debug then return fn(require("neotest"), file) end
+			local done = require("noethervim.statusline.busy").start("testing")
+			require("nio").run(function() fn(require("neotest"), file) end, function(ok, err)
+				done()
+				if not ok then error(err) end
+			end)
+		end
+		if not (ctx and lang and lang.plain_tests) then return go() end
 		-- Tests with nothing in the source that marks them: all of them run,
 		-- and the output says which failed.
 		lang.plain_tests(ctx, function(plan)
-			if not plan then return fn(require("neotest"), file) end
+			if not plan then return go() end
 			if plan.error or debug then
 				return vim.notify(require("noethervim.util").shown(plan.error
 					or "These tests are plain programs. Press `<F5>` in the source of one to debug it."), vim.log.levels.WARN, { title = "Tests" })

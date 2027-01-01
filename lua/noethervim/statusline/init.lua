@@ -258,7 +258,8 @@ function M.click(id, button)
 end
 
 --- What fills the busy slot now: the first busy entry (by id) that answers,
---- `true` for the plain spinner or a table that labels it. Nil when none.
+--- `true` for the plain spinner or a table that labels it; else the work
+--- NoetherVim itself has going. Nil when none.
 ---@return true|{ icon?: string, label?: string, hl?: table, click?: fun() }|nil
 function M.busy()
   local ids = vim.tbl_keys(_busy)
@@ -269,6 +270,7 @@ function M.busy()
       if res then return res end
     end
   end
+  return require("noethervim.statusline.busy").current()
 end
 
 -- ── Visibility and presets ───────────────────────────────────────────

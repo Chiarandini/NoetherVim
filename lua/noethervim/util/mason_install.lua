@@ -32,8 +32,14 @@ local announce = assert(vim.uv.new_timer())
 -- no connection, or no npm, the same message would greet you every time.
 local function failed_before(tool) return notice.seen("install-failed:" .. tool) end
 
+local shown ---@type fun()?
+
 local function finish()
 	if round.waiting > 0 then return end
+	if shown then
+		shown()
+		shown = nil
+	end
 	local done, failed = round.done, round.failed
 	round = { waiting = 0, started = {}, done = {}, failed = {} }
 	table.sort(done)
@@ -67,6 +73,9 @@ end
 ---@param tool string
 local function started(tool)
 	round.waiting = round.waiting + 1
+	shown = shown or require("noethervim.statusline.busy").start(function()
+		return "installing " .. round.waiting
+	end, function() vim.cmd("Mason") end)
 	if failed_before(tool) then return end
 	table.insert(round.started, tool)
 	announce:start(300, 0, vim.schedule_wrap(function()

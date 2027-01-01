@@ -126,7 +126,8 @@ local busy_frames = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "�
 local busy_frame = 1
 local busy_timer = nil
 
-local function any_win_busy()
+local function any_busy()
+  if require("noethervim.statusline.busy").any() then return true end
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     if (vim.bo[vim.api.nvim_win_get_buf(win)].busy or 0) > 0 then
       return true
@@ -150,7 +151,7 @@ local function start_busy()
   if not timer then return end
   busy_timer = timer
   timer:start(80, 80, vim.schedule_wrap(function()
-    if any_win_busy() then
+    if any_busy() then
       busy_frame = busy_frame % #busy_frames + 1
       vim.cmd.redrawstatus()
     else
@@ -163,7 +164,15 @@ vim.api.nvim_create_autocmd("OptionSet", {
   pattern = "busy",
   group = vim.api.nvim_create_augroup("noethervim_busy_spinner", { clear = true }),
   callback = function()
-    if any_win_busy() then start_busy() else stop_busy() end
+    if any_busy() then start_busy() else stop_busy() end
+  end,
+})
+
+vim.api.nvim_create_autocmd("User", {
+  pattern = "NoethervimBusy",
+  group = "noethervim_busy_spinner",
+  callback = function()
+    if any_busy() then start_busy() else stop_busy() end
   end,
 })
 

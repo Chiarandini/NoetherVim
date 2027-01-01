@@ -136,6 +136,12 @@ local function launch(r)
 		end)
 		return true
 	end)
+	if r.busy then
+		local done = require("noethervim.statusline.busy").start(r.busy, function() show(task, true) end)
+		for _, event in ipairs({ "on_complete", "on_dispose" }) do
+			task:subscribe(event, function() done() return true end)
+		end
+	end
 	task:start()
 	show(task, r.focus)
 end

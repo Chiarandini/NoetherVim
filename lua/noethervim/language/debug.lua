@@ -145,10 +145,11 @@ function M.program(dap, config, check)
     local why = check and check(ctx.path)
     if why then return stop(why) end
 
-    vim.notify("Building ...", vim.log.levels.INFO, { title = "Debugger", id = "noethervim-debug-build" })
+    local built = require("noethervim.statusline.busy").start("building")
     local out = run.await(function(done)
       vim.system({ vim.o.shell, vim.o.shellcmdflag, plan.build }, { cwd = plan.cwd, text = true }, vim.schedule_wrap(done))
     end) ---@type vim.SystemCompleted
+    built()
     if out.code ~= 0 then
       M.show_errors(out, plan.cwd --[[@as string]])
       return stop("Build failed. Press `]q` / `[q` to navigate errors.")

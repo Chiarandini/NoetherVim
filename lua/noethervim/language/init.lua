@@ -32,6 +32,7 @@ local M = {}
 ---@field debug? { program?: string, module?: string, args?: string[] }  interpreted languages: what the debugger starts
 ---@field script? string   JavaScript: the package.json script it is
 ---@field args? string     and what it is given
+---@field busy? string     what the statusline says while it runs
 ---@field says? string     a test command in the words you would type: `make test`
 ---@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 

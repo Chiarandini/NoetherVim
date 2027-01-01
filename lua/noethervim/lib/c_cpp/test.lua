@@ -21,10 +21,11 @@ local function build(path)
   local answer = configured.wait()
   if answer.err then return say(answer.err) end
 
-  say("Building ...", vim.log.levels.INFO)
+  local done = require("noethervim.statusline.busy").start("building")
   local built = nio.control.future()
   vim.system({ "cmake", "--build", answer.dir, "--parallel" }, { text = true }, vim.schedule_wrap(built.set))
   local out = built.wait()
+  done()
   nio.scheduler()
   if out.code ~= 0 then
     require("noethervim.language.debug").show_errors(out, answer.dir, "Build for the tests")

@@ -22,10 +22,56 @@ local function count(client, adapter, results)
   return failed, passed
 end
 
+--- Show in the statusline the tests that run, and how many have ended. An
+--- adapter that tells nothing before the end has no number to show.
+---@param client table  neotest.Client
+---@return fun(adapter: string, results: table, partial: boolean) ended
+local function progress(client)
+  local running = {} ---@type table<string, { runs: integer, all: table<string, true>, ended: table<string, true> }>
+  local done ---@type fun()?
+
+  local function label()
+    local dap = package.loaded.dap
+    -- A test under the debugger says so in a place of its own.
+    if dap and dap.session() then return nil end
+    local all, ended = 0, 0
+    for _, run in pairs(running) do all, ended = all + vim.tbl_count(run.all), ended + vim.tbl_count(run.ended) end
+    return ended > 0 and ("testing %d/%d"):format(ended, all) or "testing"
+  end
+
+  client.listeners.run = function(adapter, _, ids)
+    local run = running[adapter] or { runs = 0, all = {}, ended = {} }
+    running[adapter] = run
+    run.runs = run.runs + 1
+    for _, id in ipairs(ids) do
+      local tree = client:get_position(id, { adapter = adapter })
+      if tree and tree:data().type == "test" and #tree:children() == 0 then run.all[id], run.ended[id] = true, nil end
+    end
+    done = done or require("noethervim.statusline.busy").start(label, function() require("neotest").summary.open() end)
+  end
+
+  return function(adapter, results, partial)
+    local run = running[adapter]
+    if not run then return end
+    for id in pairs(results) do
+      if run.all[id] then run.ended[id] = true end
+    end
+    if partial then return end
+    run.runs = run.runs - 1
+    if run.runs < 1 then running[adapter] = nil end
+    if not next(running) and done then
+      done()
+      done = nil
+    end
+  end
+end
+
 --- The consumer, for neotest's `opts.consumers`.
 ---@param client table  neotest.Client
 function M.consumer(client)
+  local ended = progress(client)
   client.listeners.results = function(adapter, results, partial)
+    ended(adapter, results, partial)
     if partial then return end
     local failed, passed = count(client, adapter, results)
     if #failed + passed == 0 then return end
