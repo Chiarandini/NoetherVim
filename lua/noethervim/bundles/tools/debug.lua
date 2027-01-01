@@ -277,6 +277,18 @@ dap_pickers.frames = function()
 	})
 end
 
+-- JavaScript's debugger runs a program in a session under its own, and closing
+-- only that one leaves the browser open and the outer session half alive.
+local function quit_session()
+	local dap = require("dap")
+	local session = dap.session()
+	if session and session.parent and session.config.request ~= "attach" then
+		dap.terminate({ hierarchy = true })
+	else
+		dap.close()
+	end
+end
+
 ---Report what is being debugged and where it has stopped. The same facts are
 ---spread across the panels; this is the one-key answer to "what am I even
 ---attached to", useful when a config was picked minutes ago or when an
@@ -598,7 +610,7 @@ return {
 			{ "<c-w><c-d>", function() require("dapui").toggle()                                   end, desc = "DAP: Toggle UI" },
 			{ "<leader>dg", session_report,                                                             desc = "DAP: Report Session" },
 			{ "<leader>dp", function() require("dap").pause()                                      end, desc = "DAP: Pause" },
-			{ "<leader>dq", function() require("dap").close()                                      end, desc = "DAP: Quit" },
+			{ "<leader>dq", quit_session,                                                               desc = "DAP: Quit" },
 			{ "<leader>dw", function() require("dapui").elements.watches.add(vim.fn.expand("<cword>")) end, desc = "DAP: Watch Word" },
 			{ "<leader>dt", function() require("dap").disconnect()                                 end, desc = "DAP: Disconnect" },
 			{ "<leader>dal", function() require("osv").launch({ port = 8086 }) end, desc = "DAP: attach Lua",

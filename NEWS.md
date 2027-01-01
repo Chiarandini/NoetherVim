@@ -39,10 +39,15 @@ read that as `lua/<file>`.
 - **`<F5>` starts the program `<Leader>rf` runs, built first,** in every
   language. The entries have new names: "This program" or "This file" is the
   first. Where the build fails you get its errors, not the last build. The
-  panels stay when the program ends; `<Leader>du` closes them.
+  panels stay when the program ends; `<Leader>du` closes them. In a
+  file that is no program itself, `<F5>` starts the program it belongs to.
+- **`<Leader>dq` ends a JavaScript session whole,** the browser included. It
+  used to leave the browser open.
 - **Tests save and build first, and say what stands in the way:** no pytest in
   the environment, no module, a runner that is not installed. `<Leader>ta` runs
   the tests of the file's project, not of the directory Neovim started in.
+- **A language server that is not installed is named once,** with the command for
+  it, and is quiet after that.
 - **A failed run says what went wrong and where**, and `:cc` goes there. This
   replaces the quickfix list with the places the program named.
 - **Tests say how they ended,** and `<Leader>to` opens the subtest that failed.
