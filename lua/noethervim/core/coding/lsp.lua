@@ -251,10 +251,13 @@ return {
 					for _, name in ipairs({ "mason.nvim", "mason-lspconfig.nvim" }) do
 						if not plugins[name] or plugins[name]._.cond == false then return end
 					end
-					require("mason-lspconfig").setup({
-						ensure_installed = opts.ensure_installed,
-						automatic_enable = false,
-					})
+					require("mason-lspconfig").setup({ automatic_enable = false })
+					-- Without a screen nobody waits for a server.
+					if #vim.api.nvim_list_uis() > 0 then
+						require("noethervim.util.mason_install").ensure(opts.ensure_installed, function(name)
+							return require("mason-lspconfig").get_mappings().lspconfig_to_package[name]
+						end)
+					end
 					-- A file opened before its server was installed asked for it,
 					-- did not find it and does not ask again: enabling a server
 					-- asks once more for every open file. Not one you disabled.

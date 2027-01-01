@@ -30,15 +30,23 @@ function M.seen(key)
   return shown()[key] == true
 end
 
---- Record that the notice `key` has been shown.
 ---@param key string
-function M.mark(key)
+---@param value true?
+local function record(key, value)
   local keys = shown()
-  keys[key] = true
+  keys[key] = value
   local list = vim.tbl_keys(keys)
   table.sort(list)
   require("noethervim.util").write_state(state_file, list)
 end
+
+--- Record that the notice `key` has been shown.
+---@param key string
+function M.mark(key) record(key, true) end
+
+--- Let the notice `key` show again.
+---@param key string
+function M.forget(key) record(key, nil) end
 
 --- Wrap `text` to `width` columns.
 ---@param text string
