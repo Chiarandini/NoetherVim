@@ -1782,6 +1782,7 @@ Debugging: ~
               `<Leader>dD`   Choose again what to start
     `<F6>`    / `<Leader>dS`   Restart the session
     `<S-F5>`  / `<Leader>dT`   Terminate: stop the program, end the session
+                           and close the panels
     `<F10>`   / `<Leader>dn`   Step over
     `<F11>`   / `<Leader>ds`   Step into
     `<S-F11>` / `<Leader>df`   Step out
@@ -1813,11 +1814,12 @@ Debugging: ~
     `<Leader>dr`        Redraw the inline values shown beside variables
 
     Session and panels: ~
-    `<Leader>du`        Toggle the debug panels
-    `<C-w><C-d>`        The same toggle, from the window namespace
+    `<C-w><C-d>`        Toggle the debug panels, as `<C-w><C-r>` does the
+                        output of a run
+    `<Leader>du`        The same toggle, among the debugger's keys
     `<Leader>dp`        Pause a running program
     `<Leader>dt`        Disconnect, leaving the program running
-    `<Leader>dq`        Close the session
+    `<Leader>dq`        Close the session, and the panels
     `<Leader>dg`        Report the session: what is attached, and where
                         it has stopped
     `<Leader>dal`       Serve this Neovim on port 8086, to be attached to
@@ -1832,8 +1834,8 @@ Debugging: ~
         } } }
 <
 
-    The panels open when a session starts and stay when it ends, with the
-    program's output; `<Leader>du` closes them. Scopes, watches, call stack
+    The panels open when a session starts. They stay when the program ends by
+    itself, with its output: `<C-w><C-d>` or `<S-F5>` closes them. Scopes, watches, call stack
     and breakpoints are down the right side, the REPL and the program's
     console along the bottom. A program that asks for input gets it in the
     console: go there, press `i` and type. The line the session stopped

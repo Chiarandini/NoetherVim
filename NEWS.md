@@ -48,7 +48,8 @@ read that as `lua/<file>`.
 - **`<F5>` starts the program `<Leader>rf` runs, built first,** in every
   language. The entries have new names: "This program" or "This file" is the
   first. Where the build fails you get its errors, not the last build. The
-  panels stay when the program ends; `<Leader>du` closes them. In a
+  panels stay when the program ends by itself, and `<C-w><C-d>` closes them;
+  `<S-F5>` ends the program and closes them too. In a
   file that is no program itself, `<F5>` starts the program it belongs to.
 - **`<Leader>dq` ends a JavaScript session whole,** the browser included. It
   used to leave the browser open.

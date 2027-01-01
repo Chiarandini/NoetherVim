@@ -277,16 +277,42 @@ dap_pickers.frames = function()
 	})
 end
 
--- JavaScript's debugger runs a program in a session under its own, and closing
--- only that one leaves the browser open and the outer session half alive.
-local function quit_session()
+-- Whether you ended the session, and not the program: then there is nothing
+-- to say, and no output to keep the panels for.
+local by_you = false
+
+--- End debugging, in one of the ways there are, and close the panels. With no
+--- session it closes the panels a finished program left.
+---@param how fun(dap: table, session: table?)
+local function stop(how)
 	local dap = require("dap")
 	local session = dap.session()
-	if session and session.parent and session.config.request ~= "attach" then
-		dap.terminate({ hierarchy = true })
-	else
-		dap.close()
-	end
+	by_you = session ~= nil
+	if session or not package.loaded.dapui then how(dap, session) end
+	if package.loaded.dapui then require("dapui").close({}) end
+end
+
+-- JavaScript's debugger runs a program in a session under its own, and closing
+-- only that one leaves the browser open and the outer session half alive.
+---@param dap table
+---@param session table?
+---@return boolean
+local function ended_whole(dap, session)
+	if not (session and session.parent and session.config.request ~= "attach") then return false end
+	dap.terminate({ hierarchy = true })
+	return true
+end
+
+local function quit_session()
+	stop(function(dap, session)
+		if not ended_whole(dap, session) then dap.close() end
+	end)
+end
+
+local function terminate()
+	stop(function(dap, session)
+		if not ended_whole(dap, session) then dap.terminate() end
+	end)
 end
 
 ---Report what is being debugged and where it has stopped. The same facts are
@@ -433,6 +459,7 @@ end
 ---@param action string
 local function step(action)
 	if action == "continue" then return continue() end
+	if action == "terminate" then return terminate() end
 	require("dap")[action]()
 end
 
@@ -552,6 +579,7 @@ return {
 					})
 
 					dap.listeners.after.event_initialized["dapui_config"] = function()
+						by_you = false
 						-- A panel closed by hand leaves a layout that cannot open.
 						if not pcall(dapui.open, {}) then
 							pcall(dapui.close, {})
@@ -563,8 +591,8 @@ return {
 								{ "<F10>", "one line on" },
 								{ "<F11>", "into the call" },
 								{ "<F5>", "to the next stop" },
-								{ "<Leader>dT", "end it" },
-								{ "<Leader>du", "close or open the panels" },
+								{ "<S-F5>", "end it and close the panels; so does `" .. require("noethervim.util").shown("<Leader>dT") .. "`" },
+								{ "<C-w><C-d>", "close or open the panels" },
 							})
 					end
 					-- Not closed when the program ends: its output is in there, and a
@@ -572,13 +600,18 @@ return {
 					local said = -math.huge
 					local function ended(code)
 						-- Once: JavaScript's has two sessions for a program.
-						if vim.uv.now() - said < 1000 then return end
+						if by_you or vim.uv.now() - said < 1000 then return end
 						said = vim.uv.now()
-						local free = vim.tbl_isempty(require("dap.breakpoints").get())
-						vim.notify(require("noethervim.util").shown(("The program ended%s.%s `<Leader>du` closes the panels."):format(
-							code and code ~= 0 and (" with exit code " .. code) or "",
-							free and " It had no breakpoint to stop at: `<Leader>db` sets one." or "")),
-							vim.log.levels.INFO, { title = "Debugger" })
+						local notice = require("noethervim.util.notice")
+						local text = "The program ended" .. (code and code ~= 0 and (" with exit code " .. code) or "") .. "."
+						if vim.tbl_isempty(require("dap.breakpoints").get()) then
+							text = text .. " It had no breakpoint to stop at: `<Leader>db` sets one."
+						end
+						if not notice.seen("debug-panels") then
+							notice.mark("debug-panels")
+							text = text .. " `<C-w><C-d>` closes or opens the panels."
+						end
+						vim.notify(require("noethervim.util").shown(text), vim.log.levels.INFO, { title = "Debugger" })
 					end
 					dap.listeners.after.event_exited["dapui_config"] = function(session, body)
 						if not session.parent then ended(body and body.exitCode) end
@@ -625,8 +658,8 @@ return {
 			{ "<leader>dE", function() require("dapui").eval(vim.fn.input("Expression > "))        end, desc = "DAP: Evaluate Input" },
 			{ "<leader>dC", function() require("dap").set_breakpoint(vim.fn.input("[Condition] > ")) end, desc = "DAP: Conditional Breakpoint" },
 			{ "<leader>dl", function() require("dap").set_breakpoint(nil, nil, vim.fn.input("Log point message: ")) end, desc = "DAP: Log Breakpoint" },
-			{ "<leader>du", function() require("dapui").toggle()                                   end, desc = "DAP: Toggle UI" },
 			{ "<c-w><c-d>", function() require("dapui").toggle()                                   end, desc = "DAP: Toggle UI" },
+			{ "<leader>du", function() require("dapui").toggle()                                   end, desc = "DAP: Toggle UI" },
 			{ "<leader>dg", session_report,                                                             desc = "DAP: Report Session" },
 			{ "<leader>dp", function() require("dap").pause()                                      end, desc = "DAP: Pause" },
 			{ "<leader>dq", quit_session,                                                               desc = "DAP: Quit" },
