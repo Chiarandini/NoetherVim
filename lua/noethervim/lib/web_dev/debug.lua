@@ -215,6 +215,7 @@ function M.entries(dap, ft)
         end)
         if not one then return "Nothing started: no program was chosen." end
       end
+      config.joins = one.title
       config.port, config.cwd = one.port, web.root(ctx.path) or ctx.dir
     end)
   return list

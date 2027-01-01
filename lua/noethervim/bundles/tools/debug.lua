@@ -767,6 +767,13 @@ return {
 
 			require("noethervim.lib.debug.leave").setup(dap)
 
+			-- Joining a program shows nothing until a breakpoint is reached.
+			dap.listeners.after.attach["noethervim_joined"] = function(session, err)
+				if err or session.parent or not (session.config.name or ""):find("^A program already running") then return end
+				vim.notify(("Joined %s. It stops when the program reaches a breakpoint."):format(session.config.joins or "the program"),
+					vim.log.levels.INFO, { title = "Debugger" })
+			end
+
 			-- Callstack ghost highlights: fetch the stack on stop, redraw on
 			-- frame switches (after.scopes fires whenever current_frame moves),
 			-- clear on continue/exit, and paint newly-opened files mid-session.
