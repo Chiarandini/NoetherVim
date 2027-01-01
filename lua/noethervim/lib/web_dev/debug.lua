@@ -137,6 +137,30 @@ local function page(config, ctx, plan)
   config.runtimeExecutable, config.url, config.webRoot = exe, url, root or ctx.dir
 end
 
+--- The Node programs a debugger can join. Each answers at a port, 9229 unless
+--- it was told another; the process says nothing js-debug would use.
+---@param done fun(found: { port: integer, title: string }[])
+function M.waiting(done)
+  local ports = { [9229] = true }
+  for _, process in ipairs(require("dap.utils").get_processes({ filter = "%-%-inspect" })) do
+    local port = process.name:match("%-%-inspect[%w-]*=[%w.:%[%]]-(%d+)%f[%s%z]")
+    if port then ports[tonumber(port)] = true end
+  end
+  local found, left = {}, vim.tbl_count(ports)
+  for port in pairs(ports) do
+    vim.system({ "curl", "-s", "--max-time", "2", ("http://127.0.0.1:%d/json/list"):format(port) }, { text = true }, vim.schedule_wrap(function(r)
+      local ok, targets = pcall(vim.json.decode, r.stdout or "")
+      for _, target in ipairs(ok and type(targets) == "table" and targets or {}) do
+        if target.type == "node" then found[#found + 1] = { port = port, title = target.title } end
+      end
+      left = left - 1
+      if left > 0 then return end
+      table.sort(found, function(a, b) return a.port < b.port end)
+      done(found)
+    end))
+  end
+end
+
 ---@param dap table
 ---@param ft string
 ---@return table[]
@@ -178,10 +202,21 @@ function M.entries(dap, ft)
     end)
   list[#list + 1] = entry(dap, { name = "The page in a browser", type = "pwa-chrome" },
     function(config, ctx) return page(config, ctx) end)
-  list[#list + 1] = { type = "pwa-node", request = "attach", name = "A program already running (started with node --inspect)",
-    processId = require("dap.utils").pick_process, cwd = "${workspaceFolder}", sourceMaps = true, skipFiles = M.SKIP,
+  list[#list + 1] = entry(dap, { request = "attach", name = "A program already running (started with node --inspect)",
     -- What --inspect-brk holds back would stay so, with nothing to say it.
-    continueOnAttach = true }
+    continueOnAttach = true }, function(config, ctx)
+      local run = require("noethervim.run")
+      local found = run.await(M.waiting)
+      if #found == 0 then return "No program is waiting for the debugger. Start it with `node --inspect-brk file.js`." end
+      local one = found[1]
+      if #found > 1 then
+        one = run.await(function(done)
+          vim.ui.select(found, { prompt = "Which program?", format_item = function(p) return ("%s (port %d)"):format(p.title, p.port) end }, done)
+        end)
+        if not one then return "Nothing started: no program was chosen." end
+      end
+      config.port, config.cwd = one.port, web.root(ctx.path) or ctx.dir
+    end)
   return list
 end
 

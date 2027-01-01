@@ -877,6 +877,40 @@ do
   if not vim.deep_equal(counts, { 0, 0, 0, 1, 1, 1, 1 }) then fail("a step out of main()", vim.inspect(counts)) end
 end
 
+-- Where clangd is told to look: a build directory it would not try itself.
+for i, case in ipairs({
+  { { ["CMakeLists.txt"] = "project(x)", ["CMakePresets.json"] = '{"configurePresets":[{"name":"dev","binaryDir":"${sourceDir}/build/dev"}]}',
+    ["build/dev/CMakeCache.txt"] = "", ["build/dev/compile_commands.json"] = "[]" }, "build/dev" },
+  { { ["CMakeLists.txt"] = "project(x)", ["build/CMakeCache.txt"] = "", ["build/compile_commands.json"] = "[]" }, nil },
+  { { ["CMakeLists.txt"] = "project(x)", ["cmake-build-debug/CMakeCache.txt"] = "", ["cmake-build-debug/compile_commands.json"] = "[]",
+    ["compile_commands.json"] = "[]" }, nil },
+  { { ["meson.build"] = "project('x', 'c')", ["out/meson-info/intro-targets.json"] = "[]", ["out/compile_commands.json"] = "[]" }, "out" },
+  { { ["CMakeLists.txt"] = "project(x)" }, nil },
+}) do
+  ran = ran + 1
+  local top = tmp .. "/clangd/" .. i
+  for path, text in pairs(case[1]) do write(top .. "/" .. path, text) end
+  local dir = require("noethervim.lib.c_cpp.compile_commands").elsewhere(top)
+  if dir ~= (case[2] and top .. "/" .. case[2]) then fail("clangd " .. i, tostring(dir)) end
+end
+
+-- The programs a debugger can join, by the port each one waits at.
+do
+  ran = ran + 1
+  package.loaded["dap.utils"] = { get_processes = function() return { { name = "node --inspect-brk=9231 src/b.ts" },
+    { name = "node --inspect=127.0.0.1:9240 c.js" }, { name = "node --inspect a.js" }, { name = "node --inspect=0.0.0.0:9241 gone.js" } } end }
+  stub("curl", [[case "$4" in *:9229/*) t=a.js ;; *:9231/*) t=src/b.ts ;; *:9240/*) t=c.js ;; *) exit 7 ;; esac
+echo "[{\"type\":\"node\",\"title\":\"$t\"}]"]])
+  local found
+  require("noethervim.lib.web_dev.debug").waiting(function(list) found = list end)
+  vim.wait(3000, function() return found end, 5)
+  if not vim.deep_equal(found, { { port = 9229, title = "a.js" }, { port = 9231, title = "src/b.ts" }, { port = 9240, title = "c.js" } }) then
+    fail("programs a debugger can join", vim.inspect(found))
+  end
+  package.loaded["dap.utils"] = nil
+  vim.uv.fs_unlink(tmp .. "/bin/curl")
+end
+
 -- The major version of Java, asked for without waiting.
 for _, case in ipairs({ { 'openjdk version "27.0.1" 2026-10-21', 27 }, { 'java version "1.8.0_392"', 8 }, { "no such thing", nil } }) do
   ran = ran + 1
