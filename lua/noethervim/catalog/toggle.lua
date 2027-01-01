@@ -219,10 +219,19 @@ function M.with_bundles(content, keys)
   return new
 end
 
+---Whether init.lua has the bundle on, which this session may not know yet.
+---@param key string  `languages.python`
+---@return boolean
+function M.in_init(key)
+  local content = read_file(M.init_lua_path())
+  return content ~= nil and M.find_active_import(split_lines(content), "noethervim.bundles." .. key) ~= nil
+end
+
 ---Enable several bundles in one change: show its diff, and write it when
 ---accepted. Where the file cannot be edited, the lines to add are copied.
 ---@param keys string[]  `languages.python`
-function M.enable_all(keys)
+---@param after? fun()  once it is accepted or not
+function M.enable_all(keys, after)
   local path = M.init_lua_path()
   local content, err = read_file(path)
   if not content then
@@ -258,6 +267,7 @@ function M.enable_all(keys)
     title   = (#keys == 1 and "Enable bundle: %s" or "Enable bundles: %s"):format(names),
     diff    = M.unified_diff(lines, (split_lines(new)), path),
     on_done = function(accepted)
+      if after then vim.schedule(after) end
       if not accepted then
         return vim.notify("NoetherVim: nothing was changed", vim.log.levels.INFO)
       end

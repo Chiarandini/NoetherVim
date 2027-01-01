@@ -1026,17 +1026,17 @@ false` in `lua/config.lua` shows no such window.
                                                         *noethervim-language*
 `:NoetherVim language` shows, for the file you are in: ~
 
-    - the compiler or interpreter and its version, or where to get it
-    - the project or environment the file belongs to
-    - its language server and formatter
-    - what the run keys would run, and whether tests and the debugger
-      are ready
-    - how to start a new project, the commands the bundle adds, and where
-      to learn the language
+    - first, what is missing (`✗`), and what to do about it
+    - the bundles that are off, each with a line that turns on that one
+    - the keys for this file, and the command or program each would use
+    - how to start a project, when the file is in none
+    - what it is set up with: the compiler or interpreter and its version,
+      the project or environment, the language server
+    - the commands the bundle adds, and where to learn the language
 
-`✗` is something missing. `<CR>` on a line does what the line says: it
-turns bundles on, opens a page, or opens a terminal with the command
-typed, for you to read and run. `r` looks again, `q` closes.
+`<CR>` on a line does what the line says: it presses the key, turns a
+bundle on, opens a page, or opens a terminal with the command typed, for
+you to read and run. `r` looks again, `q` closes.
 `:NoetherVim language rust` is about a language you have no file of yet.
 
                                             *noethervim-bundle-toggle*

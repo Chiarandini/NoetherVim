@@ -375,5 +375,37 @@ do
     end
   end
 end
+-- What the card says first, and what it offers.
+do
+  local card = require("noethervim.inspect.language")
+  local go = require("noethervim.language").get("go")
+  local function bundle(name, state, optional)
+    return { key = (name == "go" and "languages." or "tools.") .. name, name = name, desc = "does " .. name, state = state, optional = optional }
+  end
+  local server = { id = "server", state = "waiting", text = "no language server" }
+  local keys = { id = "run", state = "ok", text = "", keys = { { "<F5>", "start", "go" } } }
+  for _, case in ipairs({
+    { "all there", { keys, { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("test", "on") } } },
+      "Everything is in place", { "turn on" } },
+    { "its bundle off", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "off"), bundle("test", "off"), bundle("repl", "off", true) } } },
+      "Go is not turned on", { "no language server" }, { "turn on all 2", "does go", "does test", "does repl (optional)" } },
+    { "one of them off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("test", "off") } } },
+      "Not all of it is turned on", { "turn on all" }, { "does test" } },
+    { "just turned on", { server, { id = "bundles", state = "ok", text = "", list = { bundle("go", "restart"), bundle("test", "off") } } },
+      "Quit Neovim and start it again to load what you turned on", { "does go", "no language server" }, { "does test" } },
+    { "only the optional one off", { { id = "bundles", state = "ok", text = "", list = { bundle("go", "on"), bundle("repl", "off", true) } } },
+      "Everything is in place", {}, { "does repl (optional)" } },
+    { "something missing", { keys, { id = "tests", state = "missing", text = "no pytest", cmd = "get it" } },
+      "Something is missing", { "Everything" }, { "no pytest", "get it", "<F5>" } },
+  }) do
+    ran = ran + 1
+    local lines = vim.tbl_map(function(l) return l.text end, card.render(case[2], go, vim.api.nvim_get_current_buf(), function() end))
+    local text, wrong = table.concat(lines, "\n"), nil
+    if not lines[2]:find(case[3], 1, true) then wrong = "begins with " .. lines[2] end
+    for _, no in ipairs(case[4]) do if text:find(no, 1, true) then wrong = "says " .. no end end
+    for _, yes in ipairs(case[5] or {}) do if not text:find(yes, 1, true) then wrong = "does not say " .. yes end end
+    if wrong then fail("card: " .. case[1], wrong .. "\n" .. text) end
+  end
+end
 print(("%d checks, %d failing"):format(ran, failed))
 vim.cmd(failed > 0 and "cquit 1" or "quitall!")

@@ -20,17 +20,17 @@ together with the three that run, test and debug code in any language.
 Neovim again. The first start installs the language server and the other
 tools, which takes a minute.
 
-Later, or if you closed the window, `:NoetherVim language` offers the same.
+Later, or if you closed the window, `:NoetherVim language` offers the same,
+and there you can also turn the bundles on one by one.
 
 ## What is missing?
 
 `:NoetherVim language`, or `SearchLeader+cl` (`<Space>cl`), answers that for
-the file you are in. It lists the
-compiler or interpreter, the project, the language server, the formatter,
-what the run keys would run, and whether tests and the debugger are ready.
-`✗` marks what is missing, and `<CR>` on that line does something about it:
-it opens the official page, or a terminal with the command typed for you to
-read and run. Below are the keys for this file, and what each does.
+the file you are in. What is missing comes first, marked `✗`, and `<CR>` on
+that line does something about it: it opens the official page, or a terminal
+with the command typed for you to read and run. Below are the keys for this
+file with the command each would run, and then what it is set up with: the
+compiler or interpreter, the project, and the language server.
 
 NoetherVim does not install compilers and does not create project files. It
 names the language's own command for that. Where a file has no tests it can

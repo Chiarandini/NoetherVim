@@ -84,6 +84,10 @@ local function show(meta)
   table.insert(lines, "")
   vim.list_extend(lines, notice.wrap(("Running, testing and debugging from the editor are bundles too, for every language: %s.")
     :format(table.concat(names, ", ")), width))
+  if (lang.repl or {})[vim.bo.filetype] then
+    vim.list_extend(lines, notice.wrap("The repl bundle is apart: it is for trying out lines one at a time, which not every "
+      .. "language can.", width))
+  end
   local first = lang.toolchain()
   if first.state == "missing" then
     table.insert(lines, "")
@@ -92,7 +96,7 @@ local function show(meta)
   vim.list_extend(lines, { "",
     "<CR>   turn all of it on: shows the change to your init.lua first",
     ("o      only the %s bundle"):format(meta.name),
-    "<Esc>  not now; :NoetherVim language has it whenever you want it", "" })
+    ("<Esc>  not now; %scl turns them on one by one"):format(vim.fn.keytrans(require("noethervim.util").search_leader)), "" })
   vim.list_extend(lines, notice.wrap(once, width))
   notice.float({
     lines = lines,

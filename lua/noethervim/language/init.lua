@@ -29,6 +29,12 @@ local M = {}
 ---@field debug? { program?: string, module?: string }  interpreted languages: what the debugger starts
 ---@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 
+---@class noethervim.CardKey
+---@field [1] string   the key; <CR> for something only the card does
+---@field [2] string   what it does
+---@field [3]? string  with what: the command, the program
+---@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
+
 ---@class noethervim.Check  one line of the language card
 ---@field id string  `toolchain`, `project`, `tests`, `debug`, ...
 ---@field state "ok"|"missing"|"waiting"|"note"
@@ -36,10 +42,9 @@ local M = {}
 ---@field cmd? string  the command that puts it right, typed into a terminal and not run
 ---@field cwd? string  where; the file's directory by default
 ---@field link? string  the official page, when no command does it
----@field bundles? string[]  the bundles that put it right
+---@field list? { key: string, name: string, desc: string, state: "on"|"off"|"restart", optional: boolean }[]  the bundles
 ---@field does? string  what <CR> does on the line, in words; the command or the page follows
----@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
----@field keys? { [1]: string, [2]: string }[]  the keys for it and what they do, for a line that is ok
+---@field keys? noethervim.CardKey[]  the keys for it, for a line that is ok
 ---@field absent? boolean  of a toolchain: none at all, so nothing else can work yet
 ---@field outside? boolean  of a place: the file is in no project
 

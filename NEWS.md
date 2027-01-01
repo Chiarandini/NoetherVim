@@ -8,10 +8,11 @@ read that as `lua/<file>`.
 ## 2026-12-31
 
 - **`:NoetherVim language` says what your file's language has, and what it
-  lacks.** The compiler, the project, the language server, the formatter, what
-  the run keys would run, and whether tests and the debugger are ready. `<CR>`
-  on a line with something missing opens the page or types the command for you,
-  and can begin the file's tests. `SearchLeader+cl` opens it.
+  lacks.** What is missing comes first, then the keys for this file and what
+  each would run, then the compiler, project and language server it found.
+  `<CR>` on a line does what it says: opens the page, types the command for
+  you, turns on a bundle, or begins the file's tests. `SearchLeader+cl` opens
+  it.
   Each language also has a page in
   [docs/languages](docs/languages/README.md).
 - **Every language bundle is offered, once,** on the first file of its
