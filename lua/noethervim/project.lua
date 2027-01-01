@@ -148,11 +148,21 @@ local function env_python(env)
   end
 end
 
+--- What the environment.yml at `root` calls its environment.
+---@param root string
+---@return string? name, string? file
+function M.conda_name(root)
+  for _, file in ipairs({ "environment.yml", "environment.yaml" }) do
+    local text = M.read(root .. "/" .. file)
+    if text then return ("\n" .. text):match("\nname:%s*[\"']?([%w_.-]+)"), file end
+  end
+end
+
 ---@class noethervim.Python
 ---@field exe string the interpreter
 ---@field env? string the environment's directory; nil for one that belongs to the system
 ---@field name string what to call it: `.venv`, a conda environment, `system`
----@field source "picked"|"project"|"shell"|"poetry"|"pipenv"|"system"
+---@field source "picked"|"project"|"shell"|"conda"|"poetry"|"pipenv"|"system"
 ---@field root? string the project's directory
 ---@field manager? "uv"|"poetry"|"pipenv"|"pdm"|"hatch"|"pixi"|"conda"|"pip" how the project manages it
 ---@field pending? boolean poetry or pipenv has been asked and has not answered
@@ -176,6 +186,21 @@ local function python_manager(root)
   -- pyproject.toml is what it leaves, and uv installed is what runs it.
   if toml ~= "" and M.exists(root, ".python-version") and vim.fn.executable("uv") == 1 then return "uv" end
   if toml ~= "" or M.exists(root, "requirements.txt") or M.exists(root, "setup.py") then return "pip" end
+end
+
+--- The environment that the environment.yml at `root` describes, where conda
+--- has made it. conda writes each one it makes into a list in the home
+--- directory; nothing in the project says where it is.
+---@param root string
+---@return string? exe, string? env
+local function conda_env(root)
+  local name = M.conda_name(root)
+  for env in (name and M.read(uv.os_homedir() .. "/.conda/environments.txt") or ""):gmatch("[^\r\n]+") do
+    if vim.fs.basename(env) == name then
+      local exe, dir = env_python(env)
+      if exe then return exe, dir end
+    end
+  end
 end
 
 --- What a slow manager was asked. `exe` false: there is no environment.
@@ -263,6 +288,13 @@ function M.python(path)
     end
     if last(dir) then break end
     dir = vim.fs.dirname(dir)
+  end
+
+  if root and manager == "conda" then
+    local exe, env = conda_env(root)
+    if exe and env then
+      return { exe = exe, env = env, name = vim.fs.basename(env), source = "conda", root = root, manager = manager }
+    end
   end
 
   for _, var in ipairs(manager ~= "uv" and { "VIRTUAL_ENV", "CONDA_PREFIX" } or {}) do

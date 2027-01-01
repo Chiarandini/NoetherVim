@@ -65,7 +65,7 @@ local function the_project()
     config.program, config.module, config.cwd = plan.debug.program, plan.debug.module, plan.cwd
     config.pythonPath = require("noethervim.project").python(ctx.path).exe
     local given = ctx.given(plan.takes)
-    if given ~= "" then config.args = run.words(given, plan.cwd) end
+    config.args = vim.list_extend(vim.list_slice(plan.debug.args or {}), run.words(given, plan.cwd))
     return config
   end })
 end

@@ -33,10 +33,52 @@ local function installed(python, root)
   return #vim.fn.glob(vim.fn.escape(python.env, "[]*?") .. "/lib/python3*/site-packages/" .. name .. "-*.dist-info", true, true) > 0
 end
 
+--- The Django project around `path`: where its manage.py is, and the settings
+--- that names.
+---@param path string
+---@return string? dir, string? settings
+function M.django(path)
+  local dir = project.up(path, { "manage.py" })
+  local text = dir and project.read(dir .. "/manage.py") or ""
+  if not text:find("DJANGO_SETTINGS_MODULE", 1, true) then return nil end
+  return dir, text:match("DJANGO_SETTINGS_MODULE[\"'],%s*[\"']([%w_.]+)")
+end
+
+--- Whether `path` is named as tests are. Django's are in each app's tests.py.
+---@param path string
+---@return boolean
+function M.is_test_file(path)
+  local name = vim.fs.basename(path)
+  return name:find("^test_.*%.py$") ~= nil or name:find("_test%.py$") ~= nil
+    or name == "tests.py" and M.django(path) ~= nil
+end
+
 --- A file of tests that does not run them itself.
 local function is_test(ctx)
-  local name = vim.fs.basename(ctx.path)
-  return (name:find("^test_.*%.py$") or name:find("_test%.py$")) and not ctx.text():find("__main__", 1, true)
+  return M.is_test_file(ctx.path) and not ctx.text():find("__main__", 1, true)
+end
+
+local UNITTEST = { "\n%s*import%s+unittest", "\n%s*from%s+unittest" }
+
+--- Whether the tests are written for Python's own unittest, or Django's,
+--- which is built on it: those need nothing installed.
+---@param ctx noethervim.RunContext
+---@return boolean
+local function needs_no_pytest(ctx)
+  local function says(text)
+    return vim.iter(UNITTEST):any(function(line) return ("\n" .. text):find(line) ~= nil end)
+  end
+  if says(ctx.text()) or M.django(ctx.path) then return true end
+  local root, looked = M.root(ctx.path), 0
+  local function enter(dir) return not dir:find("^%.") and dir ~= "node_modules" and dir ~= "venv" and dir ~= "site-packages" end
+  for name, kind in root and vim.fs.dir(root, { depth = 5, skip = function(dir) return enter(vim.fs.basename(dir)) end }) or function() end do
+    if kind == "file" and M.is_test_file(root .. "/" .. name) then
+      if says(project.read(root .. "/" .. name) or "") then return true end
+      looked = looked + 1
+      if looked == 50 then break end
+    end
+  end
+  return false
 end
 
 ---@param ctx noethervim.RunContext
@@ -76,6 +118,10 @@ local MAKE = { poetry = "poetry install", pipenv = "pipenv install", pdm = "pdm 
 ---@param root string
 ---@return string cmd, boolean listed  whether the project lists packages
 local function make_environment(python, root)
+  if python.manager == "conda" then
+    local _, file = project.conda_name(root)
+    return "conda env create -f " .. (file or "environment.yml"), true
+  end
   if python.manager == "uv" then return "uv sync", true end
   if MAKE[python.manager] then return MAKE[python.manager], true end
   if project.exists(root, "requirements.txt") then
@@ -91,7 +137,7 @@ end
 local function note(python)
   if not python.missing or python.manager == "uv" then return nil end
   local cmd = MAKE[python.manager]
-  if python.manager == "pip" then
+  if python.manager == "pip" or python.manager == "conda" then
     local make, listed = make_environment(python, python.root)
     if not listed then return nil end
     cmd = make
@@ -119,8 +165,19 @@ function M.file(ctx, done)
   end
   M.launch(ctx, function(how)
     if how.error then return done({ error = how.error }) end
-    if is_test(ctx) and M.has(how.python, "pytest") then
-      return done({ cmd = esc(how.python.exe) .. " -m pytest " .. esc(ctx.path), cwd = M.top(ctx.path) or ctx.dir })
+    if is_test(ctx) then
+      local python, django = esc(how.python.exe), M.django(ctx.path)
+      if M.has(how.python, "pytest") then
+        return done({ cmd = python .. " -m pytest " .. esc(ctx.path), cwd = M.top(ctx.path) or ctx.dir })
+      end
+      if django then
+        local module = vim.fs.relpath(django, ctx.path):gsub("%.py$", ""):gsub("/", ".")
+        return done({ cmd = ("%s manage.py test %s"):format(python, module), cwd = django })
+      end
+      if needs_no_pytest(ctx) then
+        local top = M.root(ctx.path) or ctx.dir
+        return done({ cmd = ("%s -m unittest %s"):format(python, esc(vim.fs.relpath(top, ctx.path))), cwd = top })
+      end
     end
     local script = M.script_of(ctx, how)
     if script then
@@ -181,6 +238,9 @@ local ADD = { uv = "uv add --dev %s", poetry = "poetry add --group dev %s", pdm 
 ---@param package string
 ---@return string
 function M.add_command(python, package)
+  if python.manager == "conda" and python.env then
+    return ("conda install -n %s %s"):format(vim.fs.basename(python.env), package)
+  end
   if python.manager and ADD[python.manager] then return ADD[python.manager]:format(package) end
   return ("%s -m pip install %s"):format(vim.fn.fnamemodify(python.exe, ":~:."), package)
 end
@@ -203,12 +263,12 @@ function M.ready(kind, ctx)
       return "This project has no environment yet. Create it with `" .. cmd .. "`.", cmd
     end
   end
-  if kind == "test" and not python.env and not ctx.text():find("unittest", 1, true) and not imports(python.exe, "pytest") then
+  if kind == "test" and not python.env and not needs_no_pytest(ctx) and not imports(python.exe, "pytest") then
     local cmd = uv() and (M.root(ctx.path) and "uv add --dev pytest" or "uv init && uv add --dev pytest")
       or "python3 -m venv .venv && .venv/bin/python -m pip install pytest"
     return "Running tests needs a project with pytest: `" .. cmd .. "`", cmd
   end
-  if kind == "test" and M.has(python, "pytest") == false and not ctx.text():find("unittest", 1, true) then
+  if kind == "test" and M.has(python, "pytest") == false and not needs_no_pytest(ctx) then
     local add = M.add_command(python, "pytest")
     return ("pytest is not installed in %s: `%s`"):format(vim.fn.fnamemodify(python.env, ":~:."), add), add
   end
@@ -277,6 +337,13 @@ function M.project(ctx, done)
     if #items == 1 then return done(items[1].plan) end
     if #items > 1 then return done({ choose = { prompt = "Run which script?", items = items } }) end
 
+    local django = M.django(ctx.path)
+    if django then
+      return done({ cmd = exe .. " manage.py runserver" .. args(ctx, "runserver"), cwd = django, takes = "runserver", note = note(python),
+        -- Without the reloader: it runs the server in a second process, which
+        -- the debugger would not stop.
+        debug = { program = django .. "/manage.py", args = { "runserver", "--noreload" } } })
+    end
     for _, base in ipairs({ root .. "/src", root }) do
       local mains = vim.fn.glob(base .. "/*/__main__.py", true, true)
       if #mains == 1 then
@@ -342,7 +409,12 @@ end
 --- `tests/` where the project has that, or keeps its code in `src/`.
 function M.test_file(ctx)
   local name = vim.fs.basename(ctx.path)
-  if name:find("^test_") or name:find("_test%.py$") or name == "conftest.py" or name:find("^__") then return nil end
+  if M.is_test_file(ctx.path) or name == "conftest.py" or name == "manage.py" or name:find("^__") then return nil end
+  -- A Django app has one file for them, which `startapp` makes.
+  if M.django(ctx.path) and project.exists(ctx.dir, "apps.py") and not project.exists(ctx.dir, "tests") then
+    return { path = ctx.dir .. "/tests.py", lines = { "from django.test import TestCase", "", "",
+      "class ExampleTest(TestCase):", "    def test_example(self):", "        self.assertEqual(1 + 1, 2)" } }
+  end
   local stem = name:gsub("%.py$", "")
   local root, dir = M.root(ctx.path), ctx.dir
   if root and (project.exists(root, "tests") or vim.startswith(ctx.path, root .. "/src/")) then dir = root .. "/tests" end
@@ -355,6 +427,10 @@ function M.test_file(ctx)
   if fn == "main" or not fn then
     return { path = path, lines = { "def test_" .. stem .. "():", "    assert 1 + 1 == 2" } }
   end
+  if needs_no_pytest(ctx) and not M.has(project.python(ctx.path), "pytest") then
+    return { path = path, lines = { "import unittest", "", "", ("class %sTest(unittest.TestCase):"):format(stem:sub(1, 1):upper() .. stem:sub(2)),
+      ("    def test_%s(self):"):format(fn:lower()), "        self.assertEqual(1 + 1, 2)" } }
+  end
   local module = project.exists(ctx.dir, "__init__.py") and module_of(ctx.path) or stem
   return { path = path, lines = { ("from %s import %s"):format(module, fn), "", "",
     ("def test_%s():"):format(fn:lower()), ("    assert %s(...) == ..."):format(fn) } }
@@ -362,6 +438,9 @@ end
 
 function M.code_file(ctx)
   local name = vim.fs.basename(ctx.path)
+  if name == "tests.py" and M.is_test_file(ctx.path) then
+    return project.exists(ctx.dir, "models.py") or project.exists(ctx.dir, "views.py") or false
+  end
   local stem = name:match("^test_(.+)%.py$") or name:match("^(.+)_test%.py$")
   return stem and (project.find(M.root(ctx.path) or ctx.dir, { stem .. ".py" }) or false)
 end
