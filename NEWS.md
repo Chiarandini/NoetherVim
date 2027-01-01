@@ -43,12 +43,26 @@ read that as `lua/<file>`.
 - **Tests save and build first, and say what stands in the way:** no pytest in
   the environment, no module, a runner that is not installed. `<Leader>ta` runs
   the tests of the file's project, not of the directory Neovim started in.
+- **A failed run says what went wrong and where**, and `:cc` goes there. This
+  replaces the quickfix list with the places the program named.
+- **Tests say how they ended,** and `<Leader>to` opens the subtest that failed.
+  A Vitest or Jest test you debug has no time limit.
+- **Values beside the code while debugging are at the end of the line.** To have
+  them inside it, `virt_text_pos = "inline"` in the `opts` of
+  `theHamsta/nvim-dap-virtual-text`.
 - **Java works on a new setup.** Its language server could not be installed, and
-  breakpoints and tests were ignored until the second session. It needs a JDK 25
+  breakpoints and tests were ignored until the second session. Its tests are
+  also found when Neovim was started in a folder above the project. It needs a JDK 25
   or newer, whatever your project targets.
 - **rustaceanvim is at version 9.** If you configure it through
   `vim.g.rustaceanvim`, see
   [its changelog](https://github.com/mrcjkb/rustaceanvim/blob/master/CHANGELOG.md).
+- **A `.rs` file in no Cargo project has a rust-analyzer of its own.** It no
+  longer fills the screen with `cargo check` errors. `:RustLsp` is there for
+  files in a project only.
+- **A project on TypeScript 7 or later uses TypeScript's own language server**
+  (`tsc`), and `ts_ls` serves the rest. If you configure `ts_ls` through
+  `vim.lsp.config`, such a project needs the same for `tsc`.
 - **The web bundle uses the project's own tools:** Biome, Deno or oxfmt format,
   and Biome or oxlint lint, where the project has them. HTML has its language
   server, and `<F5>` can debug the page in a browser.

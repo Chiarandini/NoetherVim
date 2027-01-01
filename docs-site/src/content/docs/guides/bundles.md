@@ -24,7 +24,7 @@ reads. Run that for the state of the bundles you actually have enabled.
 
 ### `c-cpp`
 
-Installs clangd on demand and adds the C and C++ treesitter parsers. With the debug bundle also enabled, registers the codelldb adapter and launch configurations for both languages; with the test bundle, runs CTest through neotest, whatever framework the project uses.
+Installs clangd on demand and adds the C and C++ treesitter parsers. With the debug bundle also enabled, registers the codelldb adapter and launch configurations for both languages; with the test bundle, runs the project's tests with CTest.
 
 ```lua
 { import = "noethervim.bundles.languages.c-cpp" }
@@ -56,7 +56,7 @@ Requires:
 
 ### `java`
 
-jdtls needs workspace management and jar paths that plain lspconfig cannot supply, so it gets a dedicated client, started per buffer with a workspace directory of its own. With the debug bundle also enabled it loads the Java debug and test jars into the server, which is what makes breakpoints and the JUnit adapter work.
+Errors as you type, completion and refactorings from jdtls, the language server Eclipse uses, which it installs for you. With the test bundle it runs JUnit tests in Maven and Gradle projects, and with the debug bundle it stops at breakpoints in programs and tests.
 
 ```lua
 { import = "noethervim.bundles.languages.java" }
