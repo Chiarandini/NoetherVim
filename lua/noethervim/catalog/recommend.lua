@@ -78,7 +78,7 @@ local function show(meta)
       keys = { { "<CR>", enable({ key }), desc = "review and enable the bundle" } } })
   end
 
-  local lines = { ("Set up %s?"):format(lang.name), "" }
+  local lines = { ("Turn on the bundles for %s?"):format(lang.name), "" }
   local desc = { [key] = meta.desc }
   local dir = require("noethervim.catalog.meta").dir()
   for _, b in ipairs(dir and require("noethervim.catalog.meta").scan(dir) or {}) do desc[b.category .. "." .. b.name] = b.desc end
