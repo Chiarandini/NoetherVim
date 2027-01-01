@@ -288,10 +288,11 @@ M.SpecialName = {
 }
 
 --- `q closes` on the buffers where it does. Read from the buffer's own `q`
---- mapping, so the hint cannot claim a key that is not bound.
+--- mapping, so the hint cannot claim a key that is not bound. Only in the
+--- window you are in: read from another one, `q` starts recording a macro.
 M.QCloseHint = {
   condition = function()
-    return vim.fn.maparg("q", "n", false, true).buffer == 1
+    return vim.api.nvim_get_current_win() == tonumber(vim.g.actual_curwin) and vim.fn.maparg("q", "n", false, true).buffer == 1
   end,
   provider = "q closes ",
   hl = function() return { fg = ctx.colors.text_unselected, italic = true } end,

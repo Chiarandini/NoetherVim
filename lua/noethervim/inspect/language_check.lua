@@ -144,6 +144,9 @@ function M.file(buf, lang, update)
   end
   local place = lang.place(ctx.path)
   add(place)
+  if lang.library and not place.outside then
+    add({ id = "add library", state = "note", text = lang.library(ctx.path) })
+  end
   add(server(buf, lang))
   add(format(buf))
   -- A file in no project has none to run, and that line is there already.

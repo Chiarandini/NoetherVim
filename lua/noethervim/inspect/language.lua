@@ -9,9 +9,19 @@ local ns = vim.api.nvim_create_namespace("noethervim.language")
 
 --- A terminal below with `cmd` typed and not run: you read it, and <CR> is
 --- yours to press.
+local shell ---@type { buf: integer, job: integer, cwd: string? }?
+
 ---@param cmd string
 ---@param cwd? string
 function M.type_command(cmd, cwd)
+  -- The terminal of the command before, if that has ended.
+  if shell and vim.api.nvim_buf_is_valid(shell.buf) and shell.cwd == cwd
+    and #(vim.api.nvim_get_proc_children(vim.fn.jobpid(shell.job)) or {}) == 0 then
+    local win = vim.fn.bufwinid(shell.buf)
+    if win ~= -1 then vim.api.nvim_set_current_win(win) else vim.cmd("botright 12split | buffer " .. shell.buf) end
+    vim.cmd.startinsert()
+    return vim.fn.chansend(shell.job, cmd)
+  end
   vim.cmd("botright 12new")
   local sent = false
   local job
@@ -21,7 +31,11 @@ function M.type_command(cmd, cwd)
     sent = true
     vim.defer_fn(function() pcall(vim.fn.chansend, job, cmd) end, 150)
   end })
+  shell = { buf = vim.api.nvim_get_current_buf(), job = job, cwd = cwd }
+  vim.api.nvim_create_autocmd("TermClose", { buffer = shell.buf, once = true, callback = function() shell = nil end })
   vim.cmd.startinsert()
+  vim.notify("The command is typed and waits for you: <CR> runs it, <Esc><Esc> leaves the terminal. Then look again with "
+    .. ":NoetherVim language.", vim.log.levels.INFO, { title = "NoetherVim" })
 end
 
 ---@class noethervim.CardLine
@@ -99,6 +113,10 @@ local function render(title, where, checks, lang, buf)
       local lead = ("   %s"):format(start.new)
       add(lead, { { 3, #lead, "String" } }, function() M.type_command(start.new --[[@as string]]) end)
       if start.open then add("   then open " .. start.open, { { 0, 13 + #start.open, "Comment" } }) end
+    end
+    if start.help then
+      local lead = "   :help " .. start.help
+      add(lead .. "   has the file to begin with", { { 3, #lead, "String" } }, function() vim.cmd.help(start.help) end)
     end
     add("   " .. start.link, { { 3, 3 + #start.link, "Underlined" } }, function() vim.ui.open(start.link) end)
   end
@@ -208,6 +226,13 @@ function M.language(name)
   end
   local buf = vim.api.nvim_get_current_buf()
   local language = require("noethervim.language")
+  -- From a terminal or a panel: the file beside it.
+  if vim.bo[buf].buftype ~= "" then
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local b = vim.api.nvim_win_get_buf(win)
+      if vim.bo[b].buftype == "" and language.get(vim.bo[b].filetype) then buf = b break end
+    end
+  end
   local lang = vim.bo[buf].buftype == "" and language.get(vim.bo[buf].filetype)
   if lang then return open(lang, buf) end
   local ft = vim.bo[buf].buftype == "" and vim.bo[buf].filetype or ""
