@@ -5,12 +5,42 @@
 
 local M = {}
 
+--- Run delve in the Console panel. On its own it has no terminal, and a
+--- program that asks for input would read the end of a file at once.
+---@param dap table
+---@param stock function  nvim-dap-go's adapter
+local function in_console(dap, stock)
+  return function(callback, config)
+    if config.console ~= "integratedTerminal" then return stock(callback, config) end
+    local socket = assert(vim.uv.new_tcp())
+    socket:bind("127.0.0.1", 0)
+    local port = socket:getsockname().port
+    socket:close()
+    local open = dap.defaults.go.terminal_win_cmd
+    local buf, win ---@type integer, integer?
+    if type(open) == "function" then
+      buf, win = open(config)
+    else
+      local code = vim.api.nvim_get_current_win()
+      vim.cmd(open)
+      buf = vim.api.nvim_get_current_buf()
+      vim.api.nvim_set_current_win(code)
+    end
+    vim.bo[buf].modified = false
+    vim.api.nvim_buf_call(buf, function()
+      vim.fn.jobstart({ "dlv", "dap", "-l", "127.0.0.1:" .. port }, { term = true, cwd = config.cwd,
+        height = win and vim.api.nvim_win_get_height(win), width = win and vim.api.nvim_win_get_width(win) })
+    end)
+    callback({ type = "server", host = "127.0.0.1", port = port, options = { max_retries = 60, initialize_timeout_sec = 60 } })
+  end
+end
+
 --- The program of the current file's package, as <Leader>rf runs it.
 ---@param dap table
 local function program(dap)
   return setmetatable({ type = "go", request = "launch", name = "This program" }, { __call = function(self)
     local run = require("noethervim.run")
-    local config = { type = self.type, request = self.request, name = self.name, outputMode = "remote" }
+    local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal" }
     local ctx, err = run.context(0)
     local function stop(why)
       vim.notify(why, vim.log.levels.WARN, { title = "Debugger" })
@@ -47,6 +77,7 @@ function M.setup()
     end
   end
   table.insert(kept, 1, program(dap))
+  dap.adapters.go = in_console(dap, dap.adapters.go)
   dap.configurations.go = kept
 end
 

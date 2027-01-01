@@ -463,18 +463,57 @@ return {
 					local dap, dapui = require("dap"), require("dapui")
 					dapui.setup(opts)
 
+					-- The console is on screen before the program starts in it: a
+					-- terminal made for a window it is not in is scrolled past
+					-- the first lines, and looks empty.
+					local console = dap.defaults.fallback.terminal_win_cmd
+					if type(console) == "function" then
+						dap.defaults.fallback.terminal_win_cmd = function(config)
+							pcall(dapui.open, {})
+							local buf = console(config)
+							local win = vim.fn.bufwinid(buf)
+							return buf, win ~= -1 and win or nil
+						end
+					end
+
 					-- The console panel is the debuggee's terminal, so a cursor in
 					-- it is in terminal mode and every global mapping is off. Give
 					-- it the stepping tier back, buffer-locally.
 					vim.api.nvim_create_autocmd("FileType", {
 						group    = vim.api.nvim_create_augroup("noethervim_dap_console_keys", { clear = true }),
 						pattern  = "dapui_console",
-						callback = function(args) bind_stepping("t", args.buf) end,
+						callback = function(args)
+							bind_stepping("t", args.buf)
+							-- With the program gone, the next key typed there would
+							-- close the panel, and the layout with it.
+							vim.api.nvim_create_autocmd("TermClose", { buffer = args.buf, callback = function()
+								if vim.api.nvim_get_current_buf() == args.buf then vim.cmd.stopinsert() end
+							end })
+						end,
 					})
 
-					dap.listeners.after.event_initialized["dapui_config"] = function() dapui.open({}) end
+					dap.listeners.after.event_initialized["dapui_config"] = function()
+						-- A panel closed by hand leaves a layout that cannot open.
+						if not pcall(dapui.open, {}) then
+							pcall(dapui.close, {})
+							dapui.open({})
+						end
+						local notice = require("noethervim.util.notice")
+						if notice.seen("debug-console") then return end
+						notice.mark("debug-console")
+						vim.notify("The program runs in the Console, the panel at the bottom right. If it asks for input, "
+							.. "go there, press i and answer.", vim.log.levels.INFO, { title = "Debugger" })
+					end
 					-- Not closed when the program ends: its output is in there, and a
-					-- run that never stopped has nothing else to show. <Leader>du closes.
+					-- run that never stopped has nothing else to show.
+					dap.listeners.after.event_exited["dapui_config"] = function(_, body)
+						local code = body and body.exitCode
+						local free = vim.tbl_isempty(require("dap.breakpoints").get())
+						vim.notify(("The program ended%s.%s %sdu closes the panels."):format(
+							code and code ~= 0 and (" with exit code " .. code) or "",
+							free and (" It had no breakpoint to stop at: %sdb sets one."):format(vim.g.mapleader) or "", vim.g.mapleader),
+							vim.log.levels.INFO, { title = "Debugger" })
+					end
 				end,
 			},
 			{
@@ -482,6 +521,9 @@ return {
 				-- Loaded by nvim-dap, or by [oV / ]oV through these commands.
 				cmd = { "DapVirtualTextEnable", "DapVirtualTextDisable", "DapVirtualTextToggle",
 					"DapVirtualTextForceRefresh" },
+				-- After the line, not inside it: `let total = 78 = score(...)`
+				-- reads as broken code.
+				opts = { virt_text_pos = "eol" },
 				config = function(_, opts)
 					require("nvim-dap-virtual-text").setup(opts)
 				end,
@@ -532,7 +574,10 @@ return {
 				provider = function()
 					local dap = package.loaded.dap
 					if not dap or not dap.session() then return nil end
-					return " " .. dap.status()
+					-- Each call hands out one message of a queue: the last is now.
+					local text
+					for _ = 1, 12 do text = dap.status() end
+					return " " .. text
 				end,
 			} },
 		}) } },
@@ -622,6 +667,12 @@ return {
 					local path = vim.api.nvim_buf_get_name(args.buf)
 					if path ~= "" then callstack_draw_in_buf(args.buf, path) end
 				end,
+			})
+
+			vim.api.nvim_create_autocmd("User", {
+				group    = vim.api.nvim_create_augroup("noethervim_dap_status", { clear = true }),
+				pattern  = "DapProgressUpdate",
+				callback = function() vim.cmd.redrawstatus() end,
 			})
 
 			-- Lua DAP adapter (one-small-step-for-vimkind). Assigned per key,

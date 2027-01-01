@@ -22,7 +22,9 @@ end
 --- The errors of a build, in the quickfix list.
 ---@param out vim.SystemCompleted
 ---@param cwd string
-function M.show_errors(out, cwd)
+---@param title? string
+function M.show_errors(out, cwd, title)
+  title = title or "Build for debugging"
   local items = {}
   -- Cargo's are JSON, a compiler message to a line.
   for line in (out.stdout or ""):gmatch("[^\n]+") do
@@ -36,14 +38,45 @@ function M.show_errors(out, cwd)
     end
   end
   if #items > 0 then
-    vim.fn.setqflist({}, " ", { title = "Build for debugging", items = items })
+    vim.fn.setqflist({}, " ", { title = title, items = items })
   else
     local back = vim.fn.chdir(cwd)
-    vim.fn.setqflist({}, " ", { title = "Build for debugging", efm = vim.go.errorformat,
+    vim.fn.setqflist({}, " ", { title = title, efm = vim.go.errorformat,
       lines = vim.split(vim.trim((out.stdout or "") .. "\n" .. (out.stderr or "")), "\n") })
     if back ~= "" then vim.fn.chdir(back) end
   end
   vim.cmd("botright copen | wincmd p")
+end
+
+--- Register codelldb, which debugs every compiled language here. Two bundles
+--- call this, and rustaceanvim registers its own where there is none.
+---
+--- Mason puts its bin directory first on PATH, so the name is enough.
+---@param dap table  the plugin, from the bundle that has it
+function M.codelldb(dap)
+  if dap.adapters.codelldb ~= nil then return end
+  dap.adapters.codelldb = {
+    type = "server",
+    -- The first start after an install or an update is slow on macOS.
+    options = { initialize_timeout_sec = 20 },
+    port = "${port}",
+    executable = { command = "codelldb", args = { "--port", "${port}" } },
+  }
+  if vim.fn.has("win32") == 1 then return end
+  -- codelldb starts the program through a helper in the terminal. The helper
+  -- waits for an answer codelldb does not send when the program ends, and
+  -- prints "EOF while parsing a value" under the output of a good run. What
+  -- really fails to start, codelldb reports itself.
+  dap.listeners.after.initialize["noethervim_codelldb"] = function(session)
+    if session.config.type ~= "codelldb" then return end
+    local requests = session.handlers.reverse_requests
+    local run = requests.runInTerminal
+    requests.runInTerminal = function(self, request)
+      request.arguments.args = vim.list_extend({ "sh", "-c", '"$@" 2>/dev/null || true', "codelldb" },
+        request.arguments.args)
+      return run(self, request)
+    end
+  end
 end
 
 --- An nvim-dap configuration for the program of the current file. nvim-dap

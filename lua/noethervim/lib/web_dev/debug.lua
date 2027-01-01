@@ -2,7 +2,7 @@
 
 local M = {}
 
-local SKIP = { "<node_internals>/**", "**/node_modules/**" }
+M.SKIP = { "<node_internals>/**", "**/node_modules/**" }
 
 --- An entry worked out when it is picked. `fill` adds to the configuration,
 --- or answers why it cannot.
@@ -13,7 +13,7 @@ local function entry(dap, base, fill)
   return setmetatable(vim.tbl_extend("keep", base, { type = "pwa-node", request = "launch" }), { __call = function(self)
     local config = {}
     for k, v in pairs(self) do config[k] = v end
-    config.sourceMaps, config.skipFiles = true, SKIP
+    config.sourceMaps, config.skipFiles = true, M.SKIP
     local ctx, why = require("noethervim.run").context(0)
     if ctx then why = fill(config, ctx) end
     if why then
@@ -79,7 +79,7 @@ function M.entries(dap, ft)
       config.runtimeExecutable, config.url, config.webRoot = exe, url, root or ctx.dir
     end)
   list[#list + 1] = { type = "pwa-node", request = "attach", name = "A program already running (started with node --inspect)",
-    processId = require("dap.utils").pick_process, cwd = "${workspaceFolder}", sourceMaps = true, skipFiles = SKIP }
+    processId = require("dap.utils").pick_process, cwd = "${workspaceFolder}", sourceMaps = true, skipFiles = M.SKIP }
   return list
 end
 

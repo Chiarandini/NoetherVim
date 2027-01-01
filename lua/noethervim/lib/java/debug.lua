@@ -4,10 +4,14 @@
 
 local M = {}
 
+local ours = false
+
 --- Call once a Java language server is running, with nvim-dap there.
+--- nvim-jdtls may have registered its own by then; it does so once.
 function M.setup()
+  if ours then return end
+  ours = true
   local dap = require("dap")
-  if dap.adapters.java then return end
   require("jdtls").setup_dap({ hotcodereplace = "auto" })
   local adapter, discover = dap.adapters.java, dap.providers.configs.jdtls
 
