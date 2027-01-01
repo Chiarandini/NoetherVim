@@ -37,6 +37,68 @@ local function build(path)
   return answer.dir
 end
 
+--- A TEST_P is one test here, and CTest has one for each of its values. The
+--- plugin works the values out from the source, which it can for a list of
+--- numbers; the others it called skipped, or did not show.
+local function parametrised()
+  local gtest, ctest = require("neotest-ctest.framework.gtest"), require("neotest-ctest.ctest")
+  -- In the query, and not in the functions it is given to: neotest reads the
+  -- files in a process of its own.
+  gtest.tests_query = gtest.tests_query:gsub('@namespace.name "TEST_P"', '@namespace.name "no macro"')
+    :gsub('"TEST" "TEST_F"', '"TEST" "TEST_F" "TEST_P"')
+  local errors = gtest.parse_errors
+
+  --- The TEST_P a CTest name belongs to: "Values/Suite.Name/3".
+  local function source_name(name) return name:match("^[%w_]+/([%w_]+%.[%w_]+)/") or name:match("^([%w_]+%.[%w_]+)/") end
+
+  -- The plugin reads the first failure of an output, and here are several.
+  function gtest.parse_errors(output)
+    local all = {}
+    for one, value in (output .. "\n"):gmatch("(%[%s+RUN%s+%].-%[%s+FAILED%s+%])([^\n]*)") do
+      value = value:match("GetParam%(%) = (.+) %(%d+ ms%)")
+      for _, err in ipairs(errors(one)) do
+        if value and not value:find("^%d+%-byte object") then err.message = "With " .. value .. ":\n" .. err.message end
+        all[#all + 1] = err
+      end
+    end
+    return all
+  end
+
+  local testcases, results = ctest.testcases, ctest.parse_test_results
+  function ctest:testcases()
+    local all = testcases(self)
+    for name, case in pairs(vim.deepcopy(all)) do
+      local test = source_name(name)
+      if test and all[test] then
+        all[test].index = all[test].index .. "," .. case.index
+      elseif test then
+        all[test] = { index = tostring(case.index), executable = case.executable, args = vim.tbl_map(function(arg)
+          return (arg:gsub("^%-%-gtest_filter=.*", "--gtest_filter=" .. test .. "/*:*/" .. test .. "/*"))
+        end, case.args) }
+      end
+    end
+    return all
+  end
+  function ctest:parse_test_results()
+    local all = results(self)
+    for name, case in pairs(vim.deepcopy(all)) do
+      local test = source_name(name)
+      if test then
+        local sum = all[test] or { status = case.status, time = 0, output = "" }
+        sum.time = sum.time + case.time
+        if case.status == "fail" then
+          sum.output = (sum.status == "fail" and sum.output or "") .. case.output .. "\n"
+          sum.status = "fail"
+        elseif case.status == "run" and sum.status ~= "fail" then
+          sum.status = "run"
+        end
+        all[test] = sum
+      end
+    end
+    return all
+  end
+end
+
 ---@return table adapter
 function M.adapter()
   local adapter = require("neotest-ctest").setup({
@@ -53,6 +115,7 @@ function M.adapter()
       "(argument_list (identifier) ?")
   end
 
+  parametrised()
   local ctest = require("neotest-ctest.ctest")
   local new = ctest.new
   local dir ---@type string?

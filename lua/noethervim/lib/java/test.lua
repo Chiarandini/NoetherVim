@@ -9,26 +9,32 @@ local function say(text)
   vim.notify(text, vim.log.levels.WARN, { title = "Tests" })
 end
 
+--- The language server of the project `path` is in.
+---@param path string
+---@return vim.lsp.Client?
+local function server(path)
+  local workspace = require("noethervim.language.java").workspace(path)
+  for _, client in ipairs(vim.lsp.get_clients({ name = "jdtls" })) do
+    if client.config.root_dir == workspace then return client end
+  end
+end
+
 --- Compile what changed, and answer whether the module of `path` has no
 --- errors. From one of neotest's tasks.
 ---@param path string
+---@param roots string[]  the modules whose tests run
 ---@return boolean
-local function compiled(path)
+local function compiled(path, roots)
   local nio, java = require("nio"), require("noethervim.language.java")
-  local workspace = java.workspace(path)
-  local client ---@type vim.lsp.Client?
-  for _, c in ipairs(vim.lsp.get_clients({ name = "jdtls" })) do
-    if c.config.root_dir == workspace then client = c end
-  end
+  local client = server(path)
   if not client then return true end -- the plugin starts one, or says why not
   -- After `mvn clean` the server still thinks that it is up to date: only
   -- being asked for everything makes the classes come back.
-  local root = java.root(path)
   local all = false
-  if root then
+  for _, root in ipairs(roots) do
     local out = root .. (vim.uv.fs_stat(root .. "/pom.xml") and "/target/test-classes" or "/bin/test")
     local class = path:match("/src/test/java/(.+)%.java$")
-    all = class and vim.uv.fs_stat(out .. "/" .. class .. ".class") == nil
+    all = all or class and vim.uv.fs_stat(out .. "/" .. class .. ".class") == nil
       or #vim.fs.find(function(name) return name:find("%.class$") ~= nil end, { path = out, type = "file" }) == 0
   end
   local built = nio.control.future()
@@ -52,9 +58,62 @@ local function compiled(path)
   return false
 end
 
+--- The modules the tests of `tree` are in.
+---@param tree table neotest's
+---@return string[] roots
+local function modules(tree)
+  local java, roots = require("noethervim.language.java"), {}
+  for _, position in tree:iter() do
+    if position.type == "file" then
+      local root = java.root(position.path)
+      if root and not vim.tbl_contains(roots, root) then roots[#roots + 1] = root end
+    end
+  end
+  return roots
+end
+
+--- All the tests of a build with modules: those of each module in turn, as
+--- one run. The plugin takes the directory it is given for one module, and
+--- the language server knows none at the top.
+---@param adapter table
+local function by_module(adapter)
+  local build_spec, results = adapter.build_spec, adapter.results
+  adapter.build_spec = function(args)
+    local position = args.tree:data()
+    local roots = position.type == "dir" and modules(args.tree) or {}
+    if #roots == 0 or (#roots == 1 and not args.tree:get_key(roots[1])) or vim.deep_equal(roots, { position.path }) then
+      return build_spec(args)
+    end
+    local parts, commands = {}, {}
+    for _, root in ipairs(roots) do
+      local tree = args.tree:get_key(root)
+      local spec = tree and build_spec(vim.tbl_extend("force", args, { tree = tree, strategy = "integrated" }))
+      if spec then
+        parts[#parts + 1] = { spec = spec, tree = tree }
+        commands[#commands + 1] = ("(cd %s && %s)"):format(vim.fn.shellescape(spec.cwd),
+          table.concat(vim.tbl_map(vim.fn.shellescape, spec.command), " "))
+      end
+    end
+    return { command = { "sh", "-c", table.concat(commands, "; ") }, cwd = position.path, context = { modules = parts } }
+  end
+  adapter.results = function(spec, result, tree)
+    if not (spec.context and spec.context.modules) then return results(spec, result, tree) end
+    local all = {}
+    for _, part in ipairs(spec.context.modules) do
+      all = vim.tbl_extend("force", all, results(part.spec, result, part.tree))
+    end
+    return all
+  end
+end
+
 ---@return table adapter
 function M.adapter()
-  local adapter = require("neotest-java")({})
+  -- The plugin asks the first server it finds, for every project: with two
+  -- open, the tests of the second never ended.
+  local stock = require("neotest-java.core.spec_builder.compiler").client_provider
+  local function provider(dir) return server(vim.fs.normalize(dir:to_string())) or stock(dir) end
+  local adapter = require("neotest-java")({}, { client_provider = provider,
+    lsp_compiler = require("neotest-java.core.spec_builder.compiler.lsp_compiler")({ client_provider = provider }) })
   local asking ---@type table?
 
   --- The runner is there, or is now: asked for once, also when neotest
@@ -99,8 +158,9 @@ function M.adapter()
     return vim.iter(adapter.config.test_classname_patterns):any(function(pattern) return class:match(pattern) ~= nil end)
   end
 
+  by_module(adapter)
   return require("noethervim.language.tests").before(adapter, function(args)
-    return runner() and compiled(args.tree:data().path)
+    return runner() and compiled(args.tree:data().path, modules(args.tree))
   end)
 end
 

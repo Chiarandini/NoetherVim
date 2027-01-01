@@ -357,6 +357,42 @@ do
   local got = require("noethervim.lib.web_dev.test").vitest_pattern(node("test", "a + b", group))
   if got ~= [[^\s?add\s\(ints\)(?: >)?\sa\s\+\sb$]] then fail("vitest pattern", got) end
 end
+-- A test.each is one test in the file, and many in what the runner says.
+do
+  local web = require("noethervim.lib.web_dev.test")
+  local function node(name)
+    return { data = function() return { type = "test", name = name } end, parent = function() return nil end }
+  end
+  local function gather(titles, cases)
+    local list, all, results = {}, {}, {}
+    for _, title in ipairs(titles) do list[#list + 1] = { type = "test", path = "/a.test.ts", id = "/a.test.ts::" .. title } end
+    for _, case in ipairs(cases) do
+      local id = "/a.test.ts::" .. case[1]
+      all[#all + 1] = { id = id, status = case[2], message = "no" }
+      results[id] = { status = case[2], short = case[1], errors = case[2] == "failed" and { { message = "no", line = 3 } } or nil }
+    end
+    local i, tree = 0, {}
+    function tree.iter() return function() i = i + 1 if list[i] then return i, list[i] end end end
+    return web.gather(tree, results, all)
+  end
+  local function check(what, ok, got)
+    ran = ran + 1
+    if not ok then fail("test.each " .. what, vim.inspect(got)) end
+  end
+  local id = "/a.test.ts::%i%% of $a.b is %i"
+  local good = gather({ "%i%% of $a.b is %i" }, { { "0% 0 of 4 is NaN", "passed" }, { "25% of 4 is 1", "passed" } })
+  check("passes", good[id] and good[id].status == "passed" and vim.tbl_count(good) == 1, good)
+  local bad = gather({ "%i%% of $a.b is %i", "adds up" },
+    { { "0% of 4 is 0", "failed" }, { "25% of 4 is 1", "passed" }, { "adds up", "passed" } })
+  check("fails", bad[id].status == "failed" and #bad[id].errors == 1 and bad[id].errors[1].line == 3
+    and bad[id].errors[1].message == "0% of 4 is 0:\nno" and bad["/a.test.ts::adds up"].status == "passed", bad)
+  local own = gather({ "%s works", "it works" }, { { "a works", "passed" }, { "it works", "failed" } })
+  check("leaves the others", own["/a.test.ts::%s works"].status == "passed" and own["/a.test.ts::it works"].status == "failed", own)
+  local same = gather({ "works" }, { { "works", "failed" }, { "works", "passed" } })
+  check("with one title", same["/a.test.ts::works"].status == "failed", same)
+  local pattern = web.vitest_pattern(node("%i%% of $a (x)"))
+  check("pattern", pattern == [[^\s?.*.*\sof\s.*\s\(x\)$]], pattern)
+end
 -- The program picked is asked for once in a project, and a stray file's is its own.
 do
   local run, asked = require("noethervim.run"), 0

@@ -66,9 +66,9 @@ function M.consumer(client)
       require("nio").run(function()
         local id = failed_at(path, row)
         vim.schedule(function()
-          local ctx = not id and require("noethervim.run").context(0)
+          local ctx = not id and require("noethervim.run").context(0) or nil
           local lang = ctx and require("noethervim.language").get(ctx.ft)
-          if lang and lang.plain_tests then
+          if ctx and lang and lang.plain_tests then
             return lang.plain_tests(ctx, function(plan)
               if not plan then return require("neotest").output.open({ enter = true }) end
               vim.notify(require("noethervim.util").shown("These tests are plain programs, run together: `<Leader>ta` shows what they print."),

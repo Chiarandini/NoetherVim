@@ -55,6 +55,13 @@ read that as `lua/<file>`.
 - **Tests save and build first, and say what stands in the way:** no pytest in
   the environment, no module, a runner that is not installed. `<Leader>ta` runs
   the tests of the file's project, not of the directory Neovim started in.
+- **Projects of several packages work as one:** Cargo and uv workspaces, Go
+  modules, Maven and Gradle builds, CMake projects, npm and pnpm workspaces.
+  `<Leader>ta` runs the tests of every package, and `<F5>` in a library starts
+  a program that uses it. Rust, Go, Maven and uv programs run from the top
+  directory: a relative path in their arguments begins there.
+- **Tests that were not found or wrongly failed now count:** those in `.tsx`
+  and `.jsx` files, `test.each` of Vitest and Jest, and GoogleTest's `TEST_P`.
 - **The Python REPL of the repl bundle is the project's**, so `import` finds its
   packages. It was `python3` from your shell.
 - **A language server that is not installed is named once,** with the command for

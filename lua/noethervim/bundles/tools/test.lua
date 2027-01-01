@@ -83,6 +83,7 @@ return {
 		config = function(_, opts)
 			opts.consumers = opts.consumers or {}
 			opts.consumers.noethervim = require("noethervim.lib.test.results").consumer
+			require("noethervim.lib.test.parsers").setup()
 			require("neotest").setup(opts)
 		end,
 
