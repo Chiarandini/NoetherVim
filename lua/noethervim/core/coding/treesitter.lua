@@ -219,6 +219,17 @@ return {
 				end
 			end
 
+			-- The queries change with the plugin, the parsers only when its
+			-- `build` has compiled them, in the background: quitting before
+			-- that leaves parsers the queries do not fit, and an error in
+			-- every buffer with that language in it. Does nothing when each
+			-- parser is the one the plugin names.
+			vim.api.nvim_create_autocmd("User", {
+				pattern = "VeryLazy",
+				once = true,
+				callback = function() ts.update() end,
+			})
+
 			if opts.auto_install then
 				local registry = require("nvim-treesitter.parsers")
 				vim.api.nvim_create_autocmd("FileType", {
