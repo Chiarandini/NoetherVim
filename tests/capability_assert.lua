@@ -76,10 +76,8 @@ local SPECS = {
 		-- `key_at` is where checkpoint 5c parks the cursor before pressing the
 		-- run-nearest key: a literal from the line declaring the passing test.
 		test = { file = "src/main.rs", bin = "cargo-nextest", key_at = "fn passes" },
-		-- Stop inside add(), where `a` is 40 regardless of how the binary was
-		-- launched. rustaceanvim's autoloaded "Cargo: build" config builds the
-		-- crate and runs the resulting binary under codelldb.
-		debug = { line = 3, adapter = "codelldb", config = "^Cargo: build", var = "a", value = "40" },
+		-- Stop inside add(), where `a` is 40. The entry builds the crate first.
+		debug = { line = 3, adapter = "codelldb", config = "^This program$", var = "a", value = "40" },
 		-- A type mismatch, not an unresolved name: rust-analyzer reports
 		-- mismatches natively on didChange, while "cannot find function" comes
 		-- from cargo check, which only runs on save.
@@ -99,10 +97,9 @@ local SPECS = {
 		tool = "python3", lsp = { "basedpyright", "ruff" }, parser = "python",
 		node = "function_definition",
 		run_file = "42",
-		-- Python has no project-level run: there is no convention that is true
-		-- across setuptools, poetry, uv and a bare script directory.
+		-- The fixture is a bare folder of scripts: no project to run.
 		run_project = false,
-		fmt = { file = "messy.py", bin = "black", expect = "def messy(a):" },
+		fmt = { file = "messy.py", bin = "ruff", expect = "def messy(a):" },
 		test = { file = "test_main.py", bin = "pytest", key_at = "def test_passes" },
 		debug = { line = 2, adapter = "debugpy", config = "", var = "a", value = "40" },
 		lint = { inject = "def __cap_broken():\n    return __cap_missing()" },
@@ -110,15 +107,13 @@ local SPECS = {
 	cpp = {
 		bundle = "languages.c-cpp", dir = "cpp", main = "main.cpp", ft = "cpp",
 		tool = "c++", lsp = { "clangd" }, parser = "cpp", node = "function_definition",
-		run_file = "42", run_project = false,  -- `make` builds; it does not run
+		run_file = "42", run_project = "42",
 		fmt = { file = "messy.cpp", bin = "clang-format", expect = "int messy(int a)" },
 		-- The bundle registers one CTest adapter for both filetypes, and the c
 		-- row exercises it against a real CMake project. Standing up a second
 		-- identical project here would duplicate, not add.
 		test = { na = "one CTest adapter serves both filetypes; graded on the c row" },
-		debug = { line = 4, adapter = "codelldb", config = "", var = "a", value = "40",
-		          program = "main_debug",
-		          build = { "c++", "-g", "-O0", "main.cpp", "-o", "main_debug" } },
+		debug = { line = 4, adapter = "codelldb", config = "", var = "a", value = "40" },
 		lint = { inject = "int __cap_broken() { return __cap_missing(); }" },
 	},
 	latex = {
@@ -138,13 +133,13 @@ local SPECS = {
 	},
 	web = {
 		bundle = "languages.web-dev", dir = "web", main = "main.ts", ft = "typescript",
-		tool = "node", lsp = { "ts_ls" }, parser = "typescript",
+		tool = "node", lsp = { "tsc", "ts_ls" }, parser = "typescript",
 		node = "function_declaration",
 		run_file = "42", run_project = "42",
 		fmt = { file = "messy.ts", bin = "prettierd",
 		        expect = "export function messy(a: number): number" },
 		test = { file = "main.test.ts", bin = "npx", key_at = [[test("passes"]] },
-		debug = { file = "main.js", ft = "javascript", line = 2, adapter = "pwa-node",
+		debug = { line = 2, adapter = "pwa-node",
 		          config = "", var = "a", value = "40" },
 		lint = { inject = "const __capBroken: number = \"not a number\";" },
 	},
@@ -168,7 +163,7 @@ local SPECS = {
 	c = {
 		bundle = "languages.c-cpp", dir = "c", main = "main.c", ft = "c",
 		tool = "cc", lsp = { "clangd" }, parser = "c", node = "function_definition",
-		run_file = "42", run_project = false,  -- `make` builds; it does not run
+		run_file = "42", run_project = false,  -- it has two programs, so the key asks which
 		fmt = { file = "messy.c", bin = "clang-format", expect = "int messy(int a)" },
 		-- The test row uses the CMake/doctest fixture rather than the plain
 		-- Makefile one: CTest is what neotest-ctest drives, and a Makefile
@@ -189,19 +184,11 @@ local SPECS = {
 		-- that look identical from the outside: the project did not build, or
 		-- ctest cannot see the tests, or the adapter cannot see ctest.
 		diagnose = { "ctest", "--test-dir", "build", "-N" } },
-		-- c-cpp's launch config asks for the executable path with vim.fn.input,
-		-- so the probe answers it the way a user would.
-		-- Built to its own path, not `main`: checkpoint 7 compiles main.c to
-		-- `main` without -g, and `make main` then sees it up to date and skips
-		-- the debug build, so the breakpoint never binds and the program runs
-		-- to completion. Two checkpoints must not share one artifact.
 		-- Line 4, the first statement of the body, not line 3, the signature.
 		-- A breakpoint on a function's opening line binds inside the prologue,
 		-- before the parameters reach their stack slots, and reads garbage: on
 		-- Linux this produced `a=32767` while macOS happened to read 40.
-		debug = { line = 4, adapter = "codelldb", config = "", var = "a", value = "40",
-		          program = "main_debug",
-		          build = { "cc", "-g", "-O0", "main.c", "-o", "main_debug" } },
+		debug = { line = 4, adapter = "codelldb", config = "", var = "a", value = "40" },
 		lint = { inject = "int __cap_broken(void) { return __cap_missing(); }" },
 	},
 }
@@ -301,7 +288,7 @@ else
 	local run = require("noethervim.run")
 	local function check_run(kind, cp, expected)
 		if expected == false then
-			record(cp, "N/A", "no project-level run convention for " .. LANG)
+			record(cp, "N/A", "the fixture has no one program to run as a project")
 			return
 		end
 		local cmd, cwd = run.command(kind, buf)
@@ -314,7 +301,8 @@ else
 		if res.code ~= 0 then
 			record(cp, "FAIL", ("exit %d: %s"):format(res.code,
 				vim.trim((res.stderr or ""):gsub("%s+", " ")):sub(1, 90)))
-		elseif out ~= expected then
+		-- npm and make say what they run before the program says anything.
+		elseif out:match("[^\n]*$") ~= expected then
 			record(cp, "FAIL", ("stdout %q, expected %q"):format(out:sub(1, 40), expected))
 		else
 			record(cp, "PASS", cmd:sub(1, 60))
@@ -659,11 +647,6 @@ else
 			record("6 debug", "FAIL", ("adapter %q not registered; have: %s")
 				:format(d.adapter, table.concat(names, ", ")))
 		else
-			-- Some fixtures need a binary on disk before anything can launch it.
-			if d.build then
-				vim.system(d.build, { cwd = fixture }):wait(180000)
-			end
-
 			-- Checkpoint 5 may have left a session behind: neotest-ctest runs
 			-- tests through this same codelldb adapter, and dap.run() on top of
 			-- a live session does not produce a second stop. Start from a clean
@@ -675,16 +658,20 @@ else
 			end
 			pcall(dap.clear_breakpoints)
 
-			-- The debug row may use a different file from the rest: TypeScript
-			-- is stripped to JavaScript before it runs, so a breakpoint on the
-			-- .ts source needs sourcemaps the fixture does not build. Debugging
-			-- plain JavaScript is the bundle's baseline claim, so that is what
-			-- is asserted here.
 			local dtarget = fixture .. "/" .. (d.file or spec.main)
 			vim.cmd("edit! " .. vim.fn.fnameescape(dtarget))
 			local dbuf = vim.api.nvim_get_current_buf()
 
-			local configs = dap.configurations[d.ft or spec.ft] or {}
+			-- All that <F5> offers: Java's come from a provider, which waits
+			-- for the language server inside a coroutine.
+			local configs, asked = {}, false
+			coroutine.wrap(function()
+				for _, provider in pairs(dap.providers.configs) do
+					vim.list_extend(configs, provider(dbuf) or {})
+				end
+				asked = true
+			end)()
+			poll(60000, function() return asked end)
 			local chosen
 			for _, c in ipairs(configs) do
 				if d.config == "" or (c.name or ""):match(d.config) then chosen = c; break end
@@ -694,17 +681,6 @@ else
 				record("6 debug", "FAIL", ("no configuration for %s (%d present)")
 					:format(spec.ft, #configs))
 			else
-				-- The C launch config asks for the executable with
-				-- `vim.fn.input`, which cannot be answered headlessly: `vim.fn`
-				-- is metatable-backed, so assigning a stub over it does not
-				-- take, and the real prompt then blocks until the budget runs
-				-- out. Supply the answer as config data instead: the same
-				-- value a user would type, without the prompt.
-				if d.program then
-					chosen = vim.tbl_extend("force", chosen,
-						{ program = fixture .. "/" .. d.program })
-				end
-
 				vim.api.nvim_win_set_cursor(0, { d.line, 0 })
 				dap.toggle_breakpoint()
 

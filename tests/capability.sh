@@ -82,7 +82,7 @@ clean_fixtures() { # lang
         rust)   rm -rf "$FIXTURES/rust/target" "$FIXTURES/rust/Cargo.lock" \
                        "$FIXTURES/rust-ws/target" "$FIXTURES/rust-ws/Cargo.lock" ;;
         go)     rm -f "$FIXTURES/go/capfixture" ;;
-        c|cpp)  rm -rf "$FIXTURES/$1/main" "$FIXTURES/$1/main_debug" "$FIXTURES/$1/build" ;;
+        c|cpp)  rm -rf "$FIXTURES/$1/main" "$FIXTURES/$1/build" ;;
         java)   rm -rf "$FIXTURES/java/target" ;;
         python) find "$FIXTURES/python" \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} + ;;
     esac

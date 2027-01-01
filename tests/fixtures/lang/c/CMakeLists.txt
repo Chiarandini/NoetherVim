@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
-project(capfixture CXX)
+project(capfixture C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+add_executable(main main.c)
 
 enable_testing()
 add_executable(tests capfixture_test.cpp)
