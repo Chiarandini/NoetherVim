@@ -16,6 +16,29 @@ M.install = { text = "Rust comes from rustup", link = "https://rustup.rs" }
 
 function M.root(path) return (project.up(path, { "Cargo.toml" })) end
 
+function M.top(path)
+  local root = M.root(path)
+  return root and (project.workspace(root, "Cargo.toml", "[workspace]"))
+end
+
+---@param root string
+---@return string?
+local function package_name(root)
+  return ("\n" .. (project.read(root .. "/Cargo.toml") or "")):match("\n%s*%[package%].-\n%s*name%s*=%s*[\"']([^\"']+)")
+end
+
+--- Where Cargo is started for the package at `root`, and how it is told which
+--- package is meant: in a workspace, from its top, where you would type it
+--- and where the paths you give the program begin.
+---@param root string
+---@return string cwd, string option  `` or ` -p name`
+local function place(root)
+  local top = project.workspace(root, "Cargo.toml", "[workspace]")
+  local name = package_name(root)
+  if top == root or not name then return root, "" end
+  return top, " -p " .. name
+end
+
 local function args(ctx) return ctx.args ~= "" and " -- " .. ctx.args or "" end
 
 --- The binaries of the package at `root`, by Cargo's own rules: src/main.rs
@@ -61,8 +84,9 @@ end
 --- `target` is what Cargo is told to run: `--bin two`, or "" where it can
 --- choose by itself.
 local function cargo(ctx, root, target)
-  target = target ~= "" and " " .. target or ""
-  return { cmd = "cargo run" .. target .. args(ctx), cwd = root,
+  local cwd, package = place(root)
+  target = package .. (target ~= "" and " " .. target or "")
+  return { cmd = "cargo run" .. target .. args(ctx), cwd = cwd,
     build = "cargo build --message-format=json" .. target, program = built }
 end
 
@@ -82,19 +106,43 @@ function M.file(ctx, done)
   -- examples/x.rs or examples/x/main.rs, and the same for the others.
   if named("src/bin") then return done(cargo(ctx, root, "--bin " .. named("src/bin"))) end
   if named("examples") then return done(cargo(ctx, root, "--example " .. named("examples"))) end
-  if named("tests") then return done({ cmd = "cargo test --test " .. named("tests") .. args(ctx), cwd = root }) end
-  if named("benches") then return done({ cmd = "cargo bench --bench " .. named("benches") .. args(ctx), cwd = root }) end
+  local cwd, package = place(root)
+  if named("tests") then return done({ cmd = "cargo test" .. package .. " --test " .. named("tests"), cwd = cwd }) end
+  if named("benches") then return done({ cmd = "cargo bench" .. package .. " --bench " .. named("benches"), cwd = cwd }) end
   local names, default = M.binaries(root)
   if rel == "src/main.rs" and not default and names[1] then return done(cargo(ctx, root, "--bin " .. names[1])) end
+  -- A library has nothing to run; its tests are the nearest true reading.
+  if #names == 0 then return done({ cmd = "cargo test" .. package, cwd = cwd }) end
   M.project(ctx, done)
+end
+
+--- The programs of the workspace that `root` is a package of.
+---@param ctx noethervim.RunContext
+---@param root string
+---@return { label: string, plan: noethervim.RunPlan }[]
+local function programs(ctx, root)
+  local top, text = project.workspace(root, "Cargo.toml", "[workspace]")
+  local items = {}
+  for _, dir in ipairs(text and project.members(top, text:match("%[workspace%].*"), "Cargo.toml") or {}) do
+    local names, default = M.binaries(dir)
+    for _, name in ipairs(names) do
+      items[#items + 1] = { label = name, plan = cargo(ctx, dir, (default and #names == 1) and "" or "--bin " .. name) }
+    end
+  end
+  return items
 end
 
 function M.project(ctx, done)
   local root = M.root(ctx.path)
   if not root then return done({ error = "No Rust project here (looked for Cargo.toml)." }) end
   local names, default = M.binaries(root)
-  -- A library has nothing to run; its tests are the nearest true reading.
-  if #names == 0 then return done({ cmd = "cargo test" .. args(ctx), cwd = root }) end
+  if #names == 0 then
+    local items = programs(ctx, root)
+    if #items == 1 then return done(items[1].plan) end
+    if #items > 1 then return done({ choose = { prompt = "Which program?", items = items } }) end
+    local cwd, package = place(root)
+    return done({ cmd = "cargo test" .. package, cwd = cwd })
+  end
   if default then return done(cargo(ctx, root, "")) end
   done({ choose = { prompt = "Which binary?", items = vim.tbl_map(function(name)
     return { label = name, plan = cargo(ctx, root, "--bin " .. name) }
@@ -147,8 +195,9 @@ end
 function M.place(path)
   local root = M.root(path)
   if root then
-    local name = ("\n" .. (project.read(root .. "/Cargo.toml") or "")):match("%[package%].-\n%s*name%s*=%s*[\"']([^\"']+)")
-    return { id = "project", state = "ok", text = name and ("the package " .. name) or "a Cargo workspace", cwd = root }
+    local name = package_name(root)
+    return { id = "project", state = "ok", cwd = root, text = name and ("the package " .. name
+      .. (M.top(path) ~= root and ", in a workspace" or "")) or "a Cargo workspace" }
   end
   return { id = "project", state = "note", outside = true, text = "no Cargo project here: the file runs by itself, and cannot use a library",
     cmd = "cargo init", cwd = vim.fs.dirname(path) }
@@ -156,7 +205,8 @@ end
 
 --- Unit tests go in the file they test.
 function M.test_file(ctx)
-  if not M.root(ctx.path) or ctx.text():find("#%[test%]") or ctx.path:find("build%.rs$") then return nil end
+  if not M.root(ctx.path) or ctx.text():find("#%[test%]") or ctx.path:find("build%.rs$")
+    or ctx.path:find("/examples/") or ctx.path:find("/tests/") or ctx.path:find("/benches/") then return nil end
   local fn = ("\n" .. ctx.text()):match("\n%s*pub fn ([%w_]+)") or "it"
   return { path = ctx.path, lines = { "", "#[cfg(test)]", "mod tests {", "    use super::*;", "", "    #[test]",
     ("    fn %s_works() {"):format(fn), "        assert_eq!(1 + 1, 2);", "    }", "}" } }

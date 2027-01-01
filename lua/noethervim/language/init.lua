@@ -54,6 +54,7 @@ local M = {}
 ---@field root? fun(path: string): string?
 ---@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
 ---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
+---@field top? fun(path: string): string?  the workspace the package at `root` is one of, or `root`
 ---@field debugger? string  a debugger that runs native programs, by its executable
 ---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?, string?  what stops it before it starts, and the command that helps
 ---@field preview? fun(ctx: noethervim.RunContext): string?  what running means, where working out the command would start something

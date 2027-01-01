@@ -16,6 +16,29 @@ M.install = { text = "Python", link = "https://www.python.org/downloads/" }
 
 function M.root(path) return (project.up(path, project.PYTHON)) end
 
+function M.top(path)
+  local root = M.root(path)
+  return root and (project.workspace(root, "pyproject.toml", "[tool.uv.workspace]"))
+end
+
+--- Whether the project at `root` is itself installed in the environment, so
+--- that its modules are found from anywhere.
+---@param python noethervim.Python
+---@param root string?
+---@return boolean
+local function installed(python, root)
+  local name = root and ("\n" .. (project.read(root .. "/pyproject.toml") or "")):match("\n%[project%].-\n%s*name%s*=%s*[\"']([^\"']+)")
+  if not name or not python.env then return false end
+  name = name:lower():gsub("[-_.]+", "_")
+  return #vim.fn.glob(vim.fn.escape(python.env, "[]*?") .. "/lib/python3*/site-packages/" .. name .. "-*.dist-info", true, true) > 0
+end
+
+--- A file of tests that does not run them itself.
+local function is_test(ctx)
+  local name = vim.fs.basename(ctx.path)
+  return (name:find("^test_.*%.py$") or name:find("_test%.py$")) and not ctx.text():find("__main__", 1, true)
+end
+
 local function args(ctx) return ctx.args ~= "" and " " .. ctx.args or "" end
 
 --- The module `path` is, and the directory to start it from.
@@ -92,6 +115,11 @@ function M.file(ctx, done)
   end
   M.launch(ctx, function(how)
     if how.error then return done({ error = how.error }) end
+    if is_test(ctx) and M.has(how.python, "pytest") then
+      return done({ cmd = esc(how.python.exe) .. " -m pytest " .. esc(ctx.path), cwd = M.top(ctx.path) or ctx.dir })
+    end
+    local script = M.script_of(ctx, how)
+    if script then return done({ cmd = esc(script) .. args(ctx), cwd = how.cwd }) end
     local exe = through_uv(how.python) and "uv run python -u" or esc(how.python.exe) .. " -u"
     done({ cmd = exe .. " " .. (how.module and "-m " .. how.module or esc(ctx.path)) .. args(ctx), cwd = how.cwd,
       note = note(how.python) })
@@ -107,7 +135,12 @@ function M.launch(ctx, done)
     -- `from .x import y` works only in a module started by its name. Any
     -- other file runs as itself: `-m` would move its working directory and
     -- hide the files beside it from `import`.
-    if ("\n" .. ctx.text()):find("\n%s*from%s+%.") then how.module, how.cwd = module_of(ctx.path) end
+    local root, packaged = M.root(ctx.path), project.exists(ctx.dir, "__init__.py") ~= nil
+    if packaged and installed(python, root) then
+      how.module, how.cwd = module_of(ctx.path), M.top(ctx.path) --[[@as string]]
+    elseif ("\n" .. ctx.text()):find("\n%s*from%s+%.") then
+      how.module, how.cwd = module_of(ctx.path)
+    end
     done(how)
   end)
 end
@@ -171,21 +204,42 @@ function M.ready(kind, ctx)
     local add = M.add_command(python, "pytest")
     return ("pytest is not installed in %s: %s"):format(vim.fn.fnamemodify(python.env, ":~:."), add), add
   end
+  if kind == "debug" and vim.fn.executable("debugpy") ~= 1 and not imports("python3", "debugpy") then
+    local absent, soon = require("noethervim.language.debug").absent("Python", "debugpy")
+    return absent, nil, soon
+  end
 end
 
 --- The names in `[project.scripts]` (or poetry's table) of a pyproject.toml.
----@return string[]
+---@return string[] names, table<string, string> modules  the module each is in
 function M.scripts(root)
-  local names, inside = {}, false
+  local names, modules, inside = {}, {}, false
   for line in ((project.read(root .. "/pyproject.toml") or "") .. "\n"):gmatch("(.-)\r?\n") do
     local header = line:match("^%s*%[([^%[%]]+)%]")
     if header then
       inside = header == "project.scripts" or header == "tool.poetry.scripts"
     elseif inside then
-      names[#names + 1] = line:match('^%s*"?([%w_.-]+)"?%s*=')
+      local name, module = line:match('^%s*"?([%w_.-]+)"?%s*=%s*["\']?([%w_.]*)')
+      if name then
+        names[#names + 1], modules[name] = name, module
+      end
     end
   end
-  return names
+  return names, modules
+end
+
+--- The script that `module` is the program of: `shop = "shop.cli:main"`. Such
+--- a file only defines main(), and running it alone would print nothing.
+---@param ctx noethervim.RunContext
+---@param how { python: noethervim.Python, module?: string }
+---@return string? program  in the environment
+function M.script_of(ctx, how)
+  local root = M.root(ctx.path)
+  if not (root and how.module and how.python.env) or ctx.text():find("__main__", 1, true) then return nil end
+  local names, modules = M.scripts(root)
+  for _, name in ipairs(names) do
+    if modules[name] == how.module then return project.exists(how.python.env, "bin", name) end
+  end
 end
 
 function M.project(ctx, done)
@@ -196,18 +250,21 @@ function M.project(ctx, done)
     if gone then return done(gone) end
     local uv = through_uv(python)
     local exe = uv and "uv run python -u" or esc(python.exe) .. " -u"
-    local items = {}
-    for _, name in ipairs(M.scripts(root)) do
+    local items, scripts = {}, M.scripts(root)
+    local top, workspace = project.workspace(root, "pyproject.toml", "[tool.uv.workspace]")
+    -- A library of a workspace: what the others can run.
+    if #scripts == 0 and workspace then
+      for _, dir in ipairs(project.members(top, workspace:match("%[tool%.uv%.workspace%].*"), "pyproject.toml")) do
+        vim.list_extend(scripts, (M.scripts(dir)))
+      end
+    end
+    for _, name in ipairs(scripts) do
       local bin = python.env and project.exists(python.env, "bin", name)
       local cmd = bin and esc(bin) or (python.manager == "uv" and vim.fn.executable("uv") == 1) and "uv run " .. name
         or python.manager == "poetry" and "poetry run " .. name
-      items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx), cwd = root, debug = bin and { program = bin } } or {
+      items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx), cwd = top, debug = bin and { program = bin } } or {
         error = ("`%s` is a script of this project, and the project is not installed in its environment: "
           .. "%s -m pip install -e ."):format(name, vim.fn.fnamemodify(python.exe, ":~:.")) } }
-  if kind == "debug" and vim.fn.executable("debugpy") ~= 1 and not imports("python3", "debugpy") then
-    local absent, soon = require("noethervim.language.debug").absent("Python", "debugpy")
-    return absent, nil, soon
-  end
     end
     if #items == 1 then return done(items[1].plan) end
     if #items > 1 then return done({ choose = { prompt = "Run which script?", items = items } }) end
@@ -266,18 +323,22 @@ end
 --- `tests/` where the project has that, or keeps its code in `src/`.
 function M.test_file(ctx)
   local name = vim.fs.basename(ctx.path)
-  if name:find("^test_") or name:find("_test%.py$") or name == "conftest.py" then return nil end
+  if name:find("^test_") or name:find("_test%.py$") or name == "conftest.py" or name:find("^__") then return nil end
   local stem = name:gsub("%.py$", "")
   local root, dir = M.root(ctx.path), ctx.dir
   if root and (project.exists(root, "tests") or vim.startswith(ctx.path, root .. "/src/")) then dir = root .. "/tests" end
+  -- Kept in a directory of their kind: tests/unit/.
+  local there = vim.fs.find({ "test_" .. stem .. ".py", stem .. "_test.py" }, { path = dir, type = "file" })[1]
+  if there then return { path = vim.fs.normalize(there), lines = {} } end
   local path = dir .. "/test_" .. stem .. ".py"
-  local fn = ("\n" .. ctx.text()):match("\ndef ([%a][%w_]*)%(")
+  local text = "\n" .. ctx.text()
+  local fn = text:match("\ndef ([%a][%w_]*)%(") or text:match("\nclass ([%a][%w_]*)")
   if fn == "main" or not fn then
     return { path = path, lines = { "def test_" .. stem .. "():", "    assert 1 + 1 == 2" } }
   end
   local module = project.exists(ctx.dir, "__init__.py") and module_of(ctx.path) or stem
   return { path = path, lines = { ("from %s import %s"):format(module, fn), "", "",
-    ("def test_%s():"):format(fn), ("    assert %s(...) == ..."):format(fn) } }
+    ("def test_%s():"):format(fn:lower()), ("    assert %s(...) == ..."):format(fn) } }
 end
 
 function M.library(path)

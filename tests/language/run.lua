@@ -96,6 +96,18 @@ local cases = {
     project = "?a|b" },
   { "py __main__", { ["pyproject.toml"] = "", [V] = "", ["src/d/__main__.py"] = "" }, "src/d/__main__.py",
     project = { "'@/.venv/bin/python' -u -m d", "@/src" } },
+  { "py installed package", { ["pyproject.toml"] = '[tool.uv.workspace]\nmembers = ["p/*"]', ["uv.lock"] = "", [V] = "",
+    [".venv/lib/python3.12/site-packages/my_app-1.dist-info/x"] = "", ["p/a/pyproject.toml"] = '[project]\nname = "my-app"\n[project.scripts]\nrun-it = "a:f"',
+    [".venv/bin/run-it"] = "", ["p/a/src/a/__init__.py"] = "", ["p/a/src/a/m.py"] = "import os\n" }, "p/a/src/a/m.py", args = "x.json",
+    file = { "'@/.venv/bin/python' -u -m a.m x.json", "@" }, project = { "'@/.venv/bin/run-it' x.json", "@" } },
+  { "py script's module", { ["pyproject.toml"] = '[project]\nname = "app"\n[project.scripts]\nrun-it = "app.cli:main"', [V] = "",
+    [".venv/lib/python3.12/site-packages/app-1.dist-info/x"] = "", [".venv/bin/run-it"] = "", ["src/app/__init__.py"] = "",
+    ["src/app/cli.py"] = "def main(): pass\n" }, "src/app/cli.py", file = { "'@/.venv/bin/run-it'", "@" } },
+  { "py workspace library", { ["pyproject.toml"] = '[tool.uv.workspace]\nmembers = ["p/*"]', ["uv.lock"] = "", [V] = "",
+    ["p/a/pyproject.toml"] = '[project.scripts]\nrun-it = "a:f"', [".venv/bin/run-it"] = "", ["p/l/pyproject.toml"] = "[project]",
+    ["p/l/src/l/m.py"] = "" }, "p/l/src/l/m.py", project = { "'@/.venv/bin/run-it'", "@" } },
+  { "py tests", { ["pyproject.toml"] = "", [V] = "", [".venv/lib/python3.12/site-packages/pytest/__init__.py"] = "", ["tests/test_a.py"] = "def test_a(): pass\n" },
+    "tests/test_a.py", file = { "'@/.venv/bin/python' -m pytest '@/tests/test_a.py'", "@" } },
   { "py no entry point", { ["pyproject.toml"] = "", ["x.py"] = "" }, "x.py", project = "!does not say what running it means" },
   { "py under package.json", { ["package.json"] = "{}", ["tools/a.py"] = "" }, "tools/a.py", project = "!No Python project" },
 
@@ -114,6 +126,16 @@ local cases = {
   { "rs [[bin]]", { ["Cargo.toml"] = '[package]\nname = "d"\n[[bin]]\nname = "k"\npath = "k.rs"\n[dependencies]\n', ["k.rs"] = "", ["src/lib.rs"] = "" }, "src/lib.rs",
     project = { "cargo run", "@" } },
   { "rs arguments", { ["Cargo.toml"] = '[package]\nname = "d"', ["src/main.rs"] = "" }, "src/main.rs", args = "--n 3", file = { "cargo run -- --n 3", "@" } },
+
+  { "rs workspace program", { ["Cargo.toml"] = '[workspace]\nmembers = ["crates/*"]', ["crates/l/Cargo.toml"] = '[package]\nname = "l"',
+    ["crates/l/src/lib.rs"] = "", ["crates/a/Cargo.toml"] = '[package]\nname = "a"', ["crates/a/src/main.rs"] = "" }, "crates/a/src/main.rs",
+    args = "x.json", file = { "cargo run -p a -- x.json", "@" }, project = { "cargo run -p a -- x.json", "@" } },
+  { "rs workspace library", { ["Cargo.toml"] = '[workspace]\nmembers = ["crates/*"]', ["crates/l/Cargo.toml"] = '[package]\nname = "l"',
+    ["crates/l/src/lib.rs"] = "", ["crates/a/Cargo.toml"] = '[package]\nname = "a"', ["crates/a/src/main.rs"] = "" }, "crates/l/src/lib.rs",
+    args = "x.json", file = { "cargo test -p l", "@" }, project = { "cargo run -p a -- x.json", "@" } },
+  { "rs workspace, two programs", { ["Cargo.toml"] = '[workspace]\nmembers = ["l", "a"]', ["l/Cargo.toml"] = '[package]\nname = "l"',
+    ["l/src/lib.rs"] = "", ["l/tests/t.rs"] = "", ["a/Cargo.toml"] = '[package]\nname = "a"', ["a/src/main.rs"] = "", ["a/src/bin/b.rs"] = "" }, "l/tests/t.rs",
+    file = { "cargo test -p l --test t", "@" }, project = "?a|b" },
 
   -- Go
   { "go loose", { ["a.go"] = GOMAIN }, "a.go", file = { "go run '@/a.go'", "@" }, project = "!No Go module" },
@@ -352,12 +374,15 @@ end
 do
   local P = tmp .. "/tests-of/"
   write(P .. "py/pyproject.toml") write(P .. "src/pyproject.toml") write(P .. "src/src/pkg/__init__.py")
+  write(P .. "deep/pyproject.toml") write(P .. "deep/tests/unit/test_a.py")
   write(P .. "go/go.mod", "module x\n") write(P .. "rs/Cargo.toml", "[package]\n")
   for _, case in ipairs({
     { "python", "py/order.py", "def total(x): pass\n", "py/test_order.py", "from order import total" },
     { "python", "py/main.py", "def main(): pass\n", "py/test_main.py", "def test_main():" },
     { "python", "src/src/pkg/a.py", "def f(): pass\n", "src/tests/test_a.py", "from pkg.a import f" },
     { "python", "py/test_order.py", "" },
+    { "python", "deep/a.py", "def f(): pass\n", "deep/tests/unit/test_a.py" },
+    { "python", "deep/b.py", "class Bee:\n    pass\n", "deep/tests/test_b.py", "from b import Bee" },
     { "go", "go/a.go", "package a\n\nfunc Sum() {}\n", "go/a_test.go", "package a" },
     { "go", "go/a_test.go", "package a\n" },
     { "rust", "rs/src/lib.rs", "pub fn sum() {}\n", "rs/src/lib.rs", "" },

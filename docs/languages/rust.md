@@ -44,7 +44,12 @@ but it cannot use a crate and has no tests in the editor.
 `<Leader>rf` runs the target the file belongs to: a program in `src/bin/`,
 an example, or the tests of a file in `tests/` or of a library.
 `<Leader>rp` is `cargo run`, and asks which when there are several programs.
-Workspaces work the same way.
+
+In a workspace both run from its top directory, so a path you give the
+program begins there: `cargo run -p shop -- data/order.json`. From a library
+crate, `<Leader>rp` and `<F5>` start one of the workspace's programs, so a
+breakpoint in the library is reached. Arguments and choices are kept for the
+whole workspace, and `<Leader>ta` runs every crate's tests.
 
 `<F5>` builds first. It starts the program when the build is good, and
 shows the compiler's errors when it is not.

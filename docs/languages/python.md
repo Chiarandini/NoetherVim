@@ -55,6 +55,13 @@ A script with its dependencies written at the top (`# /// script`) runs
 through uv too. `<Leader>rp` runs `[project.scripts]`, a package's
 `__main__.py`, or `main.py`.
 
+A file of a package that is installed in the environment, as uv does with the
+project's own, runs as a module from the project's top directory. One that
+only defines the `main()` of a script runs that script, and a test file runs
+its tests. In a uv workspace everything starts from the workspace's top, a
+library's `<Leader>rp` and "The project" under `<F5>` offer the scripts of the
+other packages, and `<Leader>ta` runs every package's tests.
+
 Ruff formats and lints. A project that configures black is formatted with
 black.
 

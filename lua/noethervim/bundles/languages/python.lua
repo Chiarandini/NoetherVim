@@ -139,9 +139,13 @@ return {
 		dependencies = { "nvim-neotest/neotest-python" },
 		opts = function(_, opts)
 			opts.adapters = opts.adapters or {}
-			table.insert(opts.adapters, require("neotest-python")({
+			local adapter = require("neotest-python")({
 				python = function(root) return require("noethervim.lib.python.env").command(root) end,
-			}))
+			})
+			-- In a uv workspace "all the tests" are those of every package.
+			local root = adapter.root
+			adapter.root = function(dir) return require("noethervim.language.python").top(dir) or root(dir) end
+			table.insert(opts.adapters, adapter)
 		end,
 	},
 }

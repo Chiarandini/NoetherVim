@@ -62,11 +62,11 @@ local function test(fn, debug)
 	end
 end
 
---- The directory whose tests <leader>ta runs: the file's project, or the
+--- The directory whose tests <leader>ta runs: the file's project or workspace, or the
 --- working directory outside one.
 ---@param file string
 local function project_of(file)
-	return require("noethervim.project").root(file, vim.bo.filetype) or vim.uv.cwd()
+	return require("noethervim.project").top(file, vim.bo.filetype) or vim.uv.cwd()
 end
 
 return {

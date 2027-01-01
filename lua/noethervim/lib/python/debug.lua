@@ -27,6 +27,8 @@ local function this_file(extra)
     if how.error then
       vim.notify(how.error, vim.log.levels.WARN)
       config.program = dap.ABORT
+    elseif require("noethervim.language.python").script_of(ctx, how) then
+      config.program = require("noethervim.language.python").script_of(ctx, how)
     elseif how.module then
       config.module = how.module
     else

@@ -354,4 +354,45 @@ function M.root(path, ft)
   return (M.up(path, { ".git" }))
 end
 
+--- The directory of a workspace above the package at `root`: the nearest one
+--- whose `file` has the line `header`, or `root` itself.
+---@param root string
+---@param file string  `Cargo.toml`
+---@param header string  `[workspace]`
+---@return string top, string? text  of its file, when there is a workspace
+function M.workspace(root, file, header)
+  local last, dir = boundary(root), root
+  while dir do
+    local text = M.read(dir .. "/" .. file)
+    if text and ("\n" .. text):find("\n%s*" .. vim.pesc(header)) then return dir, text end
+    if last(dir) then break end
+    dir = vim.fs.dirname(dir)
+  end
+  return root
+end
+
+--- The packages a workspace names: `members = ["crates/*", "tool"]`.
+---@param top string
+---@param text string  of its file, from the header on
+---@param file string
+---@return string[] dirs
+function M.members(top, text, file)
+  local out = {}
+  for glob in (text:match("\n%s*members%s*=%s*%[(.-)%]") or ""):gsub("#[^\n]*", ""):gmatch("[\"']([^\"']+)[\"']") do
+    for _, found in ipairs(vim.fn.glob(vim.fn.escape(top, "[]*?") .. "/" .. glob .. "/" .. file, true, true)) do
+      out[#out + 1] = vim.fs.dirname(vim.fs.normalize(found))
+    end
+  end
+  return out
+end
+
+--- Where the project as a whole begins: a workspace, for a package of one.
+---@param path string
+---@param ft string
+---@return string?
+function M.top(path, ft)
+  local lang = require("noethervim.language").get(ft)
+  return lang and lang.top and lang.top(path) or M.root(path, ft)
+end
+
 return M

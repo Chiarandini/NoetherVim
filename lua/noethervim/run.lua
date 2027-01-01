@@ -78,7 +78,7 @@ local function read_args()
 end
 
 --- What arguments are kept for: the project, or a file outside one.
-local function args_key(path, ft) return project.root(path, ft) or path end
+local function args_key(path, ft) return project.top(path, ft) or path end
 
 --- The arguments programs of `path`'s project are given, as you typed them.
 ---@param path string
@@ -341,7 +341,7 @@ local picked = {} ---@type table<string, string>
 local before = {} ---@type table<string, string>  what was picked until M.forget, offered first
 
 ---@param ctx noethervim.RunContext
-local function pick_key(ctx) return project.root(ctx.path, ctx.ft) or ctx.path end
+local function pick_key(ctx) return project.top(ctx.path, ctx.ft) or ctx.path end
 
 --- One of `choose.items`: the one picked before in this project, by running
 --- or by debugging, or else the reader is asked.
