@@ -88,7 +88,7 @@ Requires:
 
 ### `python`
 
-Running, tests, the debugger and the language server all use the project's own environment: .venv, uv, poetry, pipenv or conda. :VenvSelect switches to another one, for all of them at once, and is remembered per project. With the test bundle it runs pytest and unittest, and with the debug bundle it debugs with debugpy.
+Running, tests, the debugger and the language server all use the project's own environment: .venv, uv, poetry, pipenv or conda. :VenvSelect switches to another one, for all of them at once, and is remembered per project. With the test bundle it runs pytest, unittest and Django tests, and with the debug bundle it debugs with debugpy.
 
 ```lua
 { import = "noethervim.bundles.languages.python" }
@@ -122,7 +122,7 @@ Requires:
 
 ### `web-dev`
 
-Installs the ts_ls, html, cssls and eslint language servers on demand, uses Biome or oxlint in a project that has them, and adds two editing aids: strings convert to template literals as soon as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors preview inline. TypeScript diagnostics cover the whole project, not only the files you have open. With the test bundle also enabled, registers the Jest and Vitest adapters.
+Installs the ts_ls, html, cssls and eslint language servers on demand, uses Biome or oxlint in a project that has them, and adds two editing aids: strings convert to template literals as soon as you interpolate, and CSS, hex, rgb, hsl and Tailwind colors preview inline. TypeScript diagnostics cover the whole project, not only the files you have open. With the test bundle also enabled, registers the Jest and Vitest adapters; other runners go through `npm test`.
 
 ```lua
 { import = "noethervim.bundles.languages.web-dev" }

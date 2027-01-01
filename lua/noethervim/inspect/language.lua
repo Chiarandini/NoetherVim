@@ -296,7 +296,7 @@ local function render(checks, lang, buf, again)
       add({ { ("    %-31s "):format(entry[1]), "Special" }, { entry[2] } }, function() vim.api.nvim_feedkeys(entry[1], "n", false) end)
     end
   end
-  heading("Learn " .. lang.name)
+  if #lang.learn > 0 then heading("Learn " .. lang.name) end
   for _, entry in ipairs(lang.learn) do
     add({ { ("    %-31s "):format(entry[1]) }, { (entry[2]:gsub("^https://", ""):gsub("/$", "")), "Underlined" } }, open_link(entry[2]))
   end

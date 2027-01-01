@@ -1764,6 +1764,11 @@ Running code: ~
     `focus = false` leaves the cursor in the code. For one of the two keys:
     `focus = { project = false }`, if your projects are servers.
 
+                                                      *noethervim-own-language*
+    A language that is not here: describe it in `lua/languages/<filetype>.lua`
+    (experimental). `:NoetherVim templates` has one for Zig, and
+    docs/languages/your-own.md lists the fields.
+
                                                           *noethervim-cmake*
 A CMake project to start from: ~
 

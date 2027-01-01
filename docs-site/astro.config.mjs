@@ -59,6 +59,7 @@ export default defineConfig({
             { label: 'C and C++', link: '/languages/c-cpp/' },
             { label: 'Java', link: '/languages/java/' },
             { label: 'JavaScript and the web', link: '/languages/web/' },
+            { label: 'A language of your own', link: '/languages/your-own/' },
           ],
         },
         {

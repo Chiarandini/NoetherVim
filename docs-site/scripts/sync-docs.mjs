@@ -75,6 +75,7 @@ const FILES = [
     ['c-cpp', 'c-cpp', 'C and C++', 'Single files, CMake, CTest and the debugger.'],
     ['java', 'java', 'Java', 'Maven and Gradle, JUnit and the debugger.'],
     ['web', 'web', 'JavaScript, TypeScript and the web', 'Node, Vite, Vitest and Jest, and debugging in the browser.'],
+    ['your-own', 'your-own', 'A language of your own', 'Running, testing and debugging a language that has no bundle.'],
   ].map(([src, dest, title, description], i) => ({
     src: `docs/languages/${src}.md`, dest: `languages/${dest}.md`, title, description, sidebar: i,
   })),
@@ -130,7 +131,7 @@ const LINKS = [
   [/\]\(docs\/latex-setup\.md(#[a-z0-9-]*)?\)/g, '](/noethervim/guides/latex-setup/)'],
   [/\]\((?:docs\/)?user-config-examples\.md\)/g, '](/noethervim/guides/recipes/)'],
   [/\]\((?:docs\/|\.\.\/)?languages\/(?:README\.md)?\)/g, '](/noethervim/languages/)'],
-  [/\]\((?:(?:docs\/|\.\.\/)?languages\/)?(python|rust|go|c-cpp|java|web)\.md\)/g, '](/noethervim/languages/$1/)'],
+  [/\]\((?:(?:docs\/|\.\.\/)?languages\/)?(python|rust|go|c-cpp|java|web|your-own)\.md\)/g, '](/noethervim/languages/$1/)'],
   [/\]\(\.\.\/onboarding\/mathematicians\.md\)/g, '](/noethervim/start/mathematicians/)'],
   [/\]\(NEWS\.md\)/g, '](https://github.com/Chiarandini/NoetherVim/blob/main/NEWS.md)'],
   [/\]\(`?docs\/bundles\.md`?(#[a-z-]*)?\)/g, '](/noethervim/guides/bundles/)'],

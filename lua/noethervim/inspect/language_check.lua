@@ -256,7 +256,7 @@ function M.file(buf, lang, update)
   for _, kind in ipairs({ "test", "debug" }) do
     local bundle = vim.tbl_filter(function(key) return key:match("[^.]+$") == kind end, language.companions())[1]
     -- Said once, among the bundles.
-    if not bundle or on[bundle] then
+    if (not lang.knows or lang.knows[kind]) and (not bundle or on[bundle]) then
       local check = ready(kind, buf, lang, ctx, place.outside)
       add(check)
       if kind == "test" and check.state == "ok" then check.buttons = { first_test(lang, ctx) } end

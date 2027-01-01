@@ -240,7 +240,7 @@ fill('docs/languages/README.md', { ['language-keys'] = LANGUAGE_KEYS })
 for name, module in pairs(PAGES) do
   local lang = require('noethervim.language.' .. module)
   local commands, learn = {}, {}
-  for _, c in ipairs(lang.commands) do commands[#commands + 1] = ('- `%s`: %s'):format(c[1], c[2]) end
+  for _, c in ipairs(lang.commands or {}) do commands[#commands + 1] = ('- `%s`: %s'):format(c[1], c[2]) end
   for _, l in ipairs(lang.learn) do learn[#learn + 1] = ('- [%s](%s)'):format(l[1], l[2]) end
   fill('docs/languages/' .. name .. '.md', {
     ['language-keys'] = LANGUAGE_KEYS,

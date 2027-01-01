@@ -713,6 +713,17 @@ return {
 
 			require("noethervim.util.mason_install").ensure(opts.mason_install)
 
+			-- The languages you described in lua/languages/.
+			for _, ft in ipairs(require("noethervim.config").languages()) do
+				local lang = not require("noethervim.language").ours(ft) and require("noethervim.language").get(ft)
+				if lang and lang.debugger then
+					local native = require("noethervim.lib.shared.debug")
+					native.codelldb(dap)
+					dap.configurations[ft] = dap.configurations[ft]
+						or { native.program(dap, { name = "This program", type = "codelldb" }) }
+				end
+			end
+
 			-- Highlights for the active stopped line (Visual-bright) and for
 			-- ancestor callstack frames. The ancestor bg is derived by blending
 			-- Normal toward Visual so it sits between "ignore" and "active stop",

@@ -115,9 +115,8 @@ local function name_card(ft)
   local language, notice = require("noethervim.language"), require("noethervim.util.notice")
   local lang = language.get(ft)
   if not lang then return end
-  local _, on = language.bundle(ft)
   local key = "language-card:" .. lang.name
-  if not on or notice.seen(key) then return end
+  if not language.on(ft) or notice.seen(key) then return end
   notice.mark(key)
   vim.notify(("`:NoetherVim language` shows how to run, test and debug %s.")
     :format(lang.name), vim.log.levels.INFO, { title = "NoetherVim" })

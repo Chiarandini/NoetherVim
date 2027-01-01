@@ -382,6 +382,81 @@ do
     end
   end
 end
+-- A language of your own.
+do
+  local own, get, list = {}, config.language, config.languages
+  config.language = function(ft) return own[ft] end
+  config.languages = function() return vim.tbl_keys(own) end
+  local language, tree = require("noethervim.language"), tmp .. "/own-language"
+  local user_language = require("noethervim.language.user")
+  local zig = assert(loadfile(root .. "/templates/languages/zig.example.lua"))()
+  stub("zig", "echo 0.17.1")
+  write(tree .. "/shop/build.zig", "")
+  write(tree .. "/shop/src/main.zig", "")
+  write(tree .. "/a.zig", "")
+  own = { zig = zig, toy = { name = "Toy", install = { exe = "toy", link = "l" }, file = "toy {file}" } }
+  local mocked, args = run.args, ""
+  run.args = function() return args end
+  local function ask(file, ft, kind)
+    vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. file))
+    vim.bo.filetype = ft
+    local plan
+    if kind == "tests" then language.tests(assert(run.context(0)), function(p) plan = p end) else run.resolve(kind, 0, function(p) plan = p end) end
+    return plan, function(s)
+      return (s:gsub(vim.pesc(tmp .. "/cache/nvim/noethervim/run/") .. "%x+", OUT):gsub(vim.pesc(tree), "@"))
+    end
+  end
+  for _, case in ipairs({
+    { "a.zig", "zig", "file", "zig build-exe '@/a.zig' -femit-bin='CACHE/a' && 'CACHE/a'", "CACHE/a" },
+    { "a.zig", "zig", "file", "zig build-exe '@/a.zig' -femit-bin='CACHE/a' && 'CACHE/a' -v", "CACHE/a", "-v" },
+    { "a.zig", "zig", "project", "No Zig project here (looked for build.zig)." },
+    { "a.zig", "zig", "tests", "zig test '@/a.zig'" },
+    { "shop/src/main.zig", "zig", "file", "zig build run -- ", "@/shop/zig-out/bin/shop" },
+    { "shop/src/main.zig", "zig", "project", "zig build run -- -v", "@/shop/zig-out/bin/shop", "-v" },
+    { "shop/src/main.zig", "zig", "tests", "zig build test" },
+  }) do
+    ran = ran + 1
+    args = case[6] or ""
+    local plan, plain = ask(case[1], case[2], case[3])
+    if not plan or plain(plan.cmd or plan.error) ~= case[4] or plain(plan.program or "") ~= (case[5] or "") then
+      fail("own language " .. case[1] .. " " .. case[3], vim.inspect(plan))
+    end
+  end
+  args = ""
+  ran = ran + 4
+  if ask("a.zig", "zig", "tests").says ~= "zig test a.zig" then fail("own language", "what it says") end
+  if language.all().Zig.toolchain().text ~= "Zig 0.17.1" then fail("own language", "toolchain") end
+  if not language.on("zig") or language.on("nothing") or not vim.tbl_contains(run.filetypes(), "toy") then fail("own language", "on") end
+  local items, first = run.errors({ tree .. "/a.zig:4:16: error: undeclared" }, "zig", tree, tree)
+  if not first or items[first].lnum ~= 4 then fail("own language", "errors " .. vim.inspect(items)) end
+  -- What cannot be used is named, and nothing else happens.
+  local said, notify = {}, vim.notify
+  vim.notify = function(text) said[#said + 1] = text end
+  for i, case in ipairs({ { {}, "`name` is missing" }, { false, "return a table" }, { { name = "X" }, "`exe` and `link`" },
+    { { name = "X", runs = "x" }, "no `runs`" }, { { name = "X", file = 3 }, "`file` has to be a string or a table or a function" },
+    { { name = "X", install = zig.install, debugger = "gdb" }, "codelldb" } }) do
+    ran = ran + 1
+    own["bad" .. i] = case[1]
+    if language.get("bad" .. i) or not (said[#said] or ""):find(case[2], 1, true) then fail("own language, wrong " .. i, tostring(said[#said])) end
+  end
+  own.oops = { name = "Oops", install = zig.install, file = function() error("mine") end }
+  ran = ran + 2
+  if not (ask("a.zig", "oops", "file").error or ""):find("lua/languages/oops.lua, `file`.*mine") then fail("own language", "an error in it") end
+  -- The card offers what it says, and nothing it does not.
+  own.toy.start = nil
+  local ok, checks = pcall(function()
+    local all
+    vim.cmd.edit(tree .. "/b.toy")
+    vim.bo.filetype = "toy"
+    stub("toy")
+    require("noethervim.inspect.language_check").file(0, assert(language.get("toy")), function(c) all = c end)
+    return all
+  end)
+  local ids = ok and table.concat(vim.tbl_map(function(c) return c.id end, checks), " ") or checks
+  if not ok or ids:find("tests") or ids:find("debug") or not ids:find("run") then fail("own language, card", ids) end
+  vim.notify, run.args, config.language, config.languages = notify, mocked, get, list
+  user_language.forget()
+end
 -- The name of one Vitest test.
 do
   local function node(type, name, parent)

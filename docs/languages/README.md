@@ -11,6 +11,7 @@ learning it from the links at their end; NoetherVim does not teach it.
 - [Java](java.md)
 - [JavaScript, TypeScript and the web](web.md)
 - LaTeX has [pages of its own](../onboarding/mathematicians.md).
+- [A language of your own](your-own.md), for one that is not here (experimental)
 
 ## Turning a language on
 

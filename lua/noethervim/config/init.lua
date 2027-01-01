@@ -76,6 +76,31 @@ function M.get()
   return cache
 end
 
+--- What `lua/languages/<ft>.lua` returns, read by path like lua/config.lua;
+--- nil without one, and why when it cannot be read.
+---@param ft string
+---@return any language, string? why
+function M.language(ft)
+  local dir = M.user_dir()
+  local path = dir and not ft:find("/", 1, true) and ("%s/lua/languages/%s.lua"):format(dir, ft)
+  if not path or not vim.uv.fs_stat(path) then return nil end
+  local chunk, why = loadfile(path)
+  if not chunk then return nil, tostring(why) end
+  local ok, value = pcall(chunk)
+  if not ok then return nil, tostring(value) end
+  return value == nil and false or value
+end
+
+--- The filetypes you describe a language for.
+---@return string[]
+function M.languages()
+  local dir, fts = M.user_dir(), {}
+  for name, kind in dir and vim.fs.dir(dir .. "/lua/languages") or function() end do
+    if kind ~= "directory" and name:find("%.lua$") then fts[#fts + 1] = (name:gsub("%.lua$", "")) end
+  end
+  return fts
+end
+
 --- What is wrong in `lua/config.lua`: type errors, one message per
 --- bad field (each left out of `get()`), and the keys nothing reads (dotted
 --- when nested).

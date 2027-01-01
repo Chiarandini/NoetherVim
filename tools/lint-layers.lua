@@ -49,9 +49,10 @@ local SOURCED = {
 }
 
 -- The modules of a user's config that NoetherVim reads, by their top-level
--- name: lua/config.lua, the hook files and lua/plugins/.
+-- name: lua/config.lua, the hook files, lua/plugins/ and lua/languages/.
 local USER_MODULES = {
   config = true, options = true, keymaps = true, autocmds = true, highlights = true, plugins = true,
+  languages = true,
 }
 
 -- Modules allowed to read the user's tree: the ingress, the loader, and

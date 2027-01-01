@@ -92,6 +92,7 @@ local M = {}
 ---@field tests_inside? string  the line where the tests in a file of code begin, as a pattern
 ---@field commands? { [1]: string, [2]: string }[]  what else its bundle can do
 ---@field learn { [1]: string, [2]: string }[]
+---@field knows? { test: boolean, debug: boolean }  whether it says how to test and debug; one of NoetherVim's own does
 
 local FILES = { python = "python", rust = "rust", go = "go", gomod = "go", c = "c", cpp = "c", objc = "c",
   cmake = "c", java = "java", javascript = "web", typescript = "web", javascriptreact = "web",
@@ -101,7 +102,8 @@ local FILES = { python = "python", rust = "rust", go = "go", gomod = "go", c = "
 ---@return noethervim.Language?
 function M.get(ft)
   local file = FILES[ft]
-  return file and require("noethervim.language." .. file) or nil
+  if file then return require("noethervim.language." .. file) end
+  return (require("noethervim.language.user").get(ft))
 end
 
 --- The bundle that says it is for filetype `ft` in its header, whether
@@ -127,6 +129,16 @@ function M.absent(name, link)
   return name .. " is not installed, or not on your PATH" .. (link and ": " .. link or "")
 end
 
+--- Whether NoetherVim is set up for `ft`: its bundle is on, or there is none
+--- to turn on, for a language of yours.
+---@param ft string
+---@return boolean
+function M.on(ft)
+  local key, on = M.bundle(ft)
+  if key then return on == true end
+  return M.get(ft) ~= nil
+end
+
 --- The first line of what `cmd --version` prints, or nil when it does not
 --- run.
 ---@param cmd string[]
@@ -144,6 +156,10 @@ function M.all()
   for _, file in pairs(FILES) do
     local lang = require("noethervim.language." .. file)
     out[lang.name] = lang
+  end
+  for _, ft in ipairs(require("noethervim.config").languages()) do
+    local lang = not FILES[ft] and M.get(ft)
+    if lang then out[lang.name] = lang end
   end
   return out
 end
@@ -200,8 +216,17 @@ function M.tests(ctx, done, still)
   lang.tests(ctx, done, still)
 end
 
---- The filetypes a language file covers.
+--- The filetypes a language file covers, yours included.
 ---@return table<string, string>
-function M.files() return FILES end
+function M.files()
+  local files = vim.deepcopy(FILES)
+  for _, ft in ipairs(require("noethervim.config").languages()) do files[ft] = files[ft] or "user" end
+  return files
+end
+
+--- Whether NoetherVim has a description of its own for `ft`.
+---@param ft string
+---@return boolean
+function M.ours(ft) return FILES[ft] ~= nil end
 
 return M

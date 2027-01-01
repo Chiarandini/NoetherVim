@@ -5,6 +5,16 @@ During the alpha, changes land without deprecation periods; this file is
 where they are listed. Entries before 2026-12-19 write `lua/user/<file>`:
 read that as `lua/<file>`.
 
+## 2027-01-01
+
+- **A language without a bundle can be described in `lua/languages/<filetype>.lua`**
+  (experimental): how to run, test and debug it. `:NoetherVim templates` has
+  one for Zig, and `docs/languages/your-own.md` lists the fields.
+- **A project with two build systems uses one of them for everything:** CMake
+  before Meson before Make.
+- **Tests that are plain programs in a CMake project run with `<Leader>ta`
+  only.** `<Leader>tt` ran all of them as well, and now says so.
+
 ## 2026-12-31
 
 - **`:NoetherVim language` says what your file's language has, and what it
