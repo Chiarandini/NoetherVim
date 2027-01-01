@@ -71,7 +71,7 @@ function M.consumer(client)
           if ctx and lang and lang.plain_tests then
             return lang.plain_tests(ctx, function(plan)
               if not plan then return require("neotest").output.open({ enter = true }) end
-              vim.notify(require("noethervim.util").shown("These tests are plain programs, run together: `<Leader>ta` shows what they print."),
+              vim.notify(require("noethervim.util").shown("These tests are plain programs. Press `<Leader>ta` to see what they print."),
                 vim.log.levels.INFO, { title = "Tests" })
             end)
           end

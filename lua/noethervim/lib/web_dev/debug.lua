@@ -113,7 +113,7 @@ end
 local function page(config, ctx, plan)
   local web, run = require("noethervim.language.web"), require("noethervim.run")
   local exe = browser()
-  if not exe then return "This needs a browser made on Chromium (Chrome, Edge, Brave), and none was found." end
+  if not exe then return "Debugging a page needs Chrome, Edge, Brave or Chromium, and none was found." end
   local root = plan and plan.cwd or web.root(ctx.path)
   local url = root and run.served[root] or address(root)
   -- Two projects share the default: another one of yours can be what answers.
@@ -122,7 +122,7 @@ local function page(config, ctx, plan)
     plan = plan or run.await(function(done) web.project(ctx, done) end)
     if plan.choose then
       local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
-      if not picked then return "Nothing was picked, so nothing was started." end
+      if not picked then return "Nothing started: no program was chosen." end
       plan = picked.plan
     end
     if plan.error then return plan.error end
@@ -132,7 +132,7 @@ local function page(config, ctx, plan)
     url, root = served, plan.cwd
   end
   url = vim.fn.input("Address: ", url)
-  if url == "" then return "No address, so nothing was started." end
+  if url == "" then return "Nothing started: no address was given." end
   config.type, config.console = "pwa-chrome", nil
   config.runtimeExecutable, config.url, config.webRoot = exe, url, root or ctx.dir
 end
@@ -158,7 +158,7 @@ function M.entries(dap, ft)
       local plan = run.await(function(done) web.project(ctx, done) end)
       if plan.choose then
         local picked = run.await(function(done) run.pick(ctx, plan.choose, done) end)
-        if not picked then return "Nothing was picked, so nothing was started." end
+        if not picked then return "Nothing started: no program was chosen." end
         plan = picked.plan
       end
       if plan.error then return plan.error end

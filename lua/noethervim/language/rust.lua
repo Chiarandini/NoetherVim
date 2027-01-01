@@ -78,7 +78,7 @@ local function built(stdout)
     end
   end
   if #found == 1 then return found[1] end
-  return nil, #found == 0 and "Cargo built no program here." or "Cargo built several programs: debug from the file of the one you want."
+  return nil, #found == 0 and "Cargo built no program here." or "Cargo built several programs. Press `<F5>` in the file of the one you want."
 end
 
 --- `target` is what Cargo is told to run: `--bin two`, or "" where it can
@@ -179,7 +179,7 @@ M.ANALYZER = "rust-analyzer, the Rust language server, is not installed: `rustup
 function M.ready(kind, ctx)
   if vim.fn.executable("cargo") ~= 1 then return "Cargo is not installed. " .. M.install.text .. ": " .. M.install.link end
   if not M.root(ctx.path) and kind == "test" then
-    return "Rust tests run through Cargo, and this file is in no project: `cargo init` makes its directory one.", "cargo init"
+    return "Rust tests need a project: `cargo init`", "cargo init"
   end
   if kind == "test" and vim.fn.executable("cargo-nextest") ~= 1 then
     return "Running tests needs cargo-nextest: `cargo install cargo-nextest --locked`", "cargo install cargo-nextest --locked"
@@ -189,7 +189,7 @@ end
 function M.toolchain()
   local cargo = require("noethervim.language").version({ "cargo", "--version" })
   if not cargo then
-    return { id = "toolchain", state = "missing", text = "Rust is not installed: rustup installs the compiler, Cargo and the rest",
+    return { id = "toolchain", state = "missing", text = "Rust is not installed",
       absent = true, link = M.install.link }
   end
   return { id = "toolchain", state = "ok", text = cargo:match("^cargo [%d.]+") or cargo }

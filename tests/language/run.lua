@@ -77,7 +77,7 @@ local cases = {
     ["packages/m/a.py"] = "" }, "packages/m/a.py", file = { "'@/.venv/bin/python' -u '@/packages/m/a.py'", "@/packages/m" } },
   { "py .venv file", { [".venv"] = "envs/x\n", ["envs/x/bin/python"] = "", ["a.py"] = "" }, "a.py",
     file = { "'@/envs/x/bin/python' -u '@/a.py'", "@" } },
-  { "py .venv whose Python is gone", { [".venv/bin/python"] = "->/nowhere/python3", ["a.py"] = "" }, "a.py", file = "!make it again" },
+  { "py .venv whose Python is gone", { [".venv/bin/python"] = "->/nowhere/python3", ["a.py"] = "" }, "a.py", file = "!then make it again" },
   { "py pixi", { ["pixi.toml"] = "", [".pixi/envs/default/bin/python"] = "", ["a.py"] = "" }, "a.py",
     file = { "'@/.pixi/envs/default/bin/python' -u '@/a.py'", "@" } },
   { "py poetry", { ["pyproject.toml"] = "[tool.poetry]", penv = "", ["penv-dir/bin/python"] = "", ["a.py"] = "" }, "a.py",
@@ -156,7 +156,7 @@ local cases = {
     file = { "cc -g -Wall '@/main.c' '@/util.c' '@/deep.c' -o 'CACHE/main' -lm && 'CACHE/main'", "@", note = "Compiled together with util.c, deep.c" } },
   { "c header", { ["a.h"] = "" }, "a.h", ft = "c", file = "!header is not a program" },
   { "make run", { Makefile = "all:\n\tcc\nrun: all\n\t./a\n", ["src/a.c"] = "" }, "src/a.c", file = { "make && make run", "@" }, project = { "make && make run", "@" } },
-  { "make only", { Makefile = "all:\n\tcc\n", ["a.c"] = "" }, "a.c", project = { "make", "@", note = "only builds" } },
+  { "make only", { Makefile = "all:\n\tcc\n", ["a.c"] = "" }, "a.c", project = { "make", "@", note = "Built only" } },
   { "cmake one", vim.tbl_extend("error", { ["CMakeLists.txt"] = "project(d)", ["src/CMakeLists.txt"] = "add_executable(app main.cpp)", ["src/main.cpp"] = "" },
     cmake_reply({ app = { "src/main.cpp" } })), "src/main.cpp", file = { "cmake --build '@/build' --parallel --target 'app' && '@/build/app'", "@" } },
   { "cmake this file's", vim.tbl_extend("error", { ["CMakeLists.txt"] = "project(d)", ["a.cpp"] = "", ["b.cpp"] = "" },
@@ -189,7 +189,7 @@ local cases = {
     ["app/src/main/java/com/x/App.java"] = JMAIN }, "app/src/main/java/com/x/App.java",
     file = { "sh '@/gradlew' -q --console=plain :app:run", "@/app" }, project = { "sh '@/gradlew' -q --console=plain :app:run", "@/app" } },
   { "gradle library", { ["build.gradle"] = "plugins { id 'java' }", ["src/main/java/com/x/U.java"] = "package com.x;" }, "src/main/java/com/x/U.java",
-    project = "!no `application` plugin" },
+    project = "!Gradle's `application` plugin" },
 
   -- JavaScript and TypeScript
   { "js loose", { ["a.js"] = "" }, "a.js", file = { "'node' '@/a.js'", "@" }, project = "!No JavaScript project" },
@@ -217,7 +217,7 @@ local cases = {
     file = { "'@/node_modules/.bin/vitest' run '@/a.test.ts'", "@" } },
 
   -- The rest, and yours
-  { "lua", { ["a.lua"] = "" }, "a.lua", file = { "'lua' '@/a.lua'", "@" }, project = "!does not know what running a project means" },
+  { "lua", { ["a.lua"] = "" }, "a.lua", file = { "'lua' '@/a.lua'", "@" }, project = "!how to run a lua project" },
   { "no interpreter", { ["a.rb"] = "" }, "a.rb", file = "!`ruby` is not installed" },
   { "unknown", { ["a.txt"] = "" }, "a.txt", file = "!does not know how to run text" },
   { "yours by filetype", { ["a.py"] = "" }, "a.py", run = { file = { python = "python3 -X dev" } }, args = "x", file = { "python3 -X dev '@/a.py' x", "@" } },
@@ -567,6 +567,9 @@ do
     { "buttons", { { id = "project", state = "ok", text = "`x`", buttons = { { type = "go get " } } },
       { id = "tests", state = "ok", text = "ready", keys = { { "<F7>", "all" } }, buttons = { { does = "Write a test", what = "in a_test.go", open = { path = "/a_test.go" } } } } },
       "Everything is in place", { "`" }, { "[Add a library]  go get ...", "[Write a test]  in a_test.go" } },
+    { "a command in the text and on the button", { { id = "tests", state = "missing", text = "pytest is not installed in .venv: `get it`", cmd = "get it" },
+      { id = "environment", state = "missing", text = "None yet. Create it with `make it`.", cmd = "make it" } },
+      "Missing: tests, environment", { ": get it", "Create it with" }, { "pytest is not installed in .venv", "None yet.", "[Run]  get it", "[Run]  make it" } },
     { "one part for the two run keys", { keys, { id = "run project", state = "ok", text = "ready", keys = { { "<F6>", "all of it" } } } },
       "Everything is in place", { "run project" }, { "✓ run", "<F5>", "<F6>" } },
   }) do

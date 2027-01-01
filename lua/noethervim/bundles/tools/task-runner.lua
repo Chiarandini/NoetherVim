@@ -72,7 +72,7 @@ local function show(task, focus)
 	end)
 	vim.keymap.set("n", "q", function()
 		if task:is_running() then
-			vim.notify("Still running. `<C-w>p` goes back to your code; `<C-w><C-r>` hides this.")
+			vim.notify("Still running. Press `<C-w>p` to go back to your code, `<C-w><C-r>` to hide this.")
 			return
 		end
 		back(from)
@@ -131,7 +131,7 @@ local function launch(r)
 			local at = items[first]
 			local place = ("%s, line %d"):format(vim.fs.basename(vim.api.nvim_buf_get_name(at.bufnr)), at.lnum)
 			local what = vim.split(vim.trim(at.text), "\n")[1]
-			vim.notify(what ~= "" and ("%s: %s\n:cc goes there."):format(place, what) or (":cc goes to the error: %s."):format(place),
+			vim.notify(what ~= "" and ("%s: %s\nRun `:cc` to go there."):format(place, what) or ("Error in %s. Run `:cc` to go there."):format(place),
 				vim.log.levels.WARN, { title = r.name })
 		end)
 		return true

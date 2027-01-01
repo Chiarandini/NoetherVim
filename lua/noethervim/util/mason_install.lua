@@ -129,7 +129,7 @@ function M.ensure(tools, package_of)
 			notice.forget("install-failed:" .. list)
 		end
 		if #unknown > 0 then
-			vim.notify("Mason has no language server called " .. table.concat(unknown, ", ")
+			vim.notify("Mason does not know the language server " .. table.concat(unknown, ", ")
 				.. " (ensure_installed in nvim-lspconfig's opts).", vim.log.levels.WARN, { title = "NoetherVim" })
 		end
 	end))

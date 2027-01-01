@@ -72,12 +72,12 @@ M.servers = {}
 function M.ready(kind, ctx)
   if vim.fn.executable("java") ~= 1 then return "There is no JDK on PATH: " .. M.install.link end
   if kind == "test" and not M.root(ctx.path) then
-    return "Java tests run in a Maven or Gradle project, and this file is in none."
+    return "Java tests need a Maven or Gradle project."
   end
   local client = vim.lsp.get_clients({ name = "jdtls", bufnr = vim.fn.bufnr(ctx.path) })[1]
   if not client then
-    return ("%s Java goes through its language server, jdtls, which is not running here yet. If it does not come up, "
-      .. ":checkhealth noethervim says what it needs."):format(kind == "test" and "Testing" or "Debugging")
+    return ("%s Java needs its language server, which is not running yet. Try again in a moment, or run "
+      .. "`:checkhealth noethervim`."):format(kind == "test" and "Testing" or "Debugging")
   end
   -- Two minutes: a server that never says it is done is not waited for.
   local server = M.servers[client.id]
@@ -89,8 +89,7 @@ function M.ready(kind, ctx)
     for _, jar in ipairs(jars) do
       if jar:find("com.microsoft.java.debug.plugin", 1, true) then return nil end
     end
-    return "The Java debugger is not installed yet. NoetherVim installs it by itself, and restarts the language server "
-      .. "when it is there: :Mason shows how far it is."
+    return "The Java debugger is being installed (`:Mason` shows progress). Try again in a moment."
   end
 end
 
@@ -111,7 +110,7 @@ local function tool(path, wrapper, bin, link)
     return (vim.fn.executable(file) == 1 and "" or "sh ") .. esc(file)
   end
   if vim.fn.executable(bin) == 1 then return bin end
-  return nil, ("This project is built with `%s`, which is not installed, and it has no %s of its own: %s")
+  return nil, ("This project needs `%s`, which is not installed, and has no %s: %s")
     :format(bin, wrapper, link)
 end
 
@@ -169,13 +168,13 @@ local function gradle(ctx, root, class, done)
     if not text:find('"' .. vim.pesc(class) .. '"') and not text:find("'" .. vim.pesc(class) .. "'") then
       return done({ cmd = ("%sclasses && java -cp build/classes/java/main:build/resources/main %s%s"):format(cmd, class,
           ctx.args ~= "" and " " .. ctx.args or ""), cwd = root,
-        note = "Gradle's build file names another main class, so this one runs without the project's libraries." })
+        note = "This is not the main class in Gradle's build file, so it runs without the project's libraries." })
     end
   end
   local task = text:find("org.springframework.boot", 1, true) and "bootRun"
     or (text:find("%f[%w]application%f[%W]") and "run")
   if not task then
-    return done({ error = "This Gradle module has no `application` plugin, which is what gives it a `run` task: "
+    return done({ error = "Running this module needs Gradle's `application` plugin: "
       .. "https://docs.gradle.org/current/userguide/application_plugin.html" })
   end
   done({ cmd = cmd .. task .. (ctx.args ~= "" and " --args=" .. esc(ctx.args) or ""), cwd = root })
@@ -246,7 +245,7 @@ function M.file(ctx, done)
     return done(cmd and { cmd = cmd, cwd = root } or { error = err })
   end
   if not has_main(text) then
-    return done({ error = "This class has no main method to run. <Leader>rp runs the project." })
+    return done({ error = "This class has no main method. `<Leader>rp` runs the project." })
   end
   return (pom and maven or gradle)(ctx, root, class, done)
 end

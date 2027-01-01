@@ -58,13 +58,13 @@ function M.absent(name, package, program)
   local mason = require("noethervim.util.mason_install")
   local what = ("%s, the debugger for %s, is"):format(package, name)
   if vim.g.noethervim_auto_install == false then
-    return ("%s not installed: `:MasonInstall %s` does it."):format(what, package), false
+    return ("%s not installed: `:MasonInstall %s`"):format(what, package), false
   end
   if not mason.installing(package) then mason.ensure({ package }) end
   if require("noethervim.util.notice").seen("install-failed:" .. package) then
-    return ("%s not installed: the last try failed, and this one may too. `:MasonLog` says why."):format(what), false
+    return ("%s not installed: the last try failed (`:MasonLog` says why)."):format(what), false
   end
-  return what .. " being installed. Try again in a moment; `:Mason` shows how far it is.", true
+  return what .. " being installed (`:Mason` shows progress). Try again in a moment.", true
 end
 
 --- Register codelldb, which debugs every compiled language here. Two bundles
@@ -117,7 +117,7 @@ function M.plan(ctx, field)
     if plan[field] then return plan end
     first = first or plan.error
   end
-  return nil, first or "There is no program to debug for this file. In a test, <Leader>td debugs the one under the cursor."
+  return nil, first or "Nothing to debug in this file. In a test, press `<Leader>td`."
 end
 
 --- An nvim-dap configuration for the program of the current file. nvim-dap

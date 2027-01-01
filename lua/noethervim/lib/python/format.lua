@@ -16,8 +16,7 @@ function M.formatters(buf)
   if not asked then
     asked = true
     require("noethervim.util.mason_install").ensure({ "black" })
-    vim.notify("This project formats with black, which is being installed. Until then ruff formats, which writes "
-      .. "nearly the same.")
+    vim.notify("Installing black, which this project formats with. Until then ruff formats.")
   end
   return { "ruff_format" }
 end

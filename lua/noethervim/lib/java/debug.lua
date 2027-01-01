@@ -46,7 +46,7 @@ function M.setup()
     table.sort(others, function(a, b) return a.name < b.name end)
     vim.list_extend(entries, others)
     if #entries == 0 then
-      vim.notify("No class with a main method was found. In a test, <Leader>td debugs the one under the cursor.",
+      vim.notify(require("noethervim.util").shown("No class with a main method was found. In a test, press `<Leader>td`."),
         vim.log.levels.WARN, { title = "Debugger" })
     end
     entries[#entries + 1] = { type = "java", request = "attach", name = "A program already running (started with -agentlib:jdwp)",

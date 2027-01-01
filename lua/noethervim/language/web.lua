@@ -99,7 +99,7 @@ function M.not_installed(root)
   local pkg = project.package(root) or {}
   if not next(pkg.dependencies or {}) and not next(pkg.devDependencies or {}) then return nil end
   if project.up(root, { "node_modules", ".pnp.cjs" }) then return nil end
-  return ("This project's packages are not installed yet. In %s: %s install")
+  return ("This project's packages are not installed. In %s, run `%s install`.")
     :format(vim.fn.fnamemodify(root, ":~"), project.package_manager(root))
 end
 
@@ -112,8 +112,8 @@ function M.runner(ctx)
   if tsx then return tsx end
   local node = project.tool("node", ctx.dir)
   if typescript and not strips_types(node) then
-    return nil, "This Node is too old to run TypeScript by itself: Node 22.18 or newer does, or add `tsx` "
-      .. "to the project (npm install --save-dev tsx)."
+    return nil, ("Node %s is too old to run TypeScript. Update Node, or add tsx: `npm install --save-dev tsx`")
+      :format(tostring(versions[node]))
   end
   return node
 end
@@ -126,7 +126,7 @@ local function page(ctx, done)
   for _, opener in ipairs({ "open", "wslview", "xdg-open" }) do
     if vim.fn.executable(opener) == 1 then return done({ cmd = opener .. " " .. esc(ctx.path) }) end
   end
-  done({ error = "No program was found that opens a page in the browser (xdg-open)." })
+  done({ error = "Opening a page needs `xdg-open`, which is not installed." })
 end
 
 function M.file(ctx, done)
@@ -134,7 +134,7 @@ function M.file(ctx, done)
   local root = M.root(ctx.path)
   if ctx.ft:find("react$") then
     if root then return M.project(ctx, done) end
-    return done({ error = "JSX has to be compiled, so this runs through a project (package.json), and there is none here." })
+    return done({ error = "JSX needs a project to compile it, and there is no package.json here." })
   end
   if ctx.path:find("%.test%.%w+$") or ctx.path:find("%.spec%.%w+$") then
     local vitest, jest = project.node_bin(ctx.path, "vitest"), project.node_bin(ctx.path, "jest")
@@ -153,8 +153,8 @@ function M.file(ctx, done)
     or text:find("\n%s*const%s+enum%s") or text:find("\n%s*export%s+const%s+enum%s"))
   done({ cmd = esc(exe) .. " " .. esc(ctx.path) .. args(ctx), cwd = root,
     -- Said and not in the way: a file may need none of them.
-    note = root and M.not_installed(root) or compiled and "Node runs TypeScript by removing the types, and `enum` is not only a type. With `tsx` in the "
-      .. "project (npm install --save-dev tsx) this file runs." or nil })
+    note = root and M.not_installed(root) or compiled and "Node cannot run TypeScript's `enum`. To run this file, add tsx: "
+      .. "`npm install --save-dev tsx`" or nil })
 end
 
 --- Test runners that are not Vitest or Jest. Their adapter is yours to add,
@@ -172,7 +172,7 @@ function M.ready(kind, ctx)
     return absent, nil, soon
   end
   local root = M.root(ctx.path)
-  if not root then return "JavaScript tests run in a project, and there is no package.json here." end
+  if not root then return "JavaScript tests need a project, and there is no package.json here." end
   local missing = M.not_installed(root)
   if missing then return missing, project.package_manager(root) .. " install" end
   if project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then return nil end

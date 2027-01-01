@@ -209,7 +209,7 @@ function M.undebuggable(path)
   for flags in cache:gmatch("\nCMAKE_CX?X?_FLAGS:%w+=([^\r\n]*)") do
     if (" " .. flags):find(" %-g") then return nil end
   end
-  return ("%s is %s, which leaves out what a debugger needs. In a terminal: cmake -B %s -DCMAKE_BUILD_TYPE=Debug"):format(
+  return ("%s is %s, which a debugger cannot use. Run `cmake -B %s -DCMAKE_BUILD_TYPE=Debug`."):format(
     vim.fs.basename(build) .. "/", kind == "" and "built without a build type" or "a " .. kind .. " build",
     vim.fn.fnamemodify(build, ":~:."))
 end
@@ -229,7 +229,7 @@ local function cmake(ctx, done)
     if not found then return done({ error = err }) end
     if #found == 0 then
       return done({ cmd = "cmake --build " .. esc(build) .. " --parallel", cwd = root,
-        note = "This project builds no program (add_executable), so this only builds it." })
+        note = "Built only: this project has no program to run (add_executable)." })
     end
     -- The program this file is part of, before any other.
     local mine = vim.tbl_filter(function(t) return t.sources[ctx.path] ~= nil end, found)
@@ -244,7 +244,7 @@ local function cmake(ctx, done)
     end
     if stray then
       local compile, program, cwd = M.compile(ctx.path, ctx.ft)
-      table.insert(items, 1, { label = vim.fs.basename(ctx.path) .. " on its own: no target in CMakeLists.txt has it",
+      table.insert(items, 1, { label = vim.fs.basename(ctx.path) .. " on its own (in no target of CMakeLists.txt)",
         plan = { cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd, build = compile, program = program } })
     end
     if #items == 1 then return done(items[1].plan) end
@@ -274,7 +274,7 @@ function M.newest_program(root)
     end
   end
   if newest then return newest end
-  return nil, "`make` ran and no program of this project was found below " .. vim.fn.fnamemodify(root, ":~") .. "."
+  return nil, "`make` built no program below " .. vim.fn.fnamemodify(root, ":~") .. "."
 end
 
 local function make(ctx, done)
@@ -286,7 +286,7 @@ local function make(ctx, done)
       build = "make", program = function() return M.newest_program(root) end })
   else
     done({ cmd = "make", cwd = root, build = "make", program = function() return M.newest_program(root) end,
-      note = "This Makefile has no `run` target, so this only builds. A `run:` target makes it run too." })
+      note = "Built only: add a `run:` target to the Makefile to run the program." })
   end
   return true
 end
@@ -295,8 +295,8 @@ function M.project(ctx, done)
   if M.cmake_root(ctx.path) then return cmake(ctx, done) end
   if make(ctx, done) then return end
   if project.up(ctx.path, { "meson.build" }) then
-    return done({ error = "A Meson project: NoetherVim does not know which program to run. "
-      .. "Set `run.project` in lua/config.lua (:help noethervim-running)." })
+    return done({ error = "NoetherVim cannot tell which program of a Meson project to run. "
+      .. "Set `run.project` in lua/config.lua (`:help noethervim-running`)." })
   end
   done({ error = "No C or C++ project here (looked for CMakeLists.txt and a Makefile)." })
 end
@@ -359,7 +359,7 @@ function M.ready(kind, ctx)
   if not M.cmake_root(ctx.path) then
     return "C and C++ tests need a CMake project. `:help noethervim-cmake` has an example to copy."
   end
-  if vim.fn.executable("ctest") ~= 1 then return "CMake, whose `ctest` runs tests, is not installed: https://cmake.org/download/" end
+  if vim.fn.executable("ctest") ~= 1 then return "Running tests needs CMake: https://cmake.org/download/" end
 end
 
 --- A file that includes a test framework holds tests, whatever its name.
@@ -394,8 +394,8 @@ function M.plain_tests(ctx, done)
     end
     if not (project.read(build .. "/CTestTestfile.cmake") or ""):find("add_test", 1, true)
       and #vim.fn.glob(vim.fn.escape(build, "[]*?") .. "/*/CTestTestfile.cmake", true, true) == 0 then
-      return done({ error = "This CMake project registers no tests: its top CMakeLists.txt needs enable_testing(), and "
-        .. "add_test(NAME ... COMMAND ...) for each test program." })
+      return done({ error = "This CMake project registers no tests. Its top CMakeLists.txt needs `enable_testing()`, and "
+        .. "an `add_test()` for each test program." })
     end
     done({ cwd = root, cmd = ("cmake --build %s --parallel && ctest --test-dir %s --output-on-failure"):format(
       esc(build), esc(build)) })
@@ -406,7 +406,7 @@ function M.file(ctx, done)
   if M.cmake_root(ctx.path) or project.up(ctx.path, MAKE) or project.up(ctx.path, { "meson.build" }) then
     return M.project(ctx, done)
   end
-  if ctx.path:find("%.h[px]*$") then return done({ error = "A header is not a program: run the file that has main()." }) end
+  if ctx.path:find("%.h[px]*$") then return done({ error = "A header is not a program. Run the file with `main()`." }) end
   local compile, program, cwd, others = M.compile(ctx.path, ctx.ft)
   done({ cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd,
     build = compile, program = program,
@@ -435,12 +435,12 @@ function M.place(path)
   local root = M.cmake_root(path)
   if root then
     if vim.fn.executable("cmake") ~= 1 then
-      return { id = "project", state = "missing", text = "a CMake project, and CMake is not installed",
+      return { id = "project", state = "missing", text = "a CMake project, but CMake is not installed",
         link = "https://cmake.org/download/", cwd = root }
     end
     local build = M.build_dir(root)
     if not project.exists(build, "CMakeCache.txt") then
-      return { id = "project", state = "waiting", text = "a CMake project that has not been configured yet: running it, or this, does",
+      return { id = "project", state = "waiting", text = "a CMake project, not configured yet",
         cmd = ("cmake -S . -B %s -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
           :format(esc(vim.fs.relpath(root, build) or build)), cwd = root }
     end
@@ -453,8 +453,8 @@ function M.place(path)
     if project.exists(root, "compile_commands.json") or project.exists(root, "compile_flags.txt") then
       return { id = "project", state = "ok", text = "a project with its compile commands", cwd = root }
     end
-    return { id = "project", state = "note", text = "a Makefile. clangd does not read it: when it underlines an #include, "
-      .. "Bear (https://github.com/rizsotto/Bear) writes down what make does", cmd = "bear -- make", cwd = root }
+    return { id = "project", state = "note", text = "a Makefile. If clangd underlines an #include, run Bear "
+      .. "(https://github.com/rizsotto/Bear)", cmd = "bear -- make", cwd = root }
   end
   return { id = "project", state = "note", outside = true, text = "no project: this file is compiled by itself. Note: libraries and tests "
     .. "need a project", link = M.start().link }

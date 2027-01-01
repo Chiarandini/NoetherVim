@@ -31,8 +31,8 @@ local function build(path)
     return say("Build failed, no tests ran. Press `]q` / `[q` to navigate errors.")
   end
   if not vim.uv.fs_stat(answer.dir .. "/CTestTestfile.cmake") then
-    return say("This CMake project registers no tests with CTest: its top CMakeLists.txt needs enable_testing(), and "
-      .. "each test program add_test() or its framework's discover function.")
+    return say("This CMake project registers no tests. Its top CMakeLists.txt needs `enable_testing()`, and "
+      .. "each test program `add_test()` or its framework's discover function.")
   end
   return answer.dir
 end

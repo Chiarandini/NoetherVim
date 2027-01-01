@@ -146,14 +146,21 @@ local function render(checks, lang, buf, again)
   --- The line of a check, and what puts it right.
   ---@param c noethervim.Check
   local function status(c)
-    local icon, text = ICON[c.state], (c.text:gsub("`", ""))
+    local icon, text = ICON[c.state], c.text
+    -- The command is on the button below.
+    local at = c.cmd and text:find("`" .. c.cmd .. "`", 1, true)
+    if at then
+      text = text:sub(1, at - 1)
+      text = text:match("^(.*%.) ") or text:gsub("[:%s]+$", "")
+    end
+    text = text:gsub("`", "")
     for i, part in ipairs(wrap(text, WIDTH - 20)) do
       add(i == 1 and { { "    " }, icon, { " " }, { ("%-12s "):format(c.id), "Title" }, { part } } or { { UNDER .. part } })
     end
     if c.outside then return end
-    local at = #lines
+    local last = #lines
     offer(c --[[@as noethervim.CheckButton]], c.state == "missing")
-    if c.state == "missing" and #lines == at then lines[at].first = true end
+    if c.state == "missing" and #lines == last then lines[last].first = true end
   end
 
   local bundles ---@type { key: string, name: string, desc: string, state: "on"|"off"|"restart", optional: boolean }[]?

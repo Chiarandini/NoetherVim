@@ -174,8 +174,8 @@ end
 function M.context(buf)
   buf = number(buf)
   local ft, path = vim.bo[buf].filetype, vim.api.nvim_buf_get_name(buf)
-  if vim.bo[buf].buftype ~= "" then return nil, "This window is not a file: go to your code first." end
-  if path == "" then return nil, "This buffer has no file yet: :w name.ext gives it one, and its language." end
+  if vim.bo[buf].buftype ~= "" then return nil, "This window is not a file. Go to your code first." end
+  if path == "" then return nil, "This buffer has no file yet. Save it with `:w name.ext`." end
   path = vim.fs.normalize(vim.uv.fs_realpath(path) or path)
   local text
   return { path = path, dir = vim.fs.dirname(path), ft = ft, args = M.args(path, ft),
@@ -220,9 +220,9 @@ function M.resolve(kind, buf, done)
     return finish({ cmd = esc(project.tool(bin, ctx.dir)) .. " " .. esc(path) .. (ctx.args ~= "" and " " .. ctx.args or "") })
   end
   local name = ft ~= "" and ft or "this file"
-  done({ error = kind == "project" and ("NoetherVim does not know what running a project means for %s."):format(name)
+  done({ error = kind == "project" and ("NoetherVim does not know how to run a %s project."):format(name)
     or ("NoetherVim does not know how to run %s."):format(name)
-    .. " Yours goes in `run` in lua/config.lua (:help noethervim-running)." })
+    .. " Set `run` in lua/config.lua (`:help noethervim-running`)." })
 end
 
 --- The command and its directory, waited for. nil and a reason when there
@@ -337,7 +337,7 @@ function M.save(buf)
   local path = vim.api.nvim_buf_get_name(buf)
   if vim.bo[buf].buftype ~= "" or path == "" then return nil end
   if M.config().save == false then
-    return not vim.uv.fs_stat(path) and "This file is not on disk yet: :w writes it." or nil
+    return not vim.uv.fs_stat(path) and "This file is not saved yet. Run `:w`." or nil
   end
   local bufs = { buf }
   local root = project.root(vim.fs.normalize(path), vim.bo[buf].filetype)
@@ -444,7 +444,7 @@ function M.start(kind, launch)
   end)
   -- CMake says itself that it is configuring. The rest is quick, or silent.
   vim.defer_fn(function()
-    if not answered and ft == "python" then vim.notify("Asking where this project's Python environment is...") end
+    if not answered and ft == "python" then vim.notify("Finding this project's Python environment ...") end
   end, 400)
 end
 
@@ -457,7 +457,7 @@ function M.which(launch)
   local function try(kinds)
     local kind = table.remove(kinds, 1)
     if not kind then
-      return vim.notify("There is one program to run here, so there is nothing to choose.")
+      return vim.notify("There is only one program to run here.")
     end
     M.resolve(kind, buf, function(plan)
       if not plan.choose then return try(kinds) end

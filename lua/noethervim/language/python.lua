@@ -99,7 +99,7 @@ end
 --- upgraded after the environment was made.
 local function broken(python)
   if not python.env or vim.fn.executable(python.exe) == 1 then return nil end
-  return { error = ("The Python of %s is gone (removed or upgraded since). Delete that directory and make it again: %s")
+  return { error = ("The Python of %s no longer exists. Delete that directory, then make it again: `%s`")
     :format(vim.fn.fnamemodify(python.env, ":~:."), python.manager == "uv" and "uv sync"
       or MAKE[python.manager] or "python3 -m venv .venv") }
 end
@@ -108,8 +108,7 @@ function M.file(ctx, done)
   local text = ctx.text()
   if ("\n" .. text):find("\n# /// script%s*\n") then
     if vim.fn.executable("uv") ~= 1 then
-      return done({ error = "This script lists its own dependencies (# /// script), which uv installs and runs, and uv "
-        .. "is not installed: https://docs.astral.sh/uv/getting-started/installation/" })
+      return done({ error = "This script lists its own dependencies, which needs uv: https://docs.astral.sh/uv/getting-started/installation/" })
     end
     return done({ cmd = "uv run --script " .. esc(ctx.path) .. args(ctx) })
   end
@@ -192,17 +191,17 @@ function M.ready(kind, ctx)
   if kind == "test" and not python.env and python.root and python.missing and not imports(python.exe, "pytest") then
     local cmd, listed = make_environment(python, python.root)
     if listed then
-      return "This project has no environment yet, so its packages and pytest are not found: " .. cmd, cmd
+      return "This project has no environment yet. Create it with `" .. cmd .. "`.", cmd
     end
   end
   if kind == "test" and not python.env and not ctx.text():find("unittest", 1, true) and not imports(python.exe, "pytest") then
     local cmd = uv() and (M.root(ctx.path) and "uv add --dev pytest" or "uv init && uv add --dev pytest")
       or "python3 -m venv .venv && .venv/bin/python -m pip install pytest"
-    return "pytest is not installed, and comes with a project: " .. cmd, cmd
+    return "Running tests needs a project with pytest: `" .. cmd .. "`", cmd
   end
   if kind == "test" and M.has(python, "pytest") == false and not ctx.text():find("unittest", 1, true) then
     local add = M.add_command(python, "pytest")
-    return ("pytest is not installed in %s: %s"):format(vim.fn.fnamemodify(python.env, ":~:."), add), add
+    return ("pytest is not installed in %s: `%s`"):format(vim.fn.fnamemodify(python.env, ":~:."), add), add
   end
   if kind == "debug" and vim.fn.executable("debugpy") ~= 1 and not imports("python3", "debugpy") then
     local absent, soon = require("noethervim.language.debug").absent("Python", "debugpy")
@@ -263,8 +262,8 @@ function M.project(ctx, done)
       local cmd = bin and esc(bin) or (python.manager == "uv" and vim.fn.executable("uv") == 1) and "uv run " .. name
         or python.manager == "poetry" and "poetry run " .. name
       items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx), cwd = top, debug = bin and { program = bin } } or {
-        error = ("`%s` is a script of this project, and the project is not installed in its environment: "
-          .. "%s -m pip install -e ."):format(name, vim.fn.fnamemodify(python.exe, ":~:.")) } }
+        error = ("To run `%s`, install the project into its environment: "
+          .. "`%s -m pip install -e .`"):format(name, vim.fn.fnamemodify(python.exe, ":~:.")) } }
     end
     if #items == 1 then return done(items[1].plan) end
     if #items > 1 then return done({ choose = { prompt = "Run which script?", items = items } }) end

@@ -61,7 +61,7 @@ function M.install()
     if pkg:is_installing() then return end
     say("Installing the Java language server (about 50 MB).", vim.log.levels.INFO)
     local function failed()
-      say("The Java language server could not be installed; :MasonLog says why. The next start tries again. " .. M.REMEDY)
+      say("Could not install the Java language server (`:MasonLog` says why). The next start tries again. " .. M.REMEDY)
     end
     pkg:install({}, vim.schedule_wrap(function(success)
       if success then return end
@@ -143,8 +143,8 @@ function M.watch(config)
     local INCOMPATIBLE_GRADLE = 300
     local data = event and event.eventType == INCOMPATIBLE_GRADLE and event.data
     if type(data) ~= "table" then return end
-    say(("%s Its imports show as errors until then. Either name a newer Gradle in gradle/wrapper/gradle-wrapper.properties "
-      .. "(%s works), or use a JDK up to %s: https://docs.gradle.org/current/userguide/compatibility.html"):format(
+    say(("%s Until then its imports show as errors. Name a newer Gradle in gradle/wrapper/gradle-wrapper.properties "
+      .. "(%s), or use a JDK up to %s: https://docs.gradle.org/current/userguide/compatibility.html"):format(
       data.message or "This project's Gradle is too old for this JDK.",
       data.recommendedGradleVersion or "a current one", data.highestJavaVersion or "the one it was made for"))
   end
