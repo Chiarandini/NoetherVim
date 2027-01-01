@@ -60,7 +60,7 @@ end
 ---@param buf integer
 ---@return noethervim.Check
 local function format(buf)
-  local key = vim.g.mapleader .. "ff"
+  local keys = { { vim.g.mapleader .. "ff", "format the file" } }
   local ok, conform = pcall(require, "conform")
   local there, absent = {}, {}
   for _, f in ipairs(ok and conform.list_formatters_for_buffer(buf) or {}) do
@@ -68,18 +68,18 @@ local function format(buf)
     -- conform's "ruff_format" is the program ruff.
     table.insert(conform.get_formatter_info(name, buf).available and there or absent, (name:gsub("_format$", "")))
   end
-  if #there > 0 then return { id = "format", state = "ok", text = table.concat(there, ", "), key = key } end
+  if #there > 0 then return { id = "format", state = "ok", text = table.concat(there, ", "), keys = keys } end
   if #absent > 0 then
     -- Asking about it loaded the formatter plugin, which installs them.
     if vim.g.noethervim_auto_install ~= false then
-      return { id = "format", state = "waiting", key = key, text = table.concat(absent, ", ")
+      return { id = "format", state = "waiting", keys = keys, text = table.concat(absent, ", ")
         .. " is not installed yet. NoetherVim does that now; :Mason shows how far it is" }
     end
     return { id = "format", state = "missing", text = table.concat(absent, ", ") .. " is not installed (:Mason)" }
   end
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
     if client:supports_method("textDocument/formatting") then
-      return { id = "format", state = "ok", text = "by " .. client.name, key = key }
+      return { id = "format", state = "ok", text = "by " .. client.name, keys = keys }
     end
   end
   return { id = "format", state = "note", text = "nothing formats this file" }
@@ -90,18 +90,24 @@ end
 ---@param buf integer
 ---@param lang noethervim.Language
 ---@param ctx noethervim.RunContext
+---@param last boolean  the last of the run lines, which has the keys that go with them all
 ---@param done fun(check: noethervim.Check)
-local function run(kind, buf, lang, ctx, done)
+local function run(kind, buf, lang, ctx, last, done)
   -- <Leader>rf is the task-runner bundle's; core has <Leader>rc.
   local task_runner = false
   for _, key in ipairs(language.companions()) do
     if key:find("runner", 1, true) and #off({ key }) == 0 then task_runner = true end
   end
+  local leader = vim.g.mapleader
   local check = { id = kind == "file" and "run" or "run project", state = "ok",
-    key = vim.g.mapleader .. (kind == "file" and (task_runner and "rf" or "rc") or "rp") }
+    keys = { kind == "file" and { leader .. (task_runner and "rf" or "rc"), "run the file" }
+      or { leader .. "rp", "run the project" } } } ---@type noethervim.Check
+  local more = last and task_runner and { { leader .. "ra", "give the program arguments" },
+    { "<C-w><C-r>", "show what it printed again, or hide it" } } or {}
   local preview = lang.preview and lang.preview(ctx)
   if preview then
     check.text = preview
+    vim.list_extend(check.keys, more)
     return done(check)
   end
   require("noethervim.run").resolve(kind, buf, vim.schedule_wrap(function(plan)
@@ -110,9 +116,11 @@ local function run(kind, buf, lang, ctx, done)
       check.text = plan.cmd:gsub(vim.pesc(cwd .. "/"), ""):gsub(vim.pesc(home), "~"):gsub("'([%w_./~:-]+)'", "%1")
     elseif plan.choose then
       check.text = "asks which: " .. table.concat(vim.tbl_map(function(i) return i.label end, plan.choose.items), ", ")
+      if task_runner then table.insert(check.keys, { leader .. "rw", "choose again which program runs" }) end
     else
-      check.state, check.text, check.key = "note", plan.error or "nothing to run", nil
+      check.state, check.text, check.keys = "note", plan.error or "nothing to run", {}
     end
+    vim.list_extend(check.keys, more)
     done(check)
   end))
 end
@@ -123,15 +131,50 @@ end
 local function ready(kind, buf)
   local leader = vim.g.mapleader
   local check = { id = kind == "test" and "tests" or "debug", state = "ok", text = "ready",
-    key = kind == "test" and leader .. "tt" or leader .. "db, then <F5>" }
+    keys = kind == "test" and { { leader .. "tt", "run the test under the cursor" }, { leader .. "ta", "run all the tests" } }
+      or { { leader .. "db", "stop the debugger at this line, or no longer" }, { "<F5>", "start the debugger" } } } ---@type noethervim.Check
   -- On in init.lua and not there: the first start had no connection.
   local plugin = require("lazy.core.config").plugins[kind == "test" and "neotest" or "nvim-dap"]
   if plugin and not plugin._.installed then
     return { id = check.id, state = "missing", text = "its plugins are not installed: :Lazy install fetches them" }
   end
   local why, cmd = language.ready(kind, buf)
-  if why then check.state, check.text, check.cmd, check.key = "missing", why, cmd, nil end
+  if why then check.state, check.text, check.cmd, check.keys = "missing", why, cmd, nil end
   return check
+end
+
+--- The test file that goes with this one: opened, or begun in a buffer that
+--- is nothing on disk until you save it.
+---@param check noethervim.Check
+---@param lang noethervim.Language
+---@param ctx noethervim.RunContext
+local function offer_test(check, lang, ctx)
+  local file = check.state == "ok" and lang.test_file and lang.test_file(ctx)
+  if not file then return end
+  local there = vim.uv.fs_stat(file.path) ~= nil
+  local name = vim.fs.basename(file.path)
+  if there and file.path ~= ctx.path then
+    check.open, check.does = file, "open this file's tests: " .. name
+  elseif file.lines then
+    check.text = "ready, and this file has no tests yet"
+    check.open = file
+    check.does = file.path == ctx.path and "begin them, at the end of the file" or "begin them, in " .. name
+  end
+end
+
+--- Sending code to a running interpreter, for the languages that have one.
+---@param lang noethervim.Language
+---@param ft string
+---@return noethervim.Check?
+local function repl(lang, ft)
+  local name, key = (lang.repl or {})[ft], language.companions("repl")[1]
+  if not name or not key then return nil end
+  if #off({ key }) > 0 then
+    return { id = "REPL", state = "note", bundles = { key }, does = "turn it on, after showing the change to your init.lua",
+      text = ("off. With it, lines you choose run in a %s that stays open beside the file"):format(name) }
+  end
+  return { id = "REPL", state = "ok", text = name, keys = { { vim.g.mapleader .. "rs", "start the REPL" },
+    { (vim.g.maplocalleader or "\\") .. "sl", "send the line to it" } } }
 end
 
 --- The lines for `buf`. `update` is called with what is known at once, and
@@ -160,10 +203,11 @@ function M.file(buf, lang, update)
   add(server(buf, lang))
   add(format(buf))
   -- A file in no project has none to run, and that line is there already.
-  for _, kind in ipairs(place.outside and { "file" } or { "file", "project" }) do
+  local kinds = place.outside and { "file" } or { "file", "project" }
+  for i, kind in ipairs(kinds) do
     local at = #checks + 1
     add({ id = kind == "file" and "run" or "run project", state = "waiting", text = "..." })
-    run(kind, buf, lang, ctx, function(check)
+    run(kind, buf, lang, ctx, i == #kinds, function(check)
       checks[at] = check
       update(checks)
     end)
@@ -172,8 +216,14 @@ function M.file(buf, lang, update)
   for _, kind in ipairs({ "test", "debug" }) do
     local bundle = vim.tbl_filter(function(key) return key:match("[^.]+$") == kind end, language.companions())[1]
     -- Said once, on the bundles' own line.
-    if not bundle or on[bundle] then add(ready(kind, buf)) end
+    if not bundle or on[bundle] then
+      local check = ready(kind, buf)
+      if kind == "test" then offer_test(check, lang, ctx) end
+      add(check)
+    end
   end
+  local interpreter = repl(lang, ft)
+  if interpreter then add(interpreter) end
   update(checks)
 end
 

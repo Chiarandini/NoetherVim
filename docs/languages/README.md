@@ -24,15 +24,17 @@ Later, or if you closed the window, `:NoetherVim language` offers the same.
 
 ## What is missing?
 
-`:NoetherVim language` answers that for the file you are in. It lists the
+`:NoetherVim language`, or `SearchLeader+cl` (`<Space>cl`), answers that for
+the file you are in. It lists the
 compiler or interpreter, the project, the language server, the formatter,
 what the run keys would run, and whether tests and the debugger are ready.
 `✗` marks what is missing, and `<CR>` on that line does something about it:
 it opens the official page, or a terminal with the command typed for you to
-read and run.
+read and run. Below are the keys for this file, and what each does.
 
 NoetherVim does not install compilers and does not create project files. It
-names the language's own command for that.
+names the language's own command for that. Where a file has no tests it can
+begin them for you, in a buffer that you save or drop.
 
 ## The keys
 
@@ -55,9 +57,10 @@ names the language's own command for that.
 language runs, are in `:help noethervim-running`,
 `:help noethervim-test-adapters` and `:help noethervim-debug`.
 
-`<F5>` starts the debugger and lists the ways to start; the first is the
-program `<Leader>rf` runs. Set a breakpoint before, or the program runs to
-its end. On a Mac laptop hold `fn` for the function keys, or use
+`<F5>` starts the debugger. The first time it lists the ways to start; the
+first is the program `<Leader>rf` runs. After that it starts the same one
+until you quit Neovim, and `<Leader>dD` shows the list again. Set a
+breakpoint before, or the program runs to its end. On a Mac laptop hold `fn` for the function keys, or use
 `<Leader>dd`, `<Leader>dn` and `<Leader>ds`.
 
 ## A command of your own

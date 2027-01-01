@@ -649,6 +649,7 @@ end
 
 map("n", SearchLeader .. "cf", inspect("files"),         { desc = "NoetherVim [f]iles" })
 map("n", SearchLeader .. "cg", inspect("grep"),          { desc = "NoetherVim [g]rep" })
+map("n", SearchLeader .. "cl", "<cmd>NoetherVim language<cr>", { desc = "[l]anguage of this file" })
 map("n", SearchLeader .. "cb", inspect("bundles"),       { desc = "NoetherVim [b]undles" })
 map("n", SearchLeader .. "cs", inspect("snippets"),      { desc = "NoetherVim [s]nippets" })
 map("n", SearchLeader .. "cS", inspect("snippet_collections"), { desc = "NoetherVim [S]nippet collections" })

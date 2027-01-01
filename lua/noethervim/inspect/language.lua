@@ -38,6 +38,17 @@ function M.type_command(cmd, cwd)
     .. ":NoetherVim language.", vim.log.levels.INFO, { title = "NoetherVim" })
 end
 
+--- Open a file, or begin it with `lines` in a buffer you can still drop.
+---@param file { path: string, lines?: string[] }
+function M.open_file(file)
+  if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= file.path then vim.cmd.edit(vim.fn.fnameescape(file.path)) end
+  if not file.lines then return end
+  local empty = vim.api.nvim_buf_line_count(0) == 1 and vim.api.nvim_get_current_line() == ""
+  vim.api.nvim_buf_set_lines(0, empty and 0 or -1, -1, false, file.lines)
+  vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(0), 0 })
+  vim.notify(("Nothing is saved yet: :w keeps it. %sta runs the tests."):format(vim.g.mapleader))
+end
+
 ---@class noethervim.CardLine
 ---@field text string
 ---@field marks? { [1]: integer, [2]: integer, [3]: string }[]  first column, last column, highlight
@@ -62,35 +73,45 @@ local function render(title, where, checks, lang, buf)
 
   for _, c in ipairs(checks) do
     local icon = ICON[c.state]
-    local act, hint
+    local act, does, hint
     if c.bundles then
-      hint = "turn on, after showing the change to your init.lua"
+      does = c.does or "turn them on, after showing the change to your init.lua"
       act = function() require("noethervim.catalog.toggle").enable_all(c.bundles) end
     elseif c.cmd then
-      hint = c.cmd
+      does, hint = c.does or c.outside and "start a project here" or "do that in a terminal", c.cmd
       act = function() M.type_command(c.cmd --[[@as string]], c.cwd or path and vim.fs.dirname(path)) end
+    elseif c.open then
+      does, act = c.does, function() M.open_file(c.open) end
     elseif c.link then
-      hint = c.link
+      does, hint = c.does or "open the page", c.link
       act = function() vim.ui.open(c.link --[[@as string]]) end
     end
-    local room = WIDTH - 18 - (c.key and #c.key + 2 or 0)
-    for i, part in ipairs(notice.wrap(c.text, room)) do
+    for i, part in ipairs(notice.wrap(c.text, WIDTH - 18)) do
       if i == 1 then
         local left = (" %s %-13s "):format(icon[1], c.id)
         local text = left .. part
-        local marks = { { 1, 1 + #icon[1], icon[2] } }
-        if c.key then
-          text = text .. (" "):rep(math.max(2, WIDTH - vim.fn.strdisplaywidth(text) - #c.key)) .. c.key
-          marks[#marks + 1] = { #text - #c.key, #text, "Special" }
-        end
-        add(text, marks, act)
+        add(text, { { 1, 1 + #icon[1], icon[2] } }, act)
       else
         add((" "):rep(17) .. part, nil, act)
       end
     end
-    if hint then
-      local lead = (" "):rep(17) .. "<CR> "
-      add(lead .. hint, { { 17, 21, "Special" }, { #lead, #lead + #hint, "String" } }, act)
+    if does then
+      local lead = (" "):rep(17) .. "<CR> " .. does .. (hint and ": " or "")
+      add(lead .. (hint or ""), { { 17, 21, "Special" }, { #lead, #lead + #(hint or ""), "String" } }, act)
+    end
+  end
+
+  local first = true
+  for _, c in ipairs(checks) do
+    for _, key in ipairs(c.keys or {}) do
+      if first then
+        first = false
+        add("")
+        add(" Keys, in your file", { { 0, 19, "Title" } })
+      end
+      add(("   %-13s %s"):format(key[1], key[2]), { { 3, 3 + #key[1], "Special" } }, function()
+        vim.api.nvim_feedkeys(vim.keycode(key[1]), "m", false)
+      end)
     end
   end
 
@@ -110,8 +131,8 @@ local function render(title, where, checks, lang, buf)
     add("")
     add(" A new project", { { 0, 14, "Title" } })
     if start.new then
-      local lead = ("   %s"):format(start.new)
-      add(lead, { { 3, #lead, "String" } }, function() M.type_command(start.new --[[@as string]]) end)
+      local lead = ("   <CR> in a terminal: %s"):format(start.new)
+      add(lead, { { 3, 7, "Special" }, { 23, #lead, "String" } }, function() M.type_command(start.new --[[@as string]]) end)
       if start.open then add("   then open " .. start.open, { { 0, 13 + #start.open, "Comment" } }) end
     end
     if start.help then
@@ -125,9 +146,9 @@ local function render(title, where, checks, lang, buf)
     add("")
     add(" " .. heading, { { 0, #heading + 1, "Title" } })
     for _, entry in ipairs(entries) do
-      local text = ("   %-28s %s"):format(entry[1], entry[2])
+      local text = ("   %-31s %s"):format(entry[1], entry[2])
       local is_link = entry[2]:find("^https://") ~= nil
-      add(text, { is_link and { 32, #text, "Underlined" } or { 3, 3 + #entry[1], "Special" } }, function() act(entry) end)
+      add(text, { is_link and { 35, #text, "Underlined" } or { 3, 3 + #entry[1], "Special" } }, function() act(entry) end)
     end
   end
   -- Some belong to a server this project may not use.
@@ -174,6 +195,8 @@ local function open(lang, buf)
       title = " NoetherVim language ", title_pos = "center",
       footer = " <CR> do what the line says   r look again   q close ", footer_pos = "center" }))
     vim.wo[win].cursorline, vim.wo[win].wrap = true, true
+    -- A float's background is often the cursor line's too.
+    vim.wo[win].winhighlight = "CursorLine:Visual"
     -- On the first line that has something to do.
     for i, line in ipairs(lines) do
       if line.act then vim.api.nvim_win_set_cursor(win, { i, 0 }); break end

@@ -225,6 +225,17 @@ function M.place(path)
   return { id = "project", state = "ok", text = maven and "Maven" or "Gradle", cwd = M.workspace(path) }
 end
 
+function M.test_file(ctx)
+  local path, n = ctx.path:gsub("/src/main/java/", "/src/test/java/")
+  if n == 0 then return nil end
+  local class = vim.fs.basename(ctx.path):gsub("%.java$", "")
+  local package = ("\n" .. ctx.text()):match("\n%s*package%s+([%w_.]+)%s*;")
+  local lines = package and { ("package %s;"):format(package), "" } or {}
+  return { path = (path:gsub("%.java$", "Test.java")), lines = vim.list_extend(lines, {
+    "import static org.junit.jupiter.api.Assertions.assertEquals;", "", "import org.junit.jupiter.api.Test;", "",
+    ("class %sTest {"):format(class), "  @Test", "  void works() {", "    assertEquals(2, 1 + 1);", "  }", "}" }) }
+end
+
 function M.library(path)
   local maven = project.exists(M.root(path) --[[@as string]], "pom.xml")
   return ("its lines from https://central.sonatype.com go in %s, and :JdtUpdateConfig reads them"):format(

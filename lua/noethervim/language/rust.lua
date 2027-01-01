@@ -154,6 +154,14 @@ function M.place(path)
     cmd = "cargo init", cwd = vim.fs.dirname(path) }
 end
 
+--- Unit tests go in the file they test.
+function M.test_file(ctx)
+  if not M.root(ctx.path) or ctx.text():find("#%[test%]") or ctx.path:find("build%.rs$") then return nil end
+  local fn = ("\n" .. ctx.text()):match("\n%s*pub fn ([%w_]+)") or "it"
+  return { path = ctx.path, lines = { "", "#[cfg(test)]", "mod tests {", "    use super::*;", "", "    #[test]",
+    ("    fn %s_works() {"):format(fn), "        assert_eq!(1 + 1, 2);", "    }", "}" } }
+end
+
 function M.library() return "cargo add <crate>, for example cargo add rand" end
 
 function M.start()

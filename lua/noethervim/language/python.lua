@@ -6,6 +6,8 @@ local esc = vim.fn.shellescape
 ---@class noethervim.language.python: noethervim.Language
 local M = { name = "Python", fts = { "python" } }
 
+M.repl = { python = "Python" }
+
 M.errors = [[%*\sFile "%f"\, line %l%.%#]]
 M.error_last = true
 M.error_says = "\n([^\n]*%S[^\n]*)%s*$"
@@ -254,6 +256,24 @@ function M.place(path)
   end
   return { id = "environment", state = "note", outside = true, text = "no project here: the file runs with the system's Python, which is "
     .. "enough until you need a package", cmd = M.start().here, cwd = vim.fs.dirname(path) }
+end
+
+--- Beside the file, where pytest's own way of importing finds the module; in
+--- `tests/` where the project has that, or keeps its code in `src/`.
+function M.test_file(ctx)
+  local name = vim.fs.basename(ctx.path)
+  if name:find("^test_") or name:find("_test%.py$") or name == "conftest.py" then return nil end
+  local stem = name:gsub("%.py$", "")
+  local root, dir = M.root(ctx.path), ctx.dir
+  if root and (project.exists(root, "tests") or vim.startswith(ctx.path, root .. "/src/")) then dir = root .. "/tests" end
+  local path = dir .. "/test_" .. stem .. ".py"
+  local fn = ("\n" .. ctx.text()):match("\ndef ([%a][%w_]*)%(")
+  if fn == "main" or not fn then
+    return { path = path, lines = { "def test_" .. stem .. "():", "    assert 1 + 1 == 2" } }
+  end
+  local module = project.exists(ctx.dir, "__init__.py") and module_of(ctx.path) or stem
+  return { path = path, lines = { ("from %s import %s"):format(module, fn), "", "",
+    ("def test_%s():"):format(fn), ("    assert %s(...) == ..."):format(fn) } }
 end
 
 function M.library(path)

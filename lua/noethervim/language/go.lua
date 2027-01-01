@@ -82,6 +82,14 @@ function M.place(path)
     cmd = M.start(vim.fs.dirname(path)).here, cwd = vim.fs.dirname(path) }
 end
 
+function M.test_file(ctx)
+  if ctx.path:find("_test%.go$") or not M.root(ctx.path) then return nil end
+  local fn = ("\n" .. ctx.text()):match("\nfunc (%u%w*)%(") or "Something"
+  return { path = (ctx.path:gsub("%.go$", "_test.go")), lines = { "package " .. (package_of(ctx.text()) or "main"), "",
+    'import "testing"', "", ("func Test%s(t *testing.T) {"):format(fn),
+    ('\tt.Error("say here what %s should do")'):format(fn), "}" } }
+end
+
 function M.library() return "go get <module>, for example go get github.com/fatih/color" end
 
 function M.start(dir)

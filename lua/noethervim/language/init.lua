@@ -27,7 +27,7 @@ local M = {}
 ---@field build? string    compiled languages: the command that builds the program for the debugger
 ---@field program? string|fun(stdout: string): string?, string?  what it builds: a path, or where to find it (or why not) from what the build printed
 ---@field debug? { program?: string, module?: string }  interpreted languages: what the debugger starts
----@field choose? { prompt: string, items: { label: string, plan: noethervim.RunPlan }[] }
+---@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 
 ---@class noethervim.Check  one line of the language card
 ---@field id string  `toolchain`, `project`, `tests`, `debug`, ...
@@ -37,7 +37,9 @@ local M = {}
 ---@field cwd? string  where; the file's directory by default
 ---@field link? string  the official page, when no command does it
 ---@field bundles? string[]  the bundles that put it right
----@field key? string  the key that does it, for a line that is ok
+---@field does? string  what <CR> does on the line, in words; the command or the page follows
+---@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
+---@field keys? { [1]: string, [2]: string }[]  the keys for it and what they do, for a line that is ok
 ---@field absent? boolean  of a toolchain: none at all, so nothing else can work yet
 ---@field outside? boolean  of a place: the file is in no project
 
@@ -59,6 +61,8 @@ local M = {}
 ---@field error_says? string  Lua pattern for what went wrong, where the lines of `errors` name only places; over the whole output, each line after a "\n"
 ---@field error_last? boolean  the line to go to is the last one of a traceback, not the first
 ---@field plain_tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))  tests neotest cannot see, as a command; nil when it can
+---@field test_file? fun(ctx: noethervim.RunContext): { path: string, lines?: string[] }?  where the tests of a file go, and how they begin; nil for a test itself
+---@field repl? table<string, string>  filetypes with an interpreter to send code to, and its name
 ---@field library? fun(path: string): string  how a project takes in a library
 ---@field commands? { [1]: string, [2]: string }[]  what else its bundle can do
 ---@field learn { [1]: string, [2]: string }[]
@@ -111,13 +115,14 @@ function M.all()
 end
 
 --- The bundles that run, test and debug in every language: the ones whose
---- header says `@companion languages`.
+--- header says `@companion languages`. Others go with something else.
+---@param kind? string
 ---@return string[] keys
-function M.companions()
+function M.companions(kind)
   local meta = require("noethervim.catalog.meta")
   local dir, out = meta.dir(), {}
   for _, b in ipairs(dir and meta.scan(dir) or {}) do
-    if b.companion == "languages" then out[#out + 1] = b.category .. "." .. b.name end
+    if b.companion == (kind or "languages") then out[#out + 1] = b.category .. "." .. b.name end
   end
   return out
 end

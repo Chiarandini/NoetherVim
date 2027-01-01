@@ -189,6 +189,24 @@ function M.place(path)
     cwd = root }
 end
 
+M.repl = { javascript = "Node" }
+
+function M.test_file(ctx)
+  local stem, ext = ctx.path:match("^(.+)%.([cm]?[jt]sx?)$")
+  if not stem or stem:find("%.test$") or stem:find("%.spec$") then return nil end
+  for _, kind in ipairs({ ".spec.", ".test." }) do
+    local path = stem .. kind .. ext
+    if vim.uv.fs_stat(path) then return { path = path } end
+  end
+  local lines = { 'test("works", () => {', "  expect(1 + 1).toBe(2);", "});" }
+  if project.node_bin(ctx.path, "vitest") then
+    lines = vim.list_extend({ 'import { expect, test } from "vitest";', "" }, lines)
+  elseif not project.node_bin(ctx.path, "jest") then
+    return nil
+  end
+  return { path = stem .. ".test." .. ext, lines = lines }
+end
+
 function M.library(path)
   local pm = project.package_manager(M.root(path) --[[@as string]])
   return ("%s %s <package>"):format(pm, pm == "npm" and "install" or "add")
