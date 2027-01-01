@@ -13,11 +13,11 @@ end
 ---@param path string
 ---@return string? build the directory CTest runs in; nil when it has said why not
 local function build(path)
-  local nio, c = require("nio"), require("noethervim.language.c")
+  local nio, cmake = require("nio"), require("noethervim.language.cmake")
   nio.scheduler()
-  if not c.cmake_root(path) then return nil end
+  if not cmake.root(path) then return nil end
   local configured = nio.control.future()
-  c.executables(path, function(found, dir, err) configured.set({ dir = dir, err = not found and err or nil }) end)
+  cmake.executables(path, function(found, dir, err) configured.set({ dir = dir, err = not found and err or nil }) end)
   local answer = configured.wait()
   if answer.err then return say(answer.err) end
 
@@ -104,8 +104,8 @@ end
 function M.adapter()
   local adapter = require("neotest-ctest").setup({
     dap_adapter = "codelldb",
-    is_test_file = function(path) return require("noethervim.language.c").uses_framework(path) end,
-    root = function(dir) return require("noethervim.language.c").cmake_root(dir) end,
+    is_test_file = function(path) return require("noethervim.language.cmake").uses_framework(path) end,
+    root = function(dir) return require("noethervim.language.cmake").root(dir) end,
   })
 
   -- An anchor before an optional node never matches with the current C++
@@ -130,7 +130,7 @@ function M.adapter()
   end
   return require("noethervim.lib.shared.tests").before(adapter, function(args)
     local path = args.tree:data().path
-    local round, root = require("noethervim.lib.shared.tests").round, require("noethervim.language.c").cmake_root(path)
+    local round, root = require("noethervim.lib.shared.tests").round, require("noethervim.language.cmake").root(path)
     if built and built.round == round and built.root == root then return dir ~= nil end
     dir = build(path)
     built = { round = round, root = root }

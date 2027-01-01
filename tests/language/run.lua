@@ -490,6 +490,9 @@ do
     -- Another package's Vitest, which npm puts at the top, is not this one's.
     { { ["package.json"] = '{"workspaces":["p/*"]}', ["node_modules/.bin/vitest"] = "",
       ["p/a/package.json"] = '{"scripts":{"test":"node --test"}}' }, "p/a/a.js", "npm test" },
+    -- Of several build systems one is used for everything.
+    { { ["meson.build"] = "project('x', 'c')", Makefile = "test:\n\tninja\n" }, "a.c",
+      "meson setup 'build' && meson test -C 'build' --print-errorlogs" },
     { { ["meson.build"] = "project('x', 'c')" }, "a.c", "meson setup 'build' && meson test -C 'build' --print-errorlogs" },
   }) do
     ran = ran + 1
@@ -1041,7 +1044,7 @@ do
   write(top .. "/a.c", "")
   stub("cmake", "echo x >> " .. top .. "/ran; sleep 0.1; exit 1")
   vim.notify = function() end
-  for _ = 1, 3 do require("noethervim.language.c").executables(top .. "/a.c", function(_, _, err) if err then answers = answers + 1 end end) end
+  for _ = 1, 3 do require("noethervim.language.cmake").executables(top .. "/a.c", function(_, _, err) if err then answers = answers + 1 end end) end
   vim.wait(3000, function() return answers == 3 end, 5)
   vim.notify = back
   local runs = #vim.fn.readfile(top .. "/ran")

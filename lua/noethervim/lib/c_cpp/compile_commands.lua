@@ -11,12 +11,12 @@ local setting_up = {} ---@type table<string, true>  projects being configured be
 ---@param root string
 ---@return string?
 function M.elsewhere(root)
-  local c, meson = require("noethervim.language.c"), require("noethervim.language.meson")
-  local project, inside = require("noethervim.project"), root .. "/meson.build"
+  local project = require("noethervim.project")
   for _, name in ipairs({ "compile_commands.json", "build/compile_commands.json", "compile_flags.txt", ".clangd" }) do
     if project.exists(root, name) then return nil end
   end
-  local dir = c.cmake_root(inside) and c.build_dir(root) or meson.root(inside) and meson.build_dir(root)
+  local system = require("noethervim.language.c").system(root)
+  local dir = system and system.build_dir and system.build_dir(root)
   return dir and project.exists(dir, "compile_commands.json") and dir or nil
 end
 
@@ -36,8 +36,8 @@ local function check(buf)
   local root = c.root(path)
   if not root or said[root] or setting_up[root] or M.elsewhere(root) then return end
   said[root] = true
-  local built = c.cmake_root(path) or require("noethervim.language.meson").root(path)
-  local how = built and "`<Leader>rp` creates it." or "`bear -- make` creates it (https://github.com/rizsotto/Bear)."
+  local system = c.system(path)
+  local how = system and system.setup and "`<Leader>rp` creates it." or "`bear -- make` creates it (https://github.com/rizsotto/Bear)."
   vim.notify(require("noethervim.util").shown("Some errors here may be false: clangd needs compile_commands.json. " .. how))
 end
 
@@ -103,30 +103,19 @@ end
 ---@param buf integer
 local function configure(buf)
   local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
-  local c, meson, exists = require("noethervim.language.c"), require("noethervim.language.meson"), require("noethervim.project").exists
-  local cmake = c.cmake_root(path)
-  local root = cmake or meson.root(path)
-  if not root or tried[root] or vim.fn.executable(cmake and "cmake" or "meson") ~= 1 or not M.yours(root) then return end
+  local system, root = require("noethervim.language.c").system(path)
+  if not system or not root or not system.setup or tried[root] or vim.fn.executable(system.exe) ~= 1 or not M.yours(root) then return end
   tried[root] = true
-  local function ended(err)
-    setting_up[root] = nil
-    if err then vim.notify(require("noethervim.util").shown(err), vim.log.levels.WARN, { title = "C/C++" }) end
-  end
-  if cmake then
-    local dir, command = c.build_dir(root)
-    if exists(dir, "CMakeCache.txt") then return end
+  local _, ready, command = system.build_dir(root)
+  if ready then return end
+  setting_up[root] = true
+  M.ask(root, system.name, table.concat(command, " "), function()
     setting_up[root] = true
-    M.ask(root, "CMake", table.concat(command, " "), function()
-      setting_up[root] = true
-      c.executables(path, function(_, _, err) ended(err) end)
+    system.setup(root, function(err)
+      setting_up[root] = nil
+      if err then vim.notify(require("noethervim.util").shown(err), vim.log.levels.WARN, { title = "C/C++" }) end
     end)
-  elseif not select(2, meson.build_dir(root)) then
-    setting_up[root] = true
-    M.ask(root, "Meson", "meson setup build", function()
-      setting_up[root] = true
-      meson.setup(root, ended)
-    end)
-  end
+  end)
 end
 
 function M.setup()
@@ -134,7 +123,8 @@ function M.setup()
     -- One server for each project, as each is built in a place of its own.
     root_dir = function(buf, on_dir)
       local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
-      on_dir(require("noethervim.language.c").cmake_root(path) or require("noethervim.language.meson").root(path)
+      local system, root = require("noethervim.language.c").system(path)
+      on_dir(system and system.setup and root
         or vim.fs.root(buf, vim.lsp.config.clangd.root_markers or { ".git" }))
     end,
     before_init = function(params, config)
@@ -162,7 +152,7 @@ function M.setup()
   end
   vim.api.nvim_create_autocmd("User", {
     group = group,
-    pattern = "NoethervimCMakeConfigured",
+    pattern = "NoethervimProjectConfigured",
     callback = function(ev) restart(ev.data.root) end,
   })
   vim.api.nvim_create_autocmd("DiagnosticChanged", {

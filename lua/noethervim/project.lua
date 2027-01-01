@@ -42,6 +42,13 @@ function M.read(path)
   return text
 end
 
+---@param path string
+---@return table? value nil when it cannot be read as JSON
+function M.json(path)
+  local ok, value = pcall(vim.json.decode, M.read(path) or "", { luanil = { object = true, array = true } })
+  return ok and type(value) == "table" and value or nil
+end
+
 ---@param ... string
 ---@return string? path the joined path, when something is there
 function M.exists(...)

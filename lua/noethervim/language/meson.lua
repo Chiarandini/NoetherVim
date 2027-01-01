@@ -1,18 +1,13 @@
 --- A Meson project: where it is built, and what it makes. Meson keeps both in
 --- the build directory, in files meant to be read (meson-info/).
 
-local M = {}
-
 local project = require("noethervim.project")
 local esc = vim.fn.shellescape
 
-M.LINK = "https://mesonbuild.com/Getting-meson.html"
-M.MISSING = "This is a Meson project and `meson` is not installed, or not on your PATH: " .. M.LINK
+---@class noethervim.language.meson: noethervim.BuildSystem
+local M = { name = "Meson", exe = "meson", link = "https://mesonbuild.com/Getting-meson.html" }
 
-local function json(path)
-  local ok, value = pcall(vim.json.decode, project.read(path) or "", { luanil = { object = true, array = true } })
-  return ok and type(value) == "table" and value or nil
-end
+M.MISSING = "This is a Meson project and `meson` is not installed, or not on your PATH: " .. M.link
 
 --- The project's top directory: the one whose meson.build calls project().
 ---@param path string
@@ -27,31 +22,33 @@ function M.root(path)
   end
 end
 
+local SETUP = { "meson", "setup", "build" }
+
 --- Where it is built: a directory that was set up, or `build`.
 ---@param root string
----@return string dir, boolean ready
+---@return string dir, boolean ready, string[] configure
 function M.build_dir(root)
   local info = vim.fn.glob(vim.fn.escape(root, "[]*?") .. "/*/meson-info/intro-targets.json", true, true)[1]
-  if info then return vim.fs.dirname(vim.fs.dirname(vim.fs.normalize(info))), true end
-  return root .. "/build", false
+  if info then return vim.fs.dirname(vim.fs.dirname(vim.fs.normalize(info))), true, SETUP end
+  return root .. "/build", false, SETUP
 end
 
+--- What the project at `root` is called.
 ---@param root string
 ---@return string
-function M.name(root)
+function M.title(root)
   return ("\n" .. (project.read(root .. "/meson.build") or "")):match("\n%s*project%s*%(%s*'([^']+)'") or vim.fs.basename(root)
 end
 
 --- The command that runs all its tests.
----@param path string
----@return noethervim.RunPlan?
-function M.tests(path)
-  local root = M.root(path)
-  if not root then return nil end
+---@param ctx noethervim.RunContext
+---@param done fun(plan: noethervim.RunPlan?)
+function M.tests(ctx, done)
+  local root = assert(M.root(ctx.path))
   local dir, ready = M.build_dir(root)
   dir = vim.fs.relpath(root, dir) or dir
-  return { cwd = root, says = "meson test", cmd = (ready and "" or "meson setup " .. esc(dir) .. " && ")
-    .. "meson test -C " .. esc(dir) .. " --print-errorlogs" }
+  done({ cwd = root, says = "meson test", cmd = (ready and "" or "meson setup " .. esc(dir) .. " && ")
+    .. "meson test -C " .. esc(dir) .. " --print-errorlogs" })
 end
 
 --- The programs it makes, the ones that are tests last.
@@ -59,8 +56,8 @@ end
 ---@return { name: string, path: string, test: boolean, sources: table<string, true> }[]
 function M.programs(dir)
   local tests, found = {}, {}
-  for _, test in ipairs(json(dir .. "/meson-info/intro-tests.json") or {}) do tests[(test.cmd or {})[1] or ""] = true end
-  for _, target in ipairs(json(dir .. "/meson-info/intro-targets.json") or {}) do
+  for _, test in ipairs(project.json(dir .. "/meson-info/intro-tests.json") or {}) do tests[(test.cmd or {})[1] or ""] = true end
+  for _, target in ipairs(project.json(dir .. "/meson-info/intro-targets.json") or {}) do
     if target.type == "executable" and target.filename then
       local sources = {}
       for _, group in ipairs(target.target_sources or {}) do
@@ -82,12 +79,12 @@ function M.setup(root, done)
   waiting[root] = { done }
   local working = require("noethervim.statusline.busy").start("configuring")
   vim.notify("Setting up with Meson: meson setup build")
-  vim.system({ "meson", "setup", "build" }, { cwd = root, text = true }, vim.schedule_wrap(function(r)
+  vim.system(SETUP, { cwd = root, text = true }, vim.schedule_wrap(function(r)
     local err
     if r.code ~= 0 then
       err = "Meson could not set up this project:\n" .. vim.trim((r.stdout or "") .. (r.stderr or "")):sub(-1500)
     else
-      vim.api.nvim_exec_autocmds("User", { pattern = "NoethervimCMakeConfigured", modeline = false, data = { root = root } })
+      vim.api.nvim_exec_autocmds("User", { pattern = "NoethervimProjectConfigured", modeline = false, data = { root = root } })
     end
     local all = waiting[root]
     waiting[root] = nil
@@ -102,7 +99,7 @@ end
 ---@param done fun(plan: noethervim.RunPlan)
 function M.project(ctx, done)
   local root = assert(M.root(ctx.path))
-  if vim.fn.executable("meson") ~= 1 then
+  if vim.fn.executable(M.exe) ~= 1 then
     return done({ error = M.MISSING })
   end
   local dir, ready = M.build_dir(root)
