@@ -199,7 +199,7 @@ function M.project(ctx, done)
       local bin = python.env and project.exists(python.env, "bin", name)
       local cmd = bin and esc(bin) or (python.manager == "uv" and vim.fn.executable("uv") == 1) and "uv run " .. name
         or python.manager == "poetry" and "poetry run " .. name
-      items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx), cwd = root } or {
+      items[#items + 1] = { label = name, plan = cmd and { cmd = cmd .. args(ctx), cwd = root, debug = bin and { program = bin } } or {
         error = ("`%s` is a script of this project, and the project is not installed in its environment: "
           .. "%s -m pip install -e ."):format(name, vim.fn.fnamemodify(python.exe, ":~:.")) } }
     end
@@ -209,11 +209,14 @@ function M.project(ctx, done)
     for _, base in ipairs({ root .. "/src", root }) do
       local mains = vim.fn.glob(base .. "/*/__main__.py", true, true)
       if #mains == 1 then
-        return done({ cmd = exe .. " -m " .. vim.fs.basename(vim.fs.dirname(mains[1])) .. args(ctx), cwd = base, note = note(python) })
+        local name = vim.fs.basename(vim.fs.dirname(mains[1]))
+        return done({ cmd = exe .. " -m " .. name .. args(ctx), cwd = base, note = note(python), debug = { module = name } })
       end
     end
     for _, name in ipairs({ "__main__.py", "main.py" }) do
-      if project.exists(root, name) then return done({ cmd = exe .. " " .. name .. args(ctx), cwd = root, note = note(python) }) end
+      if project.exists(root, name) then
+        return done({ cmd = exe .. " " .. name .. args(ctx), cwd = root, note = note(python), debug = { program = root .. "/" .. name } })
+      end
     end
     done({ error = "This project does not say what running it means: no [project.scripts], no __main__.py and no "
       .. "main.py. <Leader>rf runs the file you are in." })

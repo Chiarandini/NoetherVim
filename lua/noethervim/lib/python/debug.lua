@@ -37,10 +37,39 @@ local function this_file(extra)
   end })
 end
 
+--- What <Leader>rp runs, for a breakpoint in a module that is not the program.
+local function the_project()
+  return setmetatable({ type = "python", request = "launch", name = "The project" }, { __call = function(self)
+    local dap, run = require("dap"), require("noethervim.run")
+    local config = { type = self.type, request = self.request, name = self.name, console = "integratedTerminal" }
+    local function stop(why)
+      if why then vim.notify(why, vim.log.levels.WARN, { title = "Debugger" }) end
+      config.program = dap.ABORT
+      return config
+    end
+    local ctx, err = run.context(0)
+    if not ctx then return stop(err) end
+    local plan = run.await(function(done) run.resolve("project", 0, done) end) ---@type noethervim.RunPlan
+    if plan.choose then
+      local picked = run.await(function(done) run.pick("debug project" .. ctx.path, plan.choose, done) end)
+      if not picked then return stop() end
+      plan = picked.plan
+    end
+    if not plan.debug then
+      return stop(plan.error or "The project's command is not one the Python debugger can start. \"This file\" debugs the file you are in.")
+    end
+    config.program, config.module, config.cwd = plan.debug.program, plan.debug.module, plan.cwd
+    config.pythonPath = require("noethervim.project").python(ctx.path).exe
+    if ctx.args ~= "" then config.args = run.words(ctx.args, plan.cwd) end
+    return config
+  end })
+end
+
 function M.setup()
   local dap = require("dap")
   dap.configurations.python = vim.list_extend(dap.configurations.python or {}, {
     this_file({ name = "This file" }),
+    the_project(),
     this_file({ name = "This file, asking for arguments", args = function()
       return require("noethervim.run").words(vim.fn.input("Arguments: "))
     end }),

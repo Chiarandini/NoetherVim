@@ -26,6 +26,7 @@ local M = {}
 ---@field error? string  why there is nothing to run, with what to do about it
 ---@field build? string    compiled languages: the command that builds the program for the debugger
 ---@field program? string|fun(stdout: string): string?, string?  what it builds: a path, or where to find it (or why not) from what the build printed
+---@field debug? { program?: string, module?: string }  interpreted languages: what the debugger starts
 ---@field choose? { prompt: string, items: { label: string, plan: noethervim.RunPlan }[] }
 
 ---@class noethervim.Check  one line of the language card
