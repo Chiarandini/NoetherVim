@@ -70,7 +70,7 @@ function M.adapter()
   end
 
   local ctest = require("neotest-ctest.ctest")
-  local new, build_spec = ctest.new, adapter.build_spec
+  local new = ctest.new
   local dir ---@type string?
   -- The build directory itself: the plugin takes the first one it finds
   -- with a CTest file, which can be a dependency's.
@@ -79,11 +79,10 @@ function M.adapter()
     session._test_dir = dir or session._test_dir
     return session
   end
-  adapter.build_spec = function(args)
+  return require("noethervim.language.tests").before(adapter, function(args)
     dir = build(args.tree:data().path)
-    return dir and build_spec(args) or nil
-  end
-  return adapter
+    return dir ~= nil
+  end)
 end
 
 return M

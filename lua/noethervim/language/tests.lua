@@ -1,0 +1,43 @@
+--- Something to do before a neotest adapter runs its tests: build the
+--- program, fetch the test runner. For the bundles whose adapter assumes
+--- it is done.
+
+local M = {}
+
+--- What neotest "runs" when nothing should: a process that has ended.
+--- Returning no spec instead makes it ask again for every test in the file,
+--- and fail with a traceback when the last one is refused too.
+local function nothing()
+  local output = os.tmpname()
+  assert(io.open(output, "w")):close()
+  return {
+    is_complete = function() return true end,
+    result = function() return 0 end,
+    output = function() return output end,
+    output_stream = function() return function() end end,
+    stop = function() end,
+    attach = function() end,
+  }
+end
+
+--- Have `adapter` call `prepare` first. When it answers false, having said
+--- why, nothing runs and the tests are marked as skipped.
+---@param adapter table
+---@param prepare fun(args: table): boolean  runs in one of neotest's tasks, so it may wait
+---@return table adapter
+function M.before(adapter, prepare)
+  local build_spec, results = adapter.build_spec, adapter.results
+  adapter.build_spec = function(args)
+    if prepare(args) then return build_spec(args) end
+    return { command = {}, strategy = nothing, context = { noethervim_refused = true } }
+  end
+  adapter.results = function(spec, result, tree)
+    if not (spec.context and spec.context.noethervim_refused) then return results(spec, result, tree) end
+    local skipped = {}
+    for _, position in tree:iter() do skipped[position.id] = { status = "skipped" } end
+    return skipped
+  end
+  return adapter
+end
+
+return M
