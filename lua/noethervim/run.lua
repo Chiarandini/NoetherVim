@@ -197,7 +197,7 @@ local function your_plan(value, kind, ctx, root)
   if type(value) ~= "string" then return type(value) == "table" and value or nil end
   local cmd = value
   if kind == "file" and not cmd:find("{file}", 1, true) then cmd = cmd .. " {file}" end
-  local takes = kind == "file" and ctx.itself or nil
+  local takes = kind == "file" and ctx.itself or "project"
   local args = ctx.given(takes)
   if args ~= "" and not cmd:find("{args}", 1, true) then cmd = cmd .. " {args}" end
   cmd = cmd:gsub("{(%a+)}", { file = esc(ctx.path), dir = esc(ctx.dir), args = args })
