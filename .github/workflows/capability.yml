@@ -29,6 +29,8 @@ on:
       - "lua/noethervim/bundles/tools/task-runner.lua"
       - "lua/noethervim/bundles/tools/repl.lua"
       - "lua/noethervim/run.lua"
+      - "lua/noethervim/project.lua"
+      - "lua/noethervim/language/**"
       - "lua/noethervim/core/tools/code-runner.lua"
       - "lua/noethervim/util/mason_install.lua"
       - "lua/noethervim/core/coding/lsp.lua"
