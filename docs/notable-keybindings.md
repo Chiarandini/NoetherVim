@@ -262,7 +262,7 @@ effortless as possible outweighs the default `;`. `:help noethervim-semicolon` g
   still there. `<Esc><Esc>` leaves terminal mode. `'timeoutlen'` is global and
   defaults to a full second, which would hold a single `<Esc>` back for that
   long before passing it to the program in the terminal, so NoetherVim drops it
-  to 150ms on `TermEnter` and restores it on `TermLeave`.
+  to 300ms on `TermEnter` and restores it on `TermLeave`.
 - **Oil's yank family**: case picks the destination. `yp` / `yd` / `yn` yank
   the full path, the parent directory and the bare filename; `Yp` / `Yd` / `Yn`
   do the same into the system clipboard.

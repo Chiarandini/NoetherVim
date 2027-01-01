@@ -247,7 +247,7 @@ vim.api.nvim_create_autocmd("TermEnter", {
   group = term_group,
   callback = function()
     saved_timeoutlen = saved_timeoutlen or vim.o.timeoutlen
-    vim.o.timeoutlen = 150
+    vim.o.timeoutlen = 300
   end,
 })
 
