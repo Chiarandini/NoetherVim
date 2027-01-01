@@ -14,8 +14,12 @@ npm install --save-dev vitest
 ```
 
 Vite asks what kind: plain JavaScript or TypeScript, React, Vue and others.
-Open a file under `src/`. For a program without a page, `npm init -y` in an
-empty directory is enough.
+Open a file under `src/`. For a program without a page, this in an empty
+directory is enough:
+
+```sh
+npm init -y && npm pkg set type=module
+```
 
 ## The keys
 
@@ -45,7 +49,9 @@ empty directory is enough.
 - `<F5>` offers the file, the project, and the page in a browser. For the
   page, start the project first. Breakpoints in components work.
 - The project's own tools are used where it has them: Biome, Deno or oxfmt
-  for formatting, and ESLint, Biome or oxlint for linting.
+  for formatting, and ESLint, Biome or oxlint for linting. TypeScript 7 and
+  later is its own language server; before that, and outside a project, it is
+  `ts_ls`.
 
 ## When something is wrong
 
@@ -55,9 +61,14 @@ empty directory is enough.
   for everyone who works on it.
 - **"its packages are not installed yet".** Run `npm install` in a project
   you have just cloned.
-- **A notice about `tsserver.js` and TypeScript 7.** The language server
-  does not read TypeScript 7 yet and uses its own TypeScript 6. Editing
-  works; `npx tsc` has the last word.
+- **"Cannot use import statement outside a module".** The project's
+  `package.json` says `"type": "commonjs"`, which `npm init` writes:
+  `npm pkg set type=module` changes it.
+- **`const name` is an error in a file of its own.** Without an `import` or
+  `export` TypeScript reads a file as a script, which shares its names with
+  the browser's. Another name, or `export {}` at the end, settles it.
+- **"Cannot find name 'node:fs'".** The program runs; the editor lacks Node's
+  types: `npm install --save-dev @types/node` in a project.
 
 ## More commands
 

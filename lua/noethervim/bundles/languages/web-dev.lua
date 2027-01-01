@@ -36,12 +36,14 @@ return {
 	-- ts_ls, cssls and eslint are in core's enable list (core/coding/lsp.lua)
 	-- and idle until their binaries are installed; this only installs them.
 	-- Biome and oxlint come from the project's node_modules, and start only
-	-- where there is a configuration file of theirs.
+	-- where there is a configuration file of theirs. So does the server of
+	-- TypeScript 7 and later: see lib/web_dev/server.lua.
 	{ "neovim/nvim-lspconfig",
 		opts = function(_, opts)
 			opts.ensure_installed = opts.ensure_installed or {}
 			vim.list_extend(opts.ensure_installed, { "ts_ls", "html", "cssls", "eslint" })
 			opts.servers = vim.list_extend(opts.servers or {}, { "html", "biome", "oxlint" })
+			require("noethervim.lib.web_dev.server").setup()
 		end,
 	},
 
