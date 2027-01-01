@@ -38,8 +38,9 @@
 --- a language bundle that is off, an environment not made yet. neotest would
 --- answer "No tests found", which names the file and never the reason.
 ---@param fn fun(neotest: table, file: string)
----@param debug? boolean
-local function test(fn, debug)
+---@param kind? "all"|"debug"  one test, or one file's, by default
+local function test(fn, kind)
+	local debug = kind == "debug"
 	return function()
 		local run = require("noethervim.run")
 		local language = require("noethervim.language")
@@ -47,6 +48,17 @@ local function test(fn, debug)
 		if why then return vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN) end
 		local file, ctx = vim.api.nvim_buf_get_name(0), run.context(0)
 		local lang = ctx and language.get(ctx.ft)
+		--- Run them all as a command, with its output below.
+		local function launch(plan)
+			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
+				name = "Tests of " .. vim.fs.basename(plan.cwd) }))
+		end
+		local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
+		if own and kind == "all" then return launch(own) end
+		if own then
+			return vim.notify(require("noethervim.util").shown(require("noethervim.language.tests").only_all(own, debug)),
+				vim.log.levels.WARN, { title = "Tests" })
+		end
 		if not (ctx and lang and lang.plain_tests) then return fn(require("neotest"), file) end
 		-- Tests with nothing in the source that marks them: all of them run,
 		-- and the output says which failed.
@@ -56,8 +68,7 @@ local function test(fn, debug)
 				return vim.notify(require("noethervim.util").shown(plan.error
 					or "These tests are plain programs. Press `<F5>` in the source of one to debug it."), vim.log.levels.WARN, { title = "Tests" })
 			end
-			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
-				name = "Tests of " .. vim.fs.basename(plan.cwd) }))
+			launch(plan)
 		end)
 	end
 end
@@ -109,7 +120,7 @@ return {
 			{ "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("neotest", {
 			{ "<leader>tt", test(function(neotest) neotest.run.run() end),                      desc = "run nearest [t]est" },
 			{ "<leader>tf", test(function(neotest, file) neotest.run.run(file) end),            desc = "run test [f]ile" },
-			{ "<leader>ta", test(function(neotest, file) neotest.run.run(project_of(file)) end), desc = "run [a]ll the project's tests" },
+			{ "<leader>ta", test(function(neotest, file) neotest.run.run(project_of(file)) end, "all"), desc = "run [a]ll the project's tests" },
 			{ "<leader>tl", function() require("neotest").run.run_last() end,                   desc = "run [l]ast test" },
 			{ "<leader>tq", function() require("neotest").run.stop() end,                       desc = "[q]uit running test" },
 			{ "<leader>ts", function() require("neotest").summary.toggle() end,                 desc = "toggle [s]ummary" },
@@ -173,7 +184,7 @@ return {
 		"mfussenegger/nvim-dap",
 		optional = true,
 		specs = { { "NoetherVim", optional = true, opts = require("noethervim.keymaps.rows").contribute("nvim-dap", {
-			{ "<leader>td", test(function(neotest) neotest.run.run({ strategy = "dap" }) end, true),
+			{ "<leader>td", test(function(neotest) neotest.run.run({ strategy = "dap" }) end, "debug"),
 			  desc = "[d]ebug nearest test" },
 		}) } },
 	},

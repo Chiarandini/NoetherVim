@@ -32,7 +32,7 @@ local function stub(name, body)
   vim.uv.fs_chmod(tmp .. "/bin/" .. name, 493)
 end
 for _, name in ipairs({ "python3", "uv", "cargo", "rustc", "go", "cmake", "make", "cc", "c++", "java", "mvn", "gradle",
-  "npm", "pnpm", "yarn", "bun", "lua", "xdg-open" }) do stub(name) end
+  "meson", "npm", "pnpm", "yarn", "bun", "lua", "xdg-open" }) do stub(name) end
 stub("node", "echo v24.1.0")
 stub("poetry", 'test -f penv && echo "$PWD/penv-dir/bin/python" || exit 1')
 
@@ -108,6 +108,16 @@ local cases = {
     ["p/l/src/l/m.py"] = "" }, "p/l/src/l/m.py", project = { "'@/.venv/bin/run-it'", "@" } },
   { "py tests", { ["pyproject.toml"] = "", [V] = "", [".venv/lib/python3.12/site-packages/pytest/__init__.py"] = "", ["tests/test_a.py"] = "def test_a(): pass\n" },
     "tests/test_a.py", file = { "'@/.venv/bin/python' -m pytest '@/tests/test_a.py'", "@" } },
+  { "py django", { ["manage.py"] = "import os\nos.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')\n", ["pyproject.toml"] = "", [V] = "", ["shop/tests.py"] = "", ["shop/apps.py"] = "" }, "shop/tests.py", args = "4000",
+    file = { "'@/.venv/bin/python' manage.py test shop.tests", "@" }, project = { "'@/.venv/bin/python' -u manage.py runserver 4000", "@", takes = "runserver" } },
+  { "py a manage.py that is not Django's", { ["manage.py"] = "", ["pyproject.toml"] = "", [V] = "", ["tests.py"] = "" }, "tests.py",
+    file = { "'@/.venv/bin/python' -u '@/tests.py'", "@" }, project = "!Nothing to run" },
+  { "py unittest", { ["pyproject.toml"] = "", [V] = "", ["tests/test_a.py"] = "import unittest\n" }, "tests/test_a.py",
+    file = { "'@/.venv/bin/python' -m unittest 'tests/test_a.py'", "@" } },
+  { "py conda", { ["environment.yml"] = "name: shop\n", ["../../home/.conda/environments.txt"] = tmp .. "/envs/other\n" .. tmp .. "/envs/shop\n",
+    ["../../envs/shop/bin/python"] = "", ["../../envs/other/bin/python"] = "", ["a.py"] = "" }, "a.py", file = { "'" .. tmp .. "/envs/shop/bin/python' -u '@/a.py'", "@" } },
+  { "py conda, none made", { ["environment.yml"] = "name: cart\n", ["a.py"] = "" }, "a.py",
+    file = { "'" .. PY .. "' -u '@/a.py'", "@", note = "conda env create -f environment.yml" } },
   { "py no entry point", { ["pyproject.toml"] = "", ["x.py"] = "" }, "x.py", project = "!Nothing to run" },
   { "py under package.json", { ["package.json"] = "{}", ["tools/a.py"] = "" }, "tools/a.py", project = "!No Python project" },
 
@@ -168,7 +178,16 @@ local cases = {
     cmake_reply({ a = { "a.cpp" }, b = { "b.cpp" } })), "b.cpp", file = { "cmake --build '@/build' --parallel --target 'b' && '@/build/b'", "@" } },
   { "cmake asks", vim.tbl_extend("error", { ["CMakeLists.txt"] = "project(d)", ["a.cpp"] = "", ["b.cpp"] = "", ["l.cpp"] = "" },
     cmake_reply({ a = { "a.cpp" }, b = { "b.cpp" } })), "l.cpp", project = "?a|b" },
-  { "meson", { ["meson.build"] = "", ["a.c"] = "" }, "a.c", file = "!Meson" },
+  { "make, a file with a target", { Makefile = "shop: main.o\n\ntest_a: test_a.o\n", ["test_a.c"] = "int main(void) {}" }, "test_a.c",
+    file = { "make 'test_a' && './test_a'", "@", takes = "test_a" } },
+  { "meson", { ["meson.build"] = "project('shop', 'c')", ["build/meson-info/intro-targets.json"] = vim.json.encode({
+      { name = "shop", type = "executable", filename = { "/b/shop" }, target_sources = { { sources = { "/x/main.c" } } } },
+      { name = "test_order", type = "executable", filename = { "/b/test_order" }, target_sources = {} },
+      { name = "order", type = "static library", filename = { "/b/liborder.a" } } }),
+    ["build/meson-info/intro-tests.json"] = vim.json.encode({ { cmd = { "/b/test_order" } } }), ["src/meson.build"] = "", ["src/a.c"] = "" }, "src/a.c",
+    args = "-v", file = { "meson compile -C 'build' 'shop:executable' && '/b/shop' -v", "@", takes = "shop" } },
+  { "meson, no program", { ["meson.build"] = "project('shop', 'c')", ["build/meson-info/intro-targets.json"] = "[]", ["a.c"] = "" }, "a.c",
+    project = { "meson compile -C 'build'", "@", note = "Built only" } },
 
   -- Java
   { "java loose", { ["App.java"] = JMAIN }, "App.java", file = { "java '@/App.java'", "@" }, project = "!No Java project" },
@@ -232,6 +251,7 @@ local cases = {
 
 local run, project, config = require("noethervim.run"), require("noethervim.project"), require("noethervim.config")
 local kept_args = run.args
+vim.uv.os_homedir = function() return tmp .. "/home" end
 -- The stubs resolve through PATH; /usr/bin has a real ruby on macOS.
 vim.o.eventignore = "all" -- only the filetype's name matters, not its plugins
 local executable = vim.fn.executable
@@ -336,6 +356,8 @@ do
     { "go", "main.go", 12, "panic: boom", { "panic: boom", "", "goroutine 1 [running]:", "main.main()",
       "\t" .. real .. "/main.go:12 +0x2c", "exit status 2" } },
     { "c", "main.c", 5, "use of undeclared identifier 'x'", { "main.c:5:3: error: use of undeclared identifier 'x'", "    5 |   x;" } },
+    { "c", "main.c", 8, "(f(1) == 2)", { "Assertion failed: (f(1) == 2), function main, file main.c, line 8.", "make: *** [test] Abort trap: 6" } },
+    { "c", "main.c", 8, "`f(1) == 2' failed.", { "test: main.c:8: main: Assertion `f(1) == 2' failed.", "make: *** [Makefile:12: test] Aborted" } },
     { "java", "src/main/java/App.java", 8, "cannot find symbol", {
       "[ERROR] COMPILATION ERROR : ", "[ERROR] " .. real .. "/src/main/java/App.java:[8,5] cannot find symbol" } },
     { "java", "src/main/java/App.java", 3, "';' expected", { "src/main/java/App.java:3: error: ';' expected" } },
@@ -399,6 +421,53 @@ do
   check("with one title", same["/a.test.ts::works"].status == "failed", same)
   local pattern = web.vitest_pattern(node("%i%% of $a (x)"))
   check("pattern", pattern == [[^\s?.*.*\sof\s.*\s\(x\)$]], pattern)
+end
+-- pytest is asked for only where the tests are written for it.
+do
+  for i, case in ipairs({
+    { { ["tests/test_b.py"] = "import unittest\n" }, false },
+    { { ["tests/test_b.py"] = "from unittest import TestCase\n" }, false },
+    { { ["tests/test_b.py"] = "def test_b(): pass\n" }, true },
+    { { [".venv/lib/python3.12/site-packages/test_x.py"] = "import unittest\n" }, true },
+    { { ["manage.py"] = "'DJANGO_SETTINGS_MODULE', 'x.y'" }, false },
+  }) do
+    ran = ran + 1
+    local tree = tmp .. "/pytest/" .. i
+    write(tree .. "/pyproject.toml", "") write(tree .. "/.venv/bin/python", "") write(tree .. "/a.py", "")
+    for path, text in pairs(case[1]) do write(tree .. "/" .. path, text) end
+    vim.cmd.edit(vim.fn.fnameescape(tree .. "/a.py"))
+    vim.bo.filetype = "python"
+    local why = require("noethervim.language.python").ready("test", assert(run.context(0)))
+    if (why ~= nil) ~= case[2] then fail("asks for pytest " .. i, tostring(why)) end
+  end
+end
+-- Tests the project runs itself, all at once.
+do
+  local N = "const test = require('node:test')"
+  for i, case in ipairs({
+    { { ["package.json"] = '{"scripts":{"test":"node --test"}}' }, "a.js", "npm test" },
+    { { ["package.json"] = '{"scripts":{"test":"mocha"}}', ["pnpm-lock.yaml"] = "", ["node_modules/mocha/package.json"] = "{}" }, "a.js", "pnpm test" },
+    { { ["package.json"] = '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1"}}' }, "a.js", nil },
+    { { ["package.json"] = "{}", ["a.test.js"] = N }, "a.test.js", "node --test" },
+    { { ["package.json"] = "{}" }, "a.js", nil },
+    { { ["package.json"] = '{"scripts":{"test":"vitest"}}', ["node_modules/.bin/vitest"] = "" }, "a.js", nil },
+    { { ["package.json"] = '{"workspaces":["p/*"],"scripts":{"test":"node --test"}}', ["p/a/package.json"] = "{}" }, "p/a/a.js", "npm test" },
+    { { Makefile = "test: shop\n\t./t\n" }, "a.c", "make test" },
+    { { Makefile = "all:\n\ncheck:\n\t./t\n" }, "a.c", "make check" },
+    { { Makefile = "test = 3\ntests:\n" }, "a.c", nil },
+    { { Makefile = "test:\n", ["CMakeLists.txt"] = "project(x)" }, "a.c", nil },
+    { { ["meson.build"] = "project('x', 'c')" }, "a.c", "meson setup 'build' && meson test -C 'build' --print-errorlogs" },
+  }) do
+    ran = ran + 1
+    local tree = tmp .. "/own/" .. i
+    for path, text in pairs(case[1]) do write(tree .. "/" .. path, text) end
+    if not case[1][case[2]] then write(tree .. "/" .. case[2], "") end
+    vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. case[2]))
+    vim.bo.filetype = vim.filetype.match({ buf = 0 })
+    local ctx = assert(run.context(0))
+    local plan = require("noethervim.language").get(ctx.ft).tests_command(ctx)
+    if (plan and plan.cmd) ~= case[3] then fail("own tests " .. i, "wanted " .. tostring(case[3]) .. ", got " .. vim.inspect(plan)) end
+  end
 end
 -- Arguments belong to a program, whichever file asks for them.
 do

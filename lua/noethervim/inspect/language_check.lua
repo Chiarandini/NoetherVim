@@ -133,7 +133,9 @@ end
 ---@param kind "test"|"debug"
 ---@param buf integer
 ---@return noethervim.Check
-local function ready(kind, buf)
+---@param lang noethervim.Language
+---@param ctx noethervim.RunContext
+local function ready(kind, buf, lang, ctx)
   local check = { id = kind == "test" and "tests" or "debug", state = "ok", text = "ready",
     keys = kind == "test" and { { shown("<Leader>tt"), "run the test under the cursor" }, { shown("<Leader>ta"), "run all the tests" },
       { shown("<Leader>tg"), "go to this file's tests, or back to the code" }, { shown("<SearchLeader>t"), "find a test" } }
@@ -144,6 +146,11 @@ local function ready(kind, buf)
     return { id = check.id, state = "missing", text = "its plugins are not installed (:Lazy install)" }
   end
   local why, cmd, soon = language.ready(kind, buf)
+  local own = not why and kind == "test" and lang.tests_command and lang.tests_command(ctx)
+  if own then
+    check.text = "all at once, with " .. own.says
+    check.keys = { { shown("<Leader>ta"), "run all the tests", own.cmd }, { shown("<Leader>tg"), "go to this file's tests, or back to the code" } }
+  end
   if why then check.state, check.text, check.cmd, check.keys = soon and "waiting" or "missing", why, cmd, nil end
   return check
 end
@@ -226,7 +233,7 @@ function M.file(buf, lang, update)
     local bundle = vim.tbl_filter(function(key) return key:match("[^.]+$") == kind end, language.companions())[1]
     -- Said once, among the bundles.
     if not bundle or on[bundle] then
-      local check = ready(kind, buf)
+      local check = ready(kind, buf, lang, ctx)
       add(check)
       if kind == "test" and check.state == "ok" then check.buttons = { first_test(lang, ctx) } end
     end

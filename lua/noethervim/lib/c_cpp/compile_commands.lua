@@ -22,7 +22,9 @@ local function check(buf)
   if not root or said[root] then return end
   said[root] = true
   local how
-  if c.cmake_root(path) then
+  if not c.cmake_root(path) and require("noethervim.language.meson").root(path) then
+    how = "`<Leader>rp` creates it."
+  elseif c.cmake_root(path) then
     local dir = c.build_dir(root)
     how = vim.fs.basename(dir) == "build" and "`<Leader>rp` creates it."
       or ("It is in %s. Link it: `ln -s %s/compile_commands.json .`"):format(

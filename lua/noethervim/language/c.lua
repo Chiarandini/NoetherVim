@@ -1,6 +1,7 @@
 --- C and C++: a CMake project, a Makefile, or one file on its own.
 
 local project = require("noethervim.project")
+local meson = require("noethervim.language.meson")
 local esc = vim.fn.shellescape
 
 ---@class noethervim.language.c: noethervim.Language
@@ -8,7 +9,8 @@ local M = { name = "C/C++", fts = { "c", "cpp", "objc", "cmake" } }
 
 M.debugger = "codelldb"
 
-M.errors = [[%f:%l:%c: %trror: %m,%f:%l:%c: fatal %trror: %m]]
+-- The last two are what assert() prints, on macOS and on Linux.
+M.errors = [[%f:%l:%c: %trror: %m,%f:%l:%c: fatal %trror: %m,%EAssertion failed: %m\, function %.%#\, file %f\, line %l.,%E%.%#: %f:%l: %.%#: Assertion %m]]
 
 M.install = vim.fn.has("mac") == 1 and { text = "Apple's compilers: xcode-select --install",
   cmd = "xcode-select --install", link = "https://developer.apple.com/xcode/resources/" }
@@ -51,8 +53,8 @@ function M.cmake_root(path)
 end
 
 function M.root(path)
-  return M.cmake_root(path)
-    or (project.up(path, { MAKE[1], MAKE[2], MAKE[3], "meson.build", "compile_commands.json", "compile_flags.txt" }))
+  return M.cmake_root(path) or meson.root(path)
+    or (project.up(path, { MAKE[1], MAKE[2], MAKE[3], "compile_commands.json", "compile_flags.txt" }))
 end
 
 -- ── CMake ────────────────────────────────────────────────────────────
@@ -287,6 +289,13 @@ local function make(ctx, done)
   local root, name = project.up(ctx.path, MAKE)
   if not root then return false end
   local text = "\n" .. (project.read(root .. "/" .. name) or "")
+  -- The file is a program with a target of its own name: a test, a tool.
+  local own = vim.fs.basename(ctx.path):gsub("%.[^.]+$", "")
+  if ctx.text():find("%f[%w]main%s*%(") and text:find("\n" .. vim.pesc(own) .. "%s*:[^=]") and own ~= "main" then
+    local build, program = "make " .. esc(own), root .. "/" .. own
+    done({ cmd = build .. " && " .. esc("./" .. own) .. args(ctx, own), cwd = root, build = build, program = program, takes = own })
+    return true
+  end
   if text:find("\nrun%s*:[^=]") or text:find("\nrun%s*:$") then
     done({ cmd = "make && make run" .. (ctx.given() ~= "" and " ARGS=" .. esc(ctx.given()) or ""), cwd = root,
       build = "make", program = function() return M.newest_program(root) end })
@@ -300,11 +309,8 @@ end
 function M.project(ctx, done)
   if M.cmake_root(ctx.path) then return cmake(ctx, done) end
   if make(ctx, done) then return end
-  if project.up(ctx.path, { "meson.build" }) then
-    return done({ error = "NoetherVim cannot tell which program of a Meson project to run. "
-      .. "Set `run.project` in lua/config.lua (`:help noethervim-running`)." })
-  end
-  done({ error = "No C or C++ project here (looked for CMakeLists.txt and a Makefile)." })
+  if meson.root(ctx.path) then return meson.project(ctx, done) end
+  done({ error = "No C or C++ project here (looked for CMakeLists.txt, a Makefile and meson.build)." })
 end
 
 --- The sources beside `path` it needs: for each `#include "x.h"`, the x.c
@@ -360,10 +366,27 @@ function M.compile(path, ft)
   return ("%s %s %s -o %s%s"):format(compiler, flags, sources, esc(program), cpp and "" or " -lm"), program, cwd, others
 end
 
+--- Outside CMake the project's own command runs its tests.
+---@param ctx noethervim.RunContext
+---@return noethervim.RunPlan?
+function M.tests_command(ctx)
+  if M.cmake_root(ctx.path) then return nil end
+  local root, name = project.up(ctx.path, MAKE)
+  if not root then return meson.tests(ctx.path) end
+  local text = "\n" .. (project.read(root .. "/" .. name) or "") .. "\n"
+  for _, target in ipairs({ "test", "check" }) do
+    if text:find("\n" .. target .. "%s*::?[^=]") then return { cmd = "make " .. target, cwd = root, says = "make " .. target } end
+  end
+end
+
 function M.ready(kind, ctx)
   if kind ~= "test" then return nil end
+  local own = M.tests_command(ctx)
+  if own and own.says == "meson test" and vim.fn.executable("meson") ~= 1 then return meson.MISSING end
+  if own then return nil end
   if not M.cmake_root(ctx.path) then
-    return "C and C++ tests need a CMake project. `:help noethervim-cmake` has an example to copy."
+    return ("C and C++ tests need a CMake project%s. `:help noethervim-cmake` has an example to copy.")
+      :format(project.up(ctx.path, MAKE) and ", or a `test:` target in the Makefile" or "")
   end
   if vim.fn.executable("ctest") ~= 1 then return "Running tests needs CMake: https://cmake.org/download/" end
 end
@@ -409,7 +432,7 @@ function M.plain_tests(ctx, done)
 end
 
 function M.file(ctx, done)
-  if M.cmake_root(ctx.path) or project.up(ctx.path, MAKE) or project.up(ctx.path, { "meson.build" }) then
+  if M.cmake_root(ctx.path) or project.up(ctx.path, MAKE) or meson.root(ctx.path) then
     return M.project(ctx, done)
   end
   if ctx.path:find("%.h[px]*$") then return done({ error = "A header is not a program. Run the file with `main()`." }) end
@@ -423,6 +446,7 @@ end
 function M.preview(ctx)
   if M.cmake_root(ctx.path) then return "builds with CMake, then starts the program this file is in" end
   if project.up(ctx.path, MAKE) then return "builds with make, then starts the newest program" end
+  if meson.root(ctx.path) then return "builds with Meson, then starts the program this file is in" end
 end
 
 function M.toolchain()
@@ -455,6 +479,14 @@ function M.place(path)
         or vim.fs.basename(root), vim.fs.relpath(root, build) or build) }
   end
   root = M.root(path)
+  if root and not project.up(path, MAKE) and meson.root(path) then
+    if vim.fn.executable("meson") ~= 1 then
+      return { id = "project", state = "missing", text = "a Meson project, but Meson is not installed", link = meson.LINK, cwd = root }
+    end
+    local dir, ready = meson.build_dir(root)
+    return { id = "project", state = "ok", cwd = root, text = ("%s (Meson), %s"):format(meson.name(root),
+      ready and "built in " .. (vim.fs.relpath(root, dir) or dir) or "set up when you first run it") }
+  end
   if root then
     if project.exists(root, "compile_commands.json") or project.exists(root, "compile_flags.txt") then
       return { id = "project", state = "ok", text = "a project with its compile commands", cwd = root }

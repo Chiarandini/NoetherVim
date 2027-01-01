@@ -171,6 +171,43 @@ end
 --- so nothing is said about a project that has one.
 local OTHERS = { "@playwright/test", "mocha", "ava", "jasmine", "cypress" }
 
+--- Whether a neotest adapter of yours runs these tests.
+---@param name string
+local function adapted(name)
+  local lazy = package.loaded["lazy.core.config"]
+  for plugin in pairs(lazy and lazy.plugins or {}) do
+    if plugin:find("^neotest%-") and plugin:find(name, 1, true) then return true end
+  end
+  return false
+end
+
+--- A project whose tests neither Vitest nor Jest runs: Node's own runner,
+--- Mocha, Playwright. Its `test` script does.
+---@param ctx noethervim.RunContext
+---@return noethervim.RunPlan?
+function M.tests_command(ctx)
+  local root = M.root(ctx.path)
+  if not root or ctx.ft == "html" or M.not_installed(root) or project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then
+    return nil
+  end
+  local pm = project.package_manager(root)
+  for _, name in ipairs(OTHERS) do
+    if project.up(root, { "node_modules/" .. name }) and adapted((name:gsub("^@", ""):gsub("/.*", ""))) then return nil end
+  end
+  if adapted("neotest-node") or pm == "bun" and adapted("bun") then return nil end
+  for _, dir in ipairs({ root, M.top(ctx.path) }) do
+    local script = vim.tbl_get(project.package(dir) or {}, "scripts", "test")
+    -- `npm init` writes one that only fails.
+    if type(script) == "string" and not script:find("no test specified", 1, true) then
+      local says = pm == "bun" and "bun run test" or pm .. " test"
+      return { cmd = says, cwd = dir, says = says }
+    end
+  end
+  local text = ctx.text()
+  local own = pm == "bun" and "bun test" or text:find("node:test", 1, true) and "node --test" or nil
+  return own and { cmd = own, cwd = root, says = own } or nil
+end
+
 function M.ready(kind, ctx)
   if ctx.ft == "html" then
     return kind == "test" and "A page has no tests of its own: run them from a test file."
@@ -186,10 +223,10 @@ function M.ready(kind, ctx)
   local missing = M.not_installed(root)
   if missing then return missing, project.package_manager(root) .. " install" end
   if project.node_bin(ctx.path, "vitest") or project.node_bin(ctx.path, "jest") then return nil end
+  if M.tests_command(ctx) then return nil end
   for _, name in ipairs(OTHERS) do
     if project.up(root, { "node_modules/" .. name }) then return nil end
   end
-  if ctx.text():find("node:test", 1, true) or ctx.text():find("bun:test", 1, true) then return nil end
   local pm = project.package_manager(root)
   local add = ("%s %s vitest"):format(pm, pm == "npm" and "install --save-dev" or "add --dev")
   return "This project has no test runner. To add Vitest: `" .. add .. "`", add

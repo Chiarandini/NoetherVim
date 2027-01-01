@@ -4,6 +4,15 @@
 
 local M = {}
 
+--- For a key about one test, where the project only runs them all.
+---@param plan noethervim.RunPlan  a language's `tests_command`
+---@param debug? boolean
+---@return string
+function M.only_all(plan, debug)
+  if debug then return "NoetherVim cannot debug these tests one by one. Press `<F5>` in the file of one to debug that file." end
+  return ("NoetherVim cannot run these tests one by one. Press `<Leader>ta` to run them all with `%s`."):format(plan.says)
+end
+
 --- What neotest "runs" when nothing should: a process that has ended.
 --- Returning no spec instead makes it ask again for every test in the file,
 --- and fail with a traceback when the last one is refused too.

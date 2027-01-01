@@ -29,9 +29,10 @@ local M = {}
 ---@field error? string  why there is nothing to run, with what to do about it
 ---@field build? string    compiled languages: the command that builds the program for the debugger
 ---@field program? string|fun(stdout: string): string?, string?  what it builds: a path, or where to find it (or why not) from what the build printed
----@field debug? { program?: string, module?: string }  interpreted languages: what the debugger starts
+---@field debug? { program?: string, module?: string, args?: string[] }  interpreted languages: what the debugger starts
 ---@field script? string   JavaScript: the package.json script it is
 ---@field args? string     and what it is given
+---@field says? string     a test command in the words you would type: `make test`
 ---@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 
 ---@class noethervim.CardKey
@@ -83,6 +84,7 @@ local M = {}
 ---@field error_says? string  Lua pattern for what went wrong, where the lines of `errors` name only places; over the whole output, each line after a "\n"
 ---@field error_last? boolean  the line to go to is the last one of a traceback, not the first
 ---@field plain_tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))  tests neotest cannot see, as a command; nil when it can
+---@field tests_command? fun(ctx: noethervim.RunContext): noethervim.RunPlan?  the project's own command for its tests, where neotest cannot list them; worked out from files alone
 ---@field test_file? fun(ctx: noethervim.RunContext): { path: string, lines?: string[] }?  where the tests of a file go, and how they begin; nil for a test itself
 ---@field repl? table<string, string>  filetypes with an interpreter to send code to, and its name
 ---@field library? fun(path: string): noethervim.CheckButton  how a project takes in a library

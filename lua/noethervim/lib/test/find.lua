@@ -60,6 +60,10 @@ end
 ---@param client table  neotest.Client
 function M.pick(client)
   local file = vim.fs.normalize(vim.api.nvim_buf_get_name(0))
+  local ctx = require("noethervim.run").context(0)
+  local lang = ctx and require("noethervim.language").get(ctx.ft)
+  local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
+  if own then return say(require("noethervim.language.tests").only_all(own)) end
   local dir = require("noethervim.project").top(file, vim.bo.filetype) or vim.fs.normalize(vim.uv.cwd() or ".")
   require("nio").run(function()
     local items = M.tests(client, dir, file)

@@ -68,6 +68,11 @@ function M.consumer(client)
         vim.schedule(function()
           local ctx = not id and require("noethervim.run").context(0) or nil
           local lang = ctx and require("noethervim.language").get(ctx.ft)
+          local own = ctx and lang and lang.tests_command and lang.tests_command(ctx)
+          if own then
+            return vim.notify(require("noethervim.util").shown(require("noethervim.language.tests").only_all(own)),
+              vim.log.levels.INFO, { title = "Tests" })
+          end
           if ctx and lang and lang.plain_tests then
             return lang.plain_tests(ctx, function(plan)
               if not plan then return require("neotest").output.open({ enter = true }) end
