@@ -1151,7 +1151,9 @@ Available bundles (grouped by category): ~
                      `<Leader>ol` picks a link, SearchLeader+oq a note. In
                      a vault, obsidian.nvim adds `<CR>`, `<C-a>`, `<C-x>`,
                      `]o` and `[o`; `vim.g.obsidian_default_keymap = false`
-                     turns those off.
+                     turns those off. `<CR>` checks a box and clears it; for
+                     more states, set `checkbox = { order = { " ", "x",
+                     ">", "~", "!" } }` in its `opts`.
                      Name the vault in obsidian.nvim's `workspaces`: >lua
         -- lua/plugins/obsidian.lua
         return { "obsidian-nvim/obsidian.nvim", opts = { workspaces = {

@@ -79,9 +79,10 @@ return {
           date_format = "%Y-%m-%d-%a",
           time_format = "%H:%M",
         },
-        -- The states a checkbox cycles through; render-markdown draws them
-        -- (obsidian.nvim's own UI is off below).
-        checkbox = { order = { " ", "x", ">", "~", "!" } },
+        -- The states a checkbox cycles through. Two, so that <CR> also undoes
+        -- a check; `checkbox = { order = { " ", "x", ">", "~", "!" } }` in
+        -- your opts adds more.
+        checkbox = { order = { " ", "x" } },
         ui = {
           enable = false,
           ignore_conceal_warn = false,

@@ -16,6 +16,10 @@ read that as `lua/<file>`.
   to: on `# Title`, `<C-a>` makes it `## Title`. Numbers, dates and the rest
   work there as before. A `markdown` group in dial.nvim's `opts.groups` is now
   used. Nothing to do.
+- **`obsidian`: `<CR>` only checks a box or clears it.** It went through five
+  states, so clearing a box took four more presses. To have them back, set
+  `checkbox = { order = { " ", "x", ">", "~", "!" } }` in obsidian.nvim's
+  `opts`.
 
 ## 2026-12-31
 
