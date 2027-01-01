@@ -69,7 +69,9 @@ function M.setup()
     before_init = function(params, config)
       local dir = config.root_dir and M.elsewhere(config.root_dir)
       if not dir then return end
-      params.initializationOptions = vim.tbl_extend("keep", params.initializationOptions or {}, { compilationDatabasePath = dir })
+      local options = (params.initializationOptions or {}) --[[@as table]]
+      options.compilationDatabasePath = options.compilationDatabasePath or dir
+      params.initializationOptions = options
     end,
   })
   local group = vim.api.nvim_create_augroup("noethervim.compile_commands", { clear = true })
