@@ -34,9 +34,9 @@ local function check(buf)
     .. "that from compile_commands.json. " .. how)
 end
 
---- Start clangd again for the project at `root`: it read its files without
---- compile_commands.json, and would keep what it made of them until each is
---- opened again.
+--- Start clangd again for the project at `root`: it read its files with no
+--- compile_commands.json or an older one, and would keep what it made of them
+--- until each is opened again.
 ---@param root string
 local function restart(root)
   for _, client in ipairs(vim.lsp.get_clients({ name = "clangd" })) do

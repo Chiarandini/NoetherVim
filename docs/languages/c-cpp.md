@@ -55,7 +55,9 @@ its tests then run under the same keys.
 - **Neither**: the compiler directly, C++ as C++17, into NoetherVim's
   cache and not your directory.
 
-Tests are CTest's, whatever framework they are written with.
+`<Leader>ta` runs the project's tests with CTest. Those of GoogleTest, Catch2
+and doctest are marked beside the code and run one at a time; plain programs
+registered with `add_test()` run together, and the output says which failed.
 
 ## When something is wrong
 

@@ -3,7 +3,7 @@
 ---@about Installs clangd on demand and adds the C and C++ treesitter parsers.
 ---       With the debug bundle also enabled, registers the codelldb adapter
 ---       and launch configurations for both languages; with the test bundle,
----       runs CTest through neotest, whatever framework the project uses.
+---       runs the project's tests with CTest.
 ---@requires note="compile_commands.json"
 ---          why="clangd resolves includes and flags from it; without one it
 ---               falls back to guessing and cross-file features degrade"
@@ -74,9 +74,6 @@ return {
 	-- last `config` win outright. The debug bundle already owns nvim-dap's
 	-- `config`, so a second one here would silently replace it. Every fragment
 	-- opts function runs, and all of them run before that config.
-	--
-	-- codelldb is resolved by name: Mason prepends its bin directory to PATH,
-	-- so `:MasonInstall codelldb` is enough to make this work.
 	{
 		"mfussenegger/nvim-dap",
 		optional = true,
@@ -88,14 +85,7 @@ return {
 
 			local dap = require("dap")
 
-			dap.adapters.codelldb = {
-				type = "server",
-				port = "${port}",
-				executable = {
-					command = "codelldb",
-					args    = { "--port", "${port}" },
-				},
-			}
+			require("noethervim.language.debug").codelldb(dap)
 
 			-- Assigned per key, never as a whole table -- the same discipline
 			-- the debug bundle follows, so language bundles don't erase each
@@ -133,8 +123,8 @@ return {
 	-- the way `cargo test` and `go test` are. CTest is the one runner every
 	-- CMake project already exposes, so GoogleTest, Catch2 and doctest all
 	-- report through the same path. The adapter finds tests by their C++
-	-- macros, so a plain C program registered with `add_test` runs under
-	-- `ctest` and not here.
+	-- macros; programs registered with `add_test` and no framework run
+	-- through `ctest` itself (language/c.lua, plain_tests).
 	--
 	-- The dap strategy launches the test binary directly under codelldb,
 	-- which is the adapter the fragment above registers, so `<Leader>td`

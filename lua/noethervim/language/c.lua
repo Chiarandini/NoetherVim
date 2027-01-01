@@ -8,6 +8,8 @@ local M = { name = "C/C++", fts = { "c", "cpp", "objc", "cmake" } }
 
 M.debugger = "codelldb"
 
+M.errors = [[%f:%l:%c: %trror: %m,%f:%l:%c: fatal %trror: %m]]
+
 M.install = vim.fn.has("mac") == 1 and { text = "Apple's compilers: xcode-select --install",
   cmd = "xcode-select --install", link = "https://developer.apple.com/xcode/resources/" }
   or { text = "GCC, usually your package manager's `gcc` and `g++`, or Clang", link = "https://gcc.gnu.org/install/binaries.html" }
@@ -168,7 +170,7 @@ function M.executables(path, done)
   end
   local found = targets(root, build)
   if found then return done(found, build) end
-  local first = not project.exists(build, "compile_commands.json")
+  local commands = project.read(build .. "/compile_commands.json")
   vim.notify("Configuring with CMake: " .. table.concat(vim.tbl_map(function(a) return vim.fn.fnamemodify(a, ":~") end,
     configure), " "))
   vim.system(configure, { cwd = root, text = true }, vim.schedule_wrap(function(r)
@@ -176,7 +178,9 @@ function M.executables(path, done)
       local out = vim.trim((r.stderr or "") ~= "" and r.stderr or r.stdout or "")
       return done(nil, build, "CMake could not configure this project:\n" .. out:sub(1, 1500))
     end
-    if first then
+    -- clangd keeps what it made of a file until told: of one added to the
+    -- project just now, that nothing in it can be found.
+    if project.read(build .. "/compile_commands.json") ~= commands then
       vim.api.nvim_exec_autocmds("User", { pattern = "NoethervimCMakeConfigured", modeline = false, data = { root = root } })
     end
     found = targets(root, build)
@@ -228,10 +232,18 @@ local function cmake(ctx, done)
     -- The program this file is part of, before any other.
     local mine = vim.tbl_filter(function(t) return t.sources[ctx.path] ~= nil end, found)
     local items = {} ---@type { label: string, plan: noethervim.RunPlan }[]
+    -- A source in no target, with a main() of its own.
+    local stray = #mine == 0 and not ctx.path:find("%.[hH][px+]*$") and not ctx.path:find("CMakeLists%.txt$")
+      and ctx.text():find("%f[%w]main%s*%(") ~= nil
     for i, t in ipairs(#mine > 0 and mine or found) do
       local cmd = M.build_command(t, build)
       items[i] = { label = t.name, plan = { cwd = root, build = cmd, program = t.path,
         cmd = cmd .. " && " .. esc(t.path) .. args(ctx) } }
+    end
+    if stray then
+      local compile, program, cwd = M.compile(ctx.path, ctx.ft)
+      table.insert(items, 1, { label = vim.fs.basename(ctx.path) .. " on its own: no target in CMakeLists.txt has it",
+        plan = { cmd = compile .. " && " .. esc(program) .. args(ctx), cwd = cwd, build = compile, program = program } })
     end
     if #items == 1 then return done(items[1].plan) end
     done({ choose = { prompt = "Which program?", items = items } })
@@ -343,9 +355,49 @@ function M.ready(kind, ctx)
   if kind ~= "test" then return nil end
   if not M.cmake_root(ctx.path) then
     return "Tests in the editor run through CMake and CTest, and this file is in no CMake project: "
-      .. "https://cmake.org/cmake/help/latest/guide/tutorial/"
+      .. "`:help noethervim-cmake` has one to start from."
   end
   if vim.fn.executable("ctest") ~= 1 then return "CMake, whose `ctest` runs tests, is not installed: https://cmake.org/download/" end
+end
+
+--- A file that includes a test framework holds tests, whatever its name.
+---@param path string
+---@return boolean
+function M.uses_framework(path)
+  if not path:find("%.c[pcx+]*$") then return false end
+  local fd = io.open(path, "r")
+  local text = fd and fd:read(8192) or ""
+  if fd then fd:close() end
+  for header in text:gmatch('#%s*include%s*[<"]([^>"]+)') do
+    if header:find("^gtest/") or header:find("^gmock/") or header:find("^catch2/") or header:find("doctest%.h$")
+      or header:find("^catch_amalgamated") or header:find("^CppUTest/") then return true end
+  end
+  return false
+end
+
+--- The run of a project's tests by CTest itself, when they are programs
+--- registered with add_test() and use no test framework: there is nothing
+--- in the source then that says where a test is. nil for the others.
+---@param ctx noethervim.RunContext
+---@param done fun(plan: noethervim.RunPlan?)
+function M.plain_tests(ctx, done)
+  local root = M.cmake_root(ctx.path)
+  if not root then return done(nil) end
+  M.executables(ctx.path, function(found, build, err)
+    if err then return done({ error = err }) end
+    for _, target in ipairs(found or {}) do
+      for source in pairs(target.sources) do
+        if M.uses_framework(source) then return done(nil) end
+      end
+    end
+    if not (project.read(build .. "/CTestTestfile.cmake") or ""):find("add_test", 1, true)
+      and #vim.fn.glob(vim.fn.escape(build, "[]*?") .. "/*/CTestTestfile.cmake", true, true) == 0 then
+      return done({ error = "This CMake project registers no tests: its top CMakeLists.txt needs enable_testing(), and "
+        .. "add_test(NAME ... COMMAND ...) for each test program." })
+    end
+    done({ cwd = root, cmd = ("cmake --build %s --parallel && ctest --test-dir %s --output-on-failure"):format(
+      esc(build), esc(build)) })
+  end)
 end
 
 function M.file(ctx, done)
@@ -405,7 +457,7 @@ function M.place(path)
 end
 
 function M.start()
-  return { link = "https://cmake.org/cmake/help/latest/guide/tutorial/index.html" }
+  return { help = "noethervim-cmake", link = "https://cmake.org/cmake/help/latest/guide/tutorial/index.html" }
 end
 
 M.commands = { { ":LspClangdSwitchSourceHeader", "from the source to its header, and back" } }

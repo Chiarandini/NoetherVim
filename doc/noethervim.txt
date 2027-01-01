@@ -1737,6 +1737,26 @@ Running code: ~
     same table, `save = false` runs what is on disk, and
     `focus = { file = false, project = true }` changes where the cursor goes.
 
+                                                          *noethervim-cmake*
+A CMake project to start from: ~
+
+    C and C++ have no command that makes a project. Put this in a file
+    called `CMakeLists.txt`, beside `main.cpp`: >cmake
+        cmake_minimum_required(VERSION 3.21)
+        project(hello CXX)
+        set(CMAKE_CXX_STANDARD 20)
+        add_executable(hello main.cpp)
+        enable_testing()
+        add_test(NAME hello_runs COMMAND hello)
+<
+    For C, write `project(hello C)`, `set(CMAKE_C_STANDARD 17)` and
+    `main.c`. `<Leader>rp` configures it, builds it in `build/` and runs it;
+    keep `build/` out of version control. `<Leader>ta` runs its tests: a
+    test is any program that ends with 0 when all is well. The tests of a
+    framework (GoogleTest, Catch2, doctest) are also marked beside the code,
+    and run one at a time:
+    https://google.github.io/googletest/quickstart-cmake.html
+
                                                           *noethervim-debug*
 Debugging: ~
 
@@ -1791,9 +1811,11 @@ Debugging: ~
     `<Leader>dal`       Serve this Neovim on port 8086, to be attached to
                         from a second instance
 
-    The panels open when a session starts and close when it ends: scopes,
-    watches, call stack and breakpoints down the right side, the REPL and
-    the program's console along the bottom. The line the session stopped
+    The panels open when a session starts and stay when it ends, with the
+    program's output; `<Leader>du` closes them. Scopes, watches, call stack
+    and breakpoints are down the right side, the REPL and the program's
+    console along the bottom. A program that asks for input gets it in the
+    console: go there, press `i` and type. The line the session stopped
     on is highlighted, and the frames that called it are shaded behind it.
 
     Searching debugger state: ~
