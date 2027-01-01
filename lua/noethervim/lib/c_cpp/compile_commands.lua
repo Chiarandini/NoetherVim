@@ -1,9 +1,23 @@
---- A header clangd cannot find in a project that has not told it where
---- headers are: say so once for the project, with the way to tell it.
+--- What tells clangd where a project's headers are: compile_commands.json,
+--- from wherever the project is built, and a message where there is none yet.
 
 local M = {}
 
 local said = {} ---@type table<string, true>
+
+--- The directory CMake or Meson builds `root` in, where clangd would not
+--- look by itself: it tries each directory above a file, and its build/.
+---@param root string
+---@return string?
+function M.elsewhere(root)
+  local c, meson = require("noethervim.language.c"), require("noethervim.language.meson")
+  local project, inside = require("noethervim.project"), root .. "/meson.build"
+  for _, name in ipairs({ "compile_commands.json", "build/compile_commands.json", "compile_flags.txt", ".clangd" }) do
+    if project.exists(root, name) then return nil end
+  end
+  local dir = c.cmake_root(inside) and c.build_dir(root) or meson.root(inside) and meson.build_dir(root)
+  return dir and project.exists(dir, "compile_commands.json") and dir or nil
+end
 
 ---@param buf integer
 local function check(buf)
@@ -19,19 +33,10 @@ local function check(buf)
     return
   end
   local root = c.root(path)
-  if not root or said[root] then return end
+  if not root or said[root] or M.elsewhere(root) then return end
   said[root] = true
-  local how
-  if not c.cmake_root(path) and require("noethervim.language.meson").root(path) then
-    how = "`<Leader>rp` creates it."
-  elseif c.cmake_root(path) then
-    local dir = c.build_dir(root)
-    how = vim.fs.basename(dir) == "build" and "`<Leader>rp` creates it."
-      or ("It is in %s. Link it: `ln -s %s/compile_commands.json .`"):format(
-        vim.fn.fnamemodify(dir, ":~:."), vim.fs.relpath(root, dir) or dir)
-  else
-    how = "`bear -- make` creates it (https://github.com/rizsotto/Bear)."
-  end
+  local built = c.cmake_root(path) or require("noethervim.language.meson").root(path)
+  local how = built and "`<Leader>rp` creates it." or "`bear -- make` creates it (https://github.com/rizsotto/Bear)."
   vim.notify(require("noethervim.util").shown("Some errors here may be false: clangd needs compile_commands.json. " .. how))
 end
 
@@ -54,6 +59,19 @@ local function restart(root)
 end
 
 function M.setup()
+  vim.lsp.config("clangd", {
+    -- One server for each project, as each is built in a place of its own.
+    root_dir = function(buf, on_dir)
+      local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
+      on_dir(require("noethervim.language.c").cmake_root(path) or require("noethervim.language.meson").root(path)
+        or vim.fs.root(buf, vim.lsp.config.clangd.root_markers or { ".git" }))
+    end,
+    before_init = function(params, config)
+      local dir = config.root_dir and M.elsewhere(config.root_dir)
+      if not dir then return end
+      params.initializationOptions = vim.tbl_extend("keep", params.initializationOptions or {}, { compilationDatabasePath = dir })
+    end,
+  })
   local group = vim.api.nvim_create_augroup("noethervim.compile_commands", { clear = true })
   vim.api.nvim_create_autocmd("User", {
     group = group,
