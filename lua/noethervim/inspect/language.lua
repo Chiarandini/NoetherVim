@@ -199,9 +199,10 @@ local function render(checks, lang, buf, again)
   end
 
   -- In a word, first.
-  local missing, waiting = {}, {}
+  local missing, waiting, alone = {}, {}, false
   for _, c in ipairs(parts) do
     if c.state == "missing" then missing[#missing + 1] = c.id end
+    alone = alone or c.outside == true
     if c.state == "waiting" and c.text ~= "..." then waiting[#waiting + 1] = c.id end
   end
   add({ { "" } })
@@ -213,7 +214,7 @@ local function render(checks, lang, buf, again)
   elseif #waiting > 0 then
     add({ { "  Not ready yet: " .. table.concat(waiting, ", "), "DiagnosticWarn" } })
   elseif buf then
-    add({ { "  Everything is in place", "DiagnosticOk" } })
+    add({ { alone and "  This file runs by itself" or "  Everything is in place", "DiagnosticOk" } })
   end
   if #wanted > 1 then
     local names = vim.tbl_map(function(b) return CALLED[b.name] or b.name end, wanted)

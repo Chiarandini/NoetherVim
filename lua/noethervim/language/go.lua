@@ -112,7 +112,7 @@ function M.place(path)
     local name = (project.read(root .. "/go.mod") or ""):match("module%s+(%S+)")
     return { id = "project", state = "ok", text = "the module " .. (name or vim.fs.basename(root)), cwd = root }
   end
-  return { id = "project", state = "missing", outside = true, text = "no module: this file runs by itself, without tests, libraries or other files",
+  return { id = "project", state = "note", outside = true, text = "no module: this file runs by itself, without tests, libraries or other files",
     cmd = M.start(vim.fs.dirname(path)).here, cwd = vim.fs.dirname(path) }
 end
 

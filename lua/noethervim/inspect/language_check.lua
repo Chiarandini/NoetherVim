@@ -135,7 +135,8 @@ end
 ---@return noethervim.Check
 ---@param lang noethervim.Language
 ---@param ctx noethervim.RunContext
-local function ready(kind, buf, lang, ctx)
+---@param outside? boolean  the file is in no project: it has no tests to miss
+local function ready(kind, buf, lang, ctx, outside)
   local check = { id = kind == "test" and "tests" or "debug", state = "ok", text = "ready",
     keys = kind == "test" and { { shown("<Leader>tt"), "run the test under the cursor" }, { shown("<Leader>ta"), "run all the tests" },
       { shown("<Leader>tg"), "go to this file's tests, or back to the code" }, { shown("<SearchLeader>t"), "find a test" } }
@@ -157,7 +158,10 @@ local function ready(kind, buf, lang, ctx)
     check.buttons = { start.help and { does = "See an example to copy", help = start.help }
       or { does = "Open", what = start.says, link = start.link } }
   end
-  if why then check.state, check.text, check.cmd, check.keys = soon and "waiting" or "missing", why, cmd, nil end
+  if why then
+    check.state = soon and "waiting" or outside and kind == "test" and "note" or "missing"
+    check.text, check.cmd, check.keys = why, cmd, nil
+  end
   return check
 end
 
@@ -239,7 +243,7 @@ function M.file(buf, lang, update)
     local bundle = vim.tbl_filter(function(key) return key:match("[^.]+$") == kind end, language.companions())[1]
     -- Said once, among the bundles.
     if not bundle or on[bundle] then
-      local check = ready(kind, buf, lang, ctx)
+      local check = ready(kind, buf, lang, ctx, place.outside)
       add(check)
       if kind == "test" and check.state == "ok" then check.buttons = { first_test(lang, ctx) } end
     end
