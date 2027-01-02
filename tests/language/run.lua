@@ -632,6 +632,25 @@ do
   local after = plugins.button("zig", "Zig")
   if not before or before.does ~= "Set one up" or not before.open.lines then fail("the button for it", vim.inspect(before)) end
   if not after or after.does ~= "Open" or after.open.lines then fail("the button, with a file there", vim.inspect(after)) end
+  -- A language nothing describes: its card begins the file, and the file is one.
+  ran = ran + 4
+  local first, read = unpack(plugins.begin("gleam"))
+  if first.does ~= "Set one up" or first.open.path ~= vim.fs.normalize(dir .. "/lua/languages/gleam.lua") or read.help ~= "noethervim-own-language" then
+    fail("the buttons for an unknown language", vim.inspect({ first, read }))
+  end
+  local begun = loadstring(table.concat(first.open.lines(), "\n"))
+  own.gleam = begun and begun()
+  if not language.get("gleam") or language.get("gleam").name ~= "gleam" then fail("the file it begins", vim.inspect(own.gleam)) end
+  own.gleam = nil
+  write(dir .. "/lua/languages/gleam.lua", "return {}")
+  local open_one = plugins.begin("gleam")[1]
+  if open_one.does ~= "Open" or open_one.open.lines then fail("the button, with a language file there", vim.inspect(open_one)) end
+  vim.cmd.edit(tmp .. "/hello.gleam")
+  vim.bo.filetype = "gleam"
+  require("noethervim.inspect.language").language()
+  local shown = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+  if not shown:find("no setup for gleam", 1, true) or not shown:find("[Open]               lua/languages/gleam.lua", 1, true) then fail("its card", shown) end
+  vim.cmd.close()
   -- Saved where there is no directory yet.
   ran = ran + 1
   local notify, eventignore, new = vim.notify, vim.o.eventignore, dir .. "/new/deep/a.lua"

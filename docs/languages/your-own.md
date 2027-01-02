@@ -7,8 +7,8 @@ tests, debug it. This page begins with a language that has no bundle.
 [Changing one of NoetherVim's](#changing-one-of-noethervims) is the same file
 with less in it.
 
-For a language of your own, `:NoetherVim language` works
-as it does for the others. One file describes it, named after the filetype:
+In a file of a language NoetherVim does not know, `:NoetherVim language` begins
+one for you, and from then on works as it does for the others. One file describes it, named after the filetype:
 `lua/languages/zig.lua` for Zig. Run `:set filetype?` in a file to see the
 name.
 

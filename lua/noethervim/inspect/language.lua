@@ -134,6 +134,22 @@ end
 
 local function open_link(link) return function() vim.ui.open(link) end end
 
+--- The card of a language nothing describes: what to do about that.
+---@param ft string
+---@return noethervim.CardLine[]
+local function blank(ft)
+  local lines = { { text = "" }, { text = "  NoetherVim has no setup for " .. ft, marks = { { 0, 30 + #ft, "DiagnosticWarn" } } }, { text = "" } }
+  for i, c in ipairs(require("noethervim.inspect.language_plugins").begin(ft)) do
+    local does, what = "[" .. c.does .. "]", c.what or (":help " .. c.help)
+    local left = ("    %-21s"):format(does)
+    lines[#lines + 1] = { text = left .. what, marks = { { 4, 4 + #does, "Special" }, { #left, #left + #what, "Comment" } },
+      button = true, first = i == 1,
+      act = function() if c.open then M.open_file(c.open) else vim.cmd.help(c.help) end end }
+  end
+  lines[#lines + 1] = { text = "" }
+  return lines
+end
+
 --- The card: a mark for each part of the setup, with its keys below it.
 ---@param checks noethervim.Check[]
 ---@param lang noethervim.Language
@@ -362,16 +378,17 @@ local function render(checks, lang, buf, again)
   return lines
 end
 
----@param lang noethervim.Language
+---@param lang? noethervim.Language
 ---@param buf? integer  the file it is about; without one, how to begin
-local function open(lang, buf)
+---@param ft? string  in place of `lang`, for a filetype nothing describes
+local function open(lang, buf, ft)
   local path = buf and vim.api.nvim_buf_get_name(buf) or nil
   if path == "" then path, buf = nil, nil end
   local float = vim.api.nvim_create_buf(false, true)
   vim.bo[float].bufhidden = "wipe"
   local win, at ---@type integer?, integer?
   local lines = {} ---@type noethervim.CardLine[]
-  WIDTH = math.min(96, vim.o.columns - 6)
+  WIDTH = math.min(lang and 96 or 64, vim.o.columns - 6)
 
   local more = M.more_key(buf)
   local opened, last = {}, nil ---@type table<string, boolean?>, noethervim.Check[]?
@@ -380,7 +397,7 @@ local function open(lang, buf)
     if not vim.api.nvim_buf_is_valid(float) then return end
     last, lines = checks, {}
     local has_more = false
-    for _, line in ipairs(render(checks, lang, buf, function() M.open_card(lang, buf) end)) do
+    for _, line in ipairs(lang and render(checks, lang, buf, function() M.open_card(lang, buf) end) or blank(ft --[[@as string]])) do
       lines[#lines + 1] = line
       has_more = has_more or line.full ~= nil
       if line.full and opened[line.key] then
@@ -425,7 +442,7 @@ local function open(lang, buf)
       return settle()
     end
     win = vim.api.nvim_open_win(float, true, vim.tbl_extend("error", place, { style = "minimal",
-      title = (" %s%s "):format(lang.name, path and " · " .. vim.fn.fnamemodify(path, ":~:.") or ""), title_pos = "center" }))
+      title = (" %s%s "):format(lang and lang.name or ft, path and " · " .. vim.fn.fnamemodify(path, ":~:.") or ""), title_pos = "center" }))
     vim.wo[win].cursorline, vim.wo[win].wrap = true, true
     -- A float's background is often the cursor line's too.
     vim.wo[win].winhighlight = "CursorLine:Visual"
@@ -433,6 +450,7 @@ local function open(lang, buf)
   end
 
   local function look()
+    if not lang then return show({}) end
     if buf then return require("noethervim.inspect.language_check").file(buf, lang, show) end
     show({ lang.toolchain() })
   end
@@ -470,7 +488,7 @@ local function open(lang, buf)
   end, "full command")
   -- A server that starts late changes what the card says of itself, and of
   -- what goes through it.
-  if buf then
+  if buf and lang then
     local kinds = require("noethervim.inspect.language_check").kinds()
     local function state()
       local now = { #vim.lsp.get_clients({ bufnr = buf }) } ---@type (string|integer)[]
@@ -537,10 +555,7 @@ function M.language(name)
   if ft ~= "" then key, on = language.bundle(ft) end
   if key and not on then return require("noethervim.catalog.toggle").enable_all({ key }) end
   if key then return vim.notify(("The %s bundle is on. `:NoetherVim bundles` shows what it has."):format(key:match("[^.]+$"))) end
-  if ft ~= "" then
-    return vim.notify(("NoetherVim has no setup of its own for %s. To add one, describe it in "
-      .. "lua/languages/%s.lua: `:help noethervim-own-language`."):format(ft, ft))
-  end
+  if ft ~= "" then return open(nil, buf, ft) end
   local all = language.all()
   local names = vim.tbl_keys(all)
   table.sort(names)

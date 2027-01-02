@@ -1460,7 +1460,8 @@ Running code: ~
         -- lua/languages/lua.lua
         return { file = "luajit {file}" }
 <
-    `:NoetherVim templates` has a whole language, Zig, and
+    `:NoetherVim language` begins the file for a language that is not here,
+    `:NoetherVim templates` has a whole one, for Zig, and
     docs/languages/your-own.md lists the fields.
 
                                                           *noethervim-cmake*

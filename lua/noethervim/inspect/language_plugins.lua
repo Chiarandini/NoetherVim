@@ -64,6 +64,51 @@ function M.lines(ft, name)
   return lines
 end
 
+--- What lua/languages/<filetype>.lua begins with. A name that is not known is
+--- left for you.
+---@param ft string
+---@return string[]
+function M.language_lines(ft)
+  return {
+    ("-- How to run, test and debug %s."):format(ft),
+    "-- `:help noethervim-own-language` says where the fields are listed, and",
+    "-- `:NoetherVim templates` has a complete file, for Zig.",
+    "",
+    "---@type noethervim.LanguageFile",
+    "return {",
+    ("  name = %q,"):format(ft),
+    "  -- Its main program, and the page that says how to get it.",
+    '  install = { exe = "NAME", link = "https://NAME" },',
+    "",
+    "  -- The file at the top of a project, and the command that makes one.",
+    '  -- root = { "NAME" },',
+    '  -- start = "NAME",',
+    "",
+    "  -- What runs a file, and what runs a project.",
+    '  -- file = "NAME {file}",',
+    '  -- project = "NAME",',
+    "",
+    "  -- What runs all the tests.",
+    '  -- tests = "NAME",',
+    "}",
+  }
+end
+
+--- The buttons for a language nothing describes yet.
+---@param ft string
+---@return noethervim.CheckButton[]
+function M.begin(ft)
+  local read = { does = "Read how it works", help = "noethervim-own-language" }
+  local dir = require("noethervim.config").user_dir()
+  if not dir then return { read } end
+  local short = ("lua/languages/%s.lua"):format(ft)
+  local path = vim.fs.normalize(dir .. "/" .. short)
+  local there = vim.uv.fs_stat(path) ~= nil
+  return { { does = there and "Open" or "Set one up", what = there and short or "in " .. short, open = { path = path,
+    lines = not there and function() return M.language_lines(ft) end or nil,
+    say = "Fill in each `NAME`, and remove the `--` before what you use. Run `:w` to save it." } }, read }
+end
+
 --- The button for it. A file that is there is opened.
 ---@param ft string
 ---@param name string
