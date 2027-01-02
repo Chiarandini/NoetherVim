@@ -144,6 +144,9 @@ function M.ready(kind, ctx)
     return "This project has no environment yet. Create it with `uv sync`.",
       "uv sync"
   end
+  if not python.env and vim.fn.executable(python.exe) ~= 1 then
+    return require("noethervim.language").absent("Python", M.install.link)
+  end
   if kind == "test" and not python.env and python.root and python.missing and not imports(python.exe, "pytest") then
     local cmd, listed = make_environment(python, python.root)
     if listed then
