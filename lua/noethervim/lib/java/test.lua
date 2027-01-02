@@ -166,10 +166,15 @@ function M.adapter()
   -- The whole build, as `<Leader>ta` runs it. The plugin answers with the
   -- module, and neotest then keeps one list of the whole and one of each
   -- module, with the results in only one of them.
-  local root = adapter.root
+  --
+  -- And only where Java is built. The plugin takes any repository for its
+  -- own, and neotest then asks no other adapter: the tests of a Python
+  -- repository without a pyproject.toml were not found.
+  local root, java = adapter.root, require("noethervim.languages.java.project")
   adapter.root = function(dir)
     local found = root(dir)
-    return found and (require("noethervim.languages.java.project").workspace(dir) or found)
+    if not found or not (java.root(dir) or java.below(found)) then return nil end
+    return java.workspace(dir) or found
   end
 
   by_module(adapter)

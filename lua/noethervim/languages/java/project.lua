@@ -13,6 +13,18 @@ local BUILD = { "pom.xml", GRADLE[1], GRADLE[2] }
 --- The module the file is in; its wrapper may be further up.
 function M.root(path) return (project.up(path, BUILD)) end
 
+--- Whether there is a build in `dir` or a little below it, as in a
+--- repository of several.
+---@param dir string
+---@return boolean
+function M.below(dir)
+  local hidden = function(name) return not (name:find("^%.") or name:find("/%.") or name:find("node_modules", 1, true)) end
+  for name, kind in vim.fs.dir(dir, { depth = 3, skip = hidden }) do
+    if kind == "file" and vim.tbl_contains(BUILD, vim.fs.basename(name)) then return true end
+  end
+  return false
+end
+
 --- The whole build the file is in, of which M.root is one module: what the
 --- language server opens.
 ---@return string?
