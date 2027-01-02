@@ -75,7 +75,7 @@ local M = {}
 ---@field what? string  what stands beside it, in the place of the command or the page
 ---@field cmd? string  typed into a terminal and not run
 ---@field type? string  a command you finish yourself: typed up to where your part begins
----@field open? { path: string, lines?: string[] }  a file to open, with what to begin it with
+---@field open? { path: string, lines?: string[]|(fun(): string[]), say?: string }  a file to open, with what to begin it with, and what to do then
 ---@field help? string
 ---@field link? string
 ---@field cwd? string

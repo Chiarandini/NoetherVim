@@ -6,13 +6,7 @@
 -- Experimental: the fields may still change.
 --
 -- The language server, the formatter and the highlighting are plugins' work.
--- For Zig, put this in lua/plugins/zig.lua:
---
---   return {
---     { "neovim/nvim-lspconfig", opts = { servers = { "zls" }, ensure_installed = { "zls" } } },
---     { "nvim-treesitter/nvim-treesitter", opts = { ensure_installed = { "zig" } } },
---     { "stevearc/conform.nvim", opts = { formatters_by_ft = { zig = { "zigfmt" } } } },
---   }
+-- They go in lua/plugins/zig.lua, which is a template as well.
 --
 -- See https://github.com/Chiarandini/NoetherVim/blob/main/docs/languages/your-own.md
 

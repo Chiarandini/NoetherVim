@@ -570,6 +570,50 @@ do
   check("a quiet one you describe", language.described("lua") and not language.described("ruby"), nil)
   own, vim.notify = {}, notify
 end
+-- A language without a server: the card begins the file for it.
+do
+  local plugins, rtp = require("noethervim.inspect.language_plugins"), vim.o.rtp
+  local dir, user_dir = tmp .. "/begin", config.user_dir
+  write(dir .. "/lsp/zls.lua", "return { filetypes = { 'zig', 'zir' } }")
+  for _, name in ipairs({ "a", "b" }) do write(dir .. "/lsp/" .. name .. ".lua", 'return { filetypes = { "two" } }') end
+  write(dir .. "/lsp/spell.lua", 'return { filetypes = { "zig", "2", "3", "4", "5", "6", "7", "8", "9" } }')
+  vim.opt.rtp:append(dir)
+  package.loaded["nvim-treesitter.parsers"] = { zig = {} }
+  package.loaded["mason-lspconfig"] = { get_mappings = function() return { lspconfig_to_package = { zls = "zls" } } end }
+  for ft, want in pairs({
+    zig = { { "neovim/nvim-lspconfig", opts = { servers = { "zls" }, ensure_installed = { "zls" } } },
+      { "nvim-treesitter/nvim-treesitter", opts = { ensure_installed = { "zig" } } } },
+    two = {}, none = {},
+  }) do
+    ran = ran + 1
+    local text = table.concat(plugins.lines(ft, ft), "\n")
+    local got = assert(loadstring(text))()
+    -- And without the comment signs, once the names are in.
+    local all = loadstring((text:gsub("\n  %-%- {", "\n  {")))
+    if not vim.deep_equal(got, want) or not all or #all() ~= 3 or (text:find("there are: a, b.", 1, true) ~= nil) ~= (ft == "two") then
+      fail("begins lua/plugins for " .. ft, text)
+    end
+  end
+  config.user_dir = function() return dir end
+  ran = ran + 2
+  local before = plugins.button("zig", "Zig")
+  write(dir .. "/lua/plugins/zig.lua", "return {}")
+  local after = plugins.button("zig", "Zig")
+  if not before or before.does ~= "Set one up" or not before.open.lines then fail("the button for it", vim.inspect(before)) end
+  if not after or after.does ~= "Open" or after.open.lines then fail("the button, with a file there", vim.inspect(after)) end
+  -- Saved where there is no directory yet.
+  ran = ran + 1
+  local notify, eventignore, new = vim.notify, vim.o.eventignore, dir .. "/new/deep/a.lua"
+  vim.notify, vim.o.eventignore = function() end, ""
+  require("noethervim.inspect.language").open_file({ path = new, lines = function() return { "return {}" } end })
+  local there = vim.uv.fs_stat(dir .. "/new")
+  local saved, why = pcall(vim.cmd.write)
+  if there or not saved or not vim.uv.fs_stat(new) then fail("a file begun in a new directory", tostring(why)) end
+  vim.cmd("bwipeout!")
+  vim.notify, vim.o.eventignore = notify, eventignore
+  config.user_dir, vim.o.rtp = user_dir, rtp
+  package.loaded["nvim-treesitter.parsers"], package.loaded["mason-lspconfig"] = nil, nil
+end
 -- `run` in lua/config.lua is for directories.
 do
   local validate = require("noethervim.config.validate").validate_user_config

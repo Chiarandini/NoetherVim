@@ -12,7 +12,8 @@ as it does for the others. One file describes it, named after the filetype:
 `lua/languages/zig.lua` for Zig. Run `:set filetype?` in a file to see the
 name.
 
-`:NoetherVim templates` has a complete one for Zig. A short one:
+`:NoetherVim templates` has a complete one for Zig, and one for its language
+server and formatter. A short one:
 
 ```lua
 -- ~/.config/nvim/lua/languages/gleam.lua
@@ -113,7 +114,9 @@ release.
 ## The language server, the formatter, the highlighting
 
 These are plugins that NoetherVim has already, so they are set up in
-`lua/plugins/`:
+`lua/plugins/`, as for any other plugin. In a file of your language, run
+`:NoetherVim language` and press `<CR>` on "Set one up": it begins the file,
+with the names it knows. For Zig:
 
 ```lua
 -- ~/.config/nvim/lua/plugins/zig.lua

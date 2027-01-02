@@ -50,7 +50,8 @@ local function server(buf, lang)
   local absent, configs = {}, vim.lsp.get_configs({ enabled = true, filetype = vim.bo[buf].filetype })
   -- Of a language of yours: nothing is on its way.
   if #configs == 0 and not language.ours(vim.bo[buf].filetype) then
-    return { id = "server", state = "note", text = "none is set up for this language" }
+    return { id = "server", state = "note", text = "none is set up for this language",
+      buttons = { require("noethervim.inspect.language_plugins").button(vim.bo[buf].filetype, lang.name) } }
   end
   for _, config in ipairs(configs) do
     if servers.present(config.name) == false then absent[#absent + 1] = config.name end

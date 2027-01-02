@@ -41,14 +41,19 @@ function M.type_command(cmd, cwd, finish)
 end
 
 --- Open a file, or begin it with `lines` in a buffer you can still drop.
----@param file { path: string, lines?: string[] }
+---@param file { path: string, lines?: string[]|(fun(): string[]), say?: string }
 function M.open_file(file)
   if vim.fs.normalize(vim.api.nvim_buf_get_name(0)) ~= file.path then vim.cmd.edit(vim.fn.fnameescape(file.path)) end
   if not file.lines then return end
+  -- Saving makes its directory too, and dropping the buffer leaves nothing.
+  vim.api.nvim_create_autocmd("BufWritePre", { buffer = 0, once = true,
+    callback = function() vim.fn.mkdir(vim.fs.dirname(file.path), "p") end })
   local empty = vim.api.nvim_buf_line_count(0) == 1 and vim.api.nvim_get_current_line() == ""
-  vim.api.nvim_buf_set_lines(0, empty and 0 or -1, -1, false, file.lines)
+  local lines = file.lines
+  if type(lines) == "function" then lines = lines() end ---@cast lines string[]
+  vim.api.nvim_buf_set_lines(0, empty and 0 or -1, -1, false, lines)
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(0), 0 })
-  vim.notify(require("noethervim.util").shown("Not saved yet. Run `:w` to save it, then press `<Leader>ta` to run the tests."))
+  vim.notify(require("noethervim.util").shown("Not saved yet. " .. (file.say or "Run `:w` to save it, then press `<Leader>ta` to run the tests.")))
 end
 
 ---@class noethervim.CardLine

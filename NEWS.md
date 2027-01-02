@@ -11,6 +11,8 @@ read that as `lua/<file>`.
   (experimental): how to run, test and debug it. `:NoetherVim templates` has
   one for Zig, and `docs/languages/your-own.md` lists the fields. For a
   language NoetherVim has, the same file holds only what you change.
+  `:NoetherVim language` begins `lua/plugins/<filetype>.lua` for the language
+  server and the formatter.
 - **A project with two build systems uses one of them for everything:** CMake
   before Meson before Make.
 - **Tests that are plain programs in a CMake project run with `<Leader>ta`
