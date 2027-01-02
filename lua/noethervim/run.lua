@@ -42,6 +42,20 @@ M.serve = nil
 ---@type table<string, string>
 M.served = {}
 
+-- Commands were put in `languages` here until 2026-12-31. An error in a file of
+-- yours skips the rest of it, so this takes what is put in, and says so.
+local told = false
+local function moved()
+  if told then return end
+  told = true
+  vim.notify("`require(\"noethervim.run\").languages` is gone.\nMove your commands to `lua/languages/<filetype>.lua`: "
+    .. "`:help noethervim-own-language`.", vim.log.levels.WARN, { title = "NoetherVim" })
+end
+M.languages = setmetatable({}, { __newindex = moved, __index = function()
+  moved()
+  return setmetatable({}, { __newindex = function() end })
+end })
+
 -- ── A key press ──────────────────────────────────────────────────────
 
 --- Write the buffer, and the project's other changed files: what is

@@ -63,8 +63,8 @@ read that as `lua/<file>`.
 - **A choice is asked for once.** Which program of a project runs, and what
   `<F5>` starts, are remembered until you quit Neovim. `<Leader>rw` and
   `<Leader>dD` ask again.
-- **`require("noethervim.run").languages` is gone.** If you put a command of
-  yours there, move it to `lua/languages/<filetype>.lua`, with `{file}` where
+- **`require("noethervim.run").languages` is gone.** What you put there is
+  ignored, with a message. Move it to `lua/languages/<filetype>.lua`, with `{file}` where
   the file goes: `return { file = "luajit {file}" }` in `lua.lua`. A language
   NoetherVim does not have needs `name` and `install` too, and a function is
   given other arguments; see
