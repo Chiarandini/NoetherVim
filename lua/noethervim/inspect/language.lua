@@ -138,7 +138,13 @@ local function open_link(link) return function() vim.ui.open(link) end end
 ---@param ft string
 ---@return noethervim.CardLine[]
 local function blank(ft)
-  local lines = { { text = "" }, { text = "  NoetherVim has no setup for " .. ft, marks = { { 0, 30 + #ft, "DiagnosticWarn" } } }, { text = "" } }
+  local lines = { { text = "" } }
+  local _, why = require("noethervim.language.load").get(ft)
+  local says = why and ("lua/languages/%s.lua is not used: %s"):format(ft, why) or "NoetherVim has no setup for " .. ft
+  for _, part in ipairs(require("noethervim.util.notice").wrap(says, WIDTH - 4)) do
+    lines[#lines + 1] = { text = "  " .. part, marks = { { 0, 2 + #part, "DiagnosticWarn" } } }
+  end
+  lines[#lines + 1] = { text = "" }
   for i, c in ipairs(require("noethervim.inspect.language_plugins").begin(ft)) do
     local does, what = "[" .. c.does .. "]", c.what or (":help " .. c.help)
     local left = ("    %-21s"):format(does)
@@ -210,6 +216,8 @@ local function render(checks, lang, buf, again)
       what, act = c.type .. "...", function() M.type_command(c.type --[[@as string]], c.cwd or dir, "finish") end
     elseif c.open then
       act = function() M.open_file(c.open --[[@as table]]) end
+    elseif c.ex then
+      act = function() vim.cmd(c.ex) end
     elseif c.help then
       what, act = ":help " .. c.help, function() vim.cmd.help(c.help) end
     elseif c.link then
@@ -450,7 +458,13 @@ local function open(lang, buf, ft)
   end
 
   local function look()
-    if not lang then return show({}) end
+    if not lang then
+      -- Put right since the card opened.
+      local now = require("noethervim.language").described(ft --[[@as string]])
+      if not now then return show({}) end
+      if win and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
+      return M.open_card(now, buf)
+    end
     if buf then return require("noethervim.inspect.language_check").file(buf, lang, show) end
     show({ lang.toolchain() })
   end
@@ -493,6 +507,7 @@ local function open(lang, buf, ft)
     local function state()
       local now = { #vim.lsp.get_clients({ bufnr = buf }) } ---@type (string|integer)[]
       for _, kind in ipairs(kinds) do now[#now + 1] = tostring((require("noethervim.language").ready(kind, buf))) end
+      now[#now + 1] = tostring((require("noethervim.language").parser(vim.bo[buf].filetype)))
       return table.concat(now, " ")
     end
     local before = state()

@@ -58,7 +58,11 @@ local function test(fn, kind)
 			end)
 		end
 		local function start(plan) ---@cast ctx noethervim.RunContext
-			if not plan or plan.each and kind ~= "all" then return go() end
+			if not plan or plan.each and kind ~= "all" then
+				local why, parser = language.parser(ctx.ft)
+				if why then return say(("%s: `:TSInstall %s`"):format(why:gsub("^%l", string.upper), parser)) end
+				return go()
+			end
 			if plan.error or kind ~= "all" then
 				return say(plan.error or require("noethervim.lib.shared.tests").only_all(plan, debug))
 			end

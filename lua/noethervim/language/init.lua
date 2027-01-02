@@ -82,6 +82,7 @@ local M = {}
 ---@field cmd? string  typed into a terminal and not run
 ---@field type? string  a command you finish yourself: typed up to where your part begins
 ---@field open? { path: string, lines?: string[]|(fun(): string[]), say?: string }  a file to open, with what to begin it with, and what to do then
+---@field ex? string  an Ex command to run
 ---@field help? string
 ---@field link? string
 ---@field cwd? string
@@ -276,6 +277,16 @@ function M.ready(kind, buf)
     local blocked = require("noethervim.language.debugger").blocked()
     if blocked then return blocked end
   end
+end
+
+--- What keeps tests from being found one by one in a file of `ft`: they are
+--- read with treesitter.
+---@param ft string
+---@return string? why, string? parser  the name `:TSInstall` takes
+function M.parser(ft)
+  local parser, lang = vim.treesitter.language.get_lang(ft) or ft, M.get(ft)
+  if #vim.api.nvim_get_runtime_file("parser/" .. parser .. ".*", false) > 0 then return nil end
+  return "finding tests needs the treesitter parser for " .. (lang and lang.name or ft), parser
 end
 
 --- How the tests around a file run: with a command, all of them at once, or

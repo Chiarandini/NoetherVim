@@ -47,8 +47,7 @@ end
 function M.server()
   if vim.fn.executable("jdtls") == 1 then return nil end
   local soon = require("noethervim.util.mason_install").installing("jdtls")
-  return { id = "server", state = soon and "waiting" or "missing",
-    text = soon and "jdtls is being installed (:Mason)" or "jdtls is not installed (:Mason)" }
+  return require("noethervim.inspect.language_check").absent_line("server", { "jdtls" }, soon and "installing" or nil)
 end
 
 local function maven(ctx, root, class)

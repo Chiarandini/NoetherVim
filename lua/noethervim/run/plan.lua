@@ -232,6 +232,8 @@ function M.resolve(kind, buf, done, below)
       done(plan)
     end, below == "yours" and "ours" or nil)
   end
+  local _, why = require("noethervim.language.load").get(ctx.ft)
+  if why then return done({ error = ("lua/languages/%s.lua is not used: %s."):format(ctx.ft, why) }) end
   local name = ctx.ft ~= "" and ctx.ft or "this file"
   done({ error = kind == "project" and ("NoetherVim does not know how to run a %s project."):format(name)
     or ("NoetherVim does not know how to run %s. Describe it in lua/languages/ (`:help noethervim-own-language`)."):format(name) })

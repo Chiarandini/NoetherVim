@@ -1197,6 +1197,26 @@ do
   if not (why() or ""):find("no environment yet", 1, true) then fail("unittest, with packages to install", tostring(why())) end
   own = {}
 end
+-- `languages`, which is gone, takes what an old configuration puts there.
+do
+  ran = ran + 1
+  local notify, said = vim.notify, {}
+  vim.notify = function(text) said[#said + 1] = text end
+  local old = require("noethervim.run").languages
+  local ok = pcall(function()
+    old.lua = { file = "x" }
+    old.python.file = "y"
+  end)
+  vim.notify = notify
+  if not ok or #said ~= 1 or not said[1]:find("lua/languages/<filetype>.lua", 1, true) then fail("run.languages", vim.inspect(said)) end
+end
+-- The parser the tests of a language are read with.
+do
+  ran = ran + 2
+  local why, parser = language.parser("nosuch")
+  if why ~= "finding tests needs the treesitter parser for nosuch" or parser ~= "nosuch" then fail("a parser", tostring(why)) end
+  if language.parser("lua") then fail("a parser", "Neovim has Lua's") end
+end
 -- What became of a tool that is not there.
 do
   local mason, servers, notice = require("noethervim.util.mason_install"), require("noethervim.inspect.servers"), require("noethervim.util.notice")

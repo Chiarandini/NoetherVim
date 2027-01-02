@@ -41,10 +41,12 @@ end
 ---@return noethervim.Check
 local function absent_line(id, names, how)
   local text = table.concat(names, ", ") .. (how == "installing" and " is being installed (:Mason)"
-    or how == "failed" and " is not installed: the last try failed (:MasonLog says why)"
-    or " is not installed (:Mason)" .. (how == "later" and ". It installs at the next start with a connection" or ""))
-  return { id = id, state = how == "installing" and "waiting" or "missing", text = text }
+    or " is not installed" .. (how == "failed" and ": the last try failed (:MasonLog says why)"
+      or how == "later" and ". It installs at the next start with a connection" or ""))
+  return vim.tbl_extend("force", { id = id, state = how == "installing" and "waiting" or "missing", text = text },
+    how ~= "installing" and { does = "Open Mason", what = "to install " .. (#names > 1 and "them" or "it"), ex = "Mason" } or {})
 end
+M.absent_line = absent_line
 
 ---@param buf integer
 ---@param lang noethervim.Language
@@ -205,6 +207,14 @@ local function ready(kind, buf, lang, ctx, outside)
   end
   if not why and kind == "test" then
     language.tests(ctx, function(own)
+      if not own or own.each then
+        local need, parser = language.parser(ctx.ft)
+        if need then
+          check.state, check.text, check.keys = "missing", need, nil
+          check.does, check.what, check.ex = "Install it", ":TSInstall " .. parser, "TSInstall " .. parser
+          return
+        end
+      end
       if not own then return end
       if own.error then
         check.state, check.text, check.keys = "note", own.error, nil
