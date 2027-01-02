@@ -228,6 +228,7 @@ end
 --- opens with its `---@bundle` line.
 ---@type table<string, string|false>
 local copies = {}
+local paths = {} ---@type table<string, string>  a copied bundle, and the file with the copy
 local function copy_of(mod)
   if copies[mod] ~= nil then return copies[mod] end
   copies[mod] = false
@@ -241,6 +242,7 @@ local function copy_of(mod)
     for _, category in ipairs(name and M.CATEGORIES or {}) do
       if vim.uv.fs_stat(vim.fs.joinpath(dir, category.key, name .. '.lua')) then
         copies[mod] = category.key .. '.' .. name
+        paths[copies[mod]] = path
       end
     end
   end
@@ -261,6 +263,13 @@ function M.enabled()
     if key then set[key] = true end
   end
   return set
+end
+
+--- The bundles you run a copy of, with the file it is in.
+---@return table<string, string>
+function M.copied()
+  M.enabled()
+  return paths
 end
 
 --- Parse a single bundle by its `<category>.<name>` key, as used by

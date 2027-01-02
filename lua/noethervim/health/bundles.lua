@@ -88,6 +88,29 @@ local function requirements()
   end
 end
 
+-- ── Bundles you copied ───────────────────────────────────────────────
+-- A copy still calls NoetherVim's modules, which move between releases. What
+-- is gone is otherwise found when a key fails.
+local function copied()
+  local copies = require("noethervim.catalog.meta").copied()
+  if not next(copies) then return end
+  h.start("Bundles you run a copy of")
+  for key, path in vim.spairs(copies) do
+    local gone, seen = {}, {}
+    for name in table.concat(vim.fn.readfile(path), "\n"):gmatch("require%s*%(?%s*[\"'](noethervim%.[%w_.-]+)[\"']") do
+      if not seen[name] and not vim.loader.find(name)[1] then gone[#gone + 1] = name end
+      seen[name] = true
+    end
+    local short = vim.fn.fnamemodify(path, ":~")
+    if #gone == 0 then
+      h.ok(("%s: %s"):format(key, short))
+    else
+      h.error(("%s: %s uses what is no longer there: %s"):format(key, short, table.concat(gone, ", ")),
+        { ("Compare it with lua/noethervim/bundles/%s.lua, or delete it and use that one"):format((key:gsub("%.", "/"))) })
+    end
+  end
+end
+
 local M = {}
 
 M.active_set = active_set
@@ -95,6 +118,7 @@ M.active_set = active_set
 function M.check()
   active_bundles = active_set()
   active()
+  copied()
   requirements()
 end
 

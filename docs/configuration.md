@@ -34,6 +34,18 @@ return {
 
 For array-valued opts (`ensure_installed`, `formatters_by_ft`, etc.), the function-form `opts`, and adding extra `keys`/`cmd`/`event` triggers, see `:help noethervim-user-plugins`.
 
+### When an override is not enough
+
+A bundle is one file, and you can run your own copy of it. Copy it from
+`lua/noethervim/bundles/` to `lua/plugins/`, keep its first line
+(`---@bundle <name>`), and comment the original out in `init.lua`. NoetherVim
+counts yours as the bundle from then on.
+
+Do this last. Your copy gets no fixes and no new keys, and it still calls
+NoetherVim's own modules, which can move in any release.
+`:checkhealth noethervim` says so when one it uses is gone. An `opts` override
+has neither problem.
+
 Plugins deliberately left out of the distribution (AI completion, translation, AI code actions, lighter jump motions) have copy-paste specs and the reasoning behind each omission in [the recipes](user-config-examples.md). For scaffolding your own files, run `:NoetherVim templates` inside Neovim.
 
 ## Overriding options, keymaps, and more

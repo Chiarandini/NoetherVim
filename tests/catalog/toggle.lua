@@ -66,6 +66,19 @@ do
     failed = failed + 1
     print("FAIL a copied bundle: " .. vim.inspect(got))
   end
+  -- And the health check names a module it uses that has moved.
+  ran = ran + 1
+  vim.fn.writefile({ 'require("noethervim.util")', 'require("noethervim.lib.moved")' }, dir .. "/lua/plugins/golang.lua", "a")
+  local said, error_ = {}, vim.health.error
+  vim.health.error = function(text) said[#said + 1] = text end
+  for _, name in ipairs({ "start", "ok", "warn", "info" }) do vim.health[name] = function() end end
+  require("noethervim.health.bundles").check()
+  vim.health.error = error_
+  said = vim.tbl_filter(function(text) return text:find("no longer there") end, said)
+  if #said ~= 1 or not said[1]:find("no longer there: noethervim.lib.moved$") then
+    failed = failed + 1
+    print("FAIL a copy that uses what is gone: " .. vim.inspect(said))
+  end
 end
 print(("%d checks, %d failing"):format(ran, failed))
 vim.cmd(failed > 0 and "cquit 1" or "quitall!")
