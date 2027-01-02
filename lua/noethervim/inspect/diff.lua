@@ -41,7 +41,7 @@ end
 ---@param upstream string
 ---@param user_file string?
 local function open_pair(upstream, user_file)
-  if vim.g.noethervim_dev then
+  if require("noethervim.util").editable() then
     vim.cmd("edit " .. vim.fn.fnameescape(upstream))
   else
     vim.cmd("view " .. vim.fn.fnameescape(upstream))

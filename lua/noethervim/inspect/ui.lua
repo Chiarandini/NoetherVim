@@ -113,7 +113,7 @@ local function confirm_readonly(picker, item)
   if not file then return end
   -- In dev mode, open NoetherVim source files as editable
   local editable = false
-  if vim.g.noethervim_dev then
+  if require("noethervim.util").editable() then
     local dev = vim.fs.normalize(vim.fn.expand(vim.g.noethervim_dev))
     editable = vim.startswith(vim.fs.normalize(file), dev)
   end

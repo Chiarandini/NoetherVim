@@ -24,7 +24,7 @@ vim.api.nvim_create_autocmd("FileType", {
 --  vim.g.noethervim_dev stays editable.
 -- ──────────────────────────────────────────────────────────────
 
-if not vim.g.noethervim_dev then
+if not require("noethervim.util").editable() then
   local init = vim.api.nvim_get_runtime_file("lua/noethervim/init.lua", false)[1]
   local root = init and vim.uv.fs_realpath(vim.fn.fnamemodify(init, ":h:h:h"))
   if root then

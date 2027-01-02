@@ -65,6 +65,14 @@ function M.opts_of(plugin)
   end
 end
 
+--- Whether NoetherVim's own files are yours to edit: in a checkout loaded with
+--- `vim.g.noethervim_dev`, and not in tools/sandbox.sh, which loads one to show
+--- what an installed copy does.
+---@return boolean
+function M.editable()
+  return vim.g.noethervim_dev ~= nil and vim.g.noethervim_dev ~= false and not vim.g.noethervim_sandbox
+end
+
 --- Plain (non-magic) string replacement.
 ---@param s string
 ---@param substring string

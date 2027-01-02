@@ -177,7 +177,7 @@ function M.diff_autocmds()
       if not item.file or not vim.uv.fs_stat(item.file) then
         return vim.notify("NoetherVim: no source recorded for " .. item.group, vim.log.levels.WARN)
       end
-      local readonly = vim.startswith(item.file, normroot) and not vim.g.noethervim_dev
+      local readonly = vim.startswith(item.file, normroot) and not require("noethervim.util").editable()
       vim.cmd((readonly and "view " or "edit ") .. vim.fn.fnameescape(item.file))
       if readonly then vim.bo.readonly = true; vim.bo.modifiable = false end
       if item.line then

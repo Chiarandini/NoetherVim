@@ -76,7 +76,7 @@ function M.diff_options()
       else
         local root = effective_root()
         if root then file = root .. "/lua/noethervim/options.lua" end
-        readonly = not vim.g.noethervim_dev
+        readonly = not require("noethervim.util").editable()
       end
       if file and vim.uv.fs_stat(file) then
         vim.cmd((readonly and "view " or "edit ") .. vim.fn.fnameescape(file))

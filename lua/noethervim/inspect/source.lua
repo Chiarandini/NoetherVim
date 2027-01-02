@@ -763,7 +763,7 @@ end
 --- update, so it opens to be read.
 ---@param site noethervim.KeymapSite
 local function open(site)
-  local editable = vim.g.noethervim_dev or M.origin_of_file(site.file) == "user"
+  local editable = require("noethervim.util").editable() or M.origin_of_file(site.file) == "user"
   vim.cmd((editable and "edit " or "view ") .. vim.fn.fnameescape(site.file))
   if not editable then vim.bo.readonly = true; vim.bo.modifiable = false end
   if site.line then

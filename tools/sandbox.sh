@@ -2,6 +2,7 @@
 # Launch a throwaway NoetherVim that loads this checkout, with the bundles
 # you name switched on and the tools you name missing from PATH: what a new
 # user without those tools sees, without touching your own config.
+# NoetherVim's own files are read-only in it, as in an installed copy.
 #
 #   tools/sandbox.sh --bundle languages.latex --hide latexmk
 #
@@ -84,7 +85,7 @@ mkdir -p "$config_dir"
 init="$config_dir/init.lua"
 {
 	head -n 1 "$template"
-	printf 'vim.g.noethervim_dev = "%s"\n' "$repo"
+	printf 'vim.g.noethervim_dev = "%s"\nvim.g.noethervim_sandbox = true\n' "$repo"
 	tail -n +2 "$template"
 } > "$init.new"
 for bundle in ${bundles[@]+"${bundles[@]}"}; do
