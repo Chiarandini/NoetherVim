@@ -32,4 +32,21 @@ function M.installing(name)
   return pkg ~= nil and pkg:is_installing()
 end
 
+--- Of several servers that are not there, the ones a bundle or you asked
+--- for. The others are a choice: a project may use biome.
+---@param names string[]
+---@return string[]
+function M.wanted(names)
+  local asked = require("noethervim.util.mason_install").servers
+  local wanted = vim.tbl_filter(function(name) return asked[name] == true end, names)
+  return #wanted > 0 and wanted or names
+end
+
+---@param name string
+---@return boolean
+function M.failed(name)
+  local pkg = package_of(name)
+  return require("noethervim.util.mason_install").failed(pkg and pkg.name or name)
+end
+
 return M

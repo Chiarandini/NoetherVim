@@ -17,6 +17,10 @@ local M = {}
 ---@type table<string, true>
 M.asked = {}
 
+--- The same for the language servers, by the names lspconfig gives them.
+---@type table<string, true>
+M.servers = {}
+
 local notice = require("noethervim.util.notice")
 
 local function say(text, level)
@@ -31,6 +35,9 @@ local announce = assert(vim.uv.new_timer())
 -- A tool that failed is tried again at every start and spoken of once: with
 -- no connection, or no npm, the same message would greet you every time.
 local function failed_before(tool) return notice.seen("install-failed:" .. tool) end
+
+-- In the place of a tool: a first start without a connection.
+local LIST = "Mason's list of tools"
 
 local shown ---@type fun()?
 
@@ -95,9 +102,7 @@ end
 ---@param package_of? fun(name: string): string?  Mason's name for one of `tools`, where they go by another.
 ---  Asked once Mason has its list of packages: a first start has none yet.
 function M.ensure(tools, package_of)
-	if not package_of then
-		for _, tool in ipairs(tools or {}) do M.asked[tool:match("^[^@]+")] = true end
-	end
+	for _, tool in ipairs(tools or {}) do (package_of and M.servers or M.asked)[tool:match("^[^@]+")] = true end
 	if vim.g.noethervim_auto_install == false then return end
 	if not tools or #tools == 0 then return end
 
@@ -130,12 +135,11 @@ function M.ensure(tools, package_of)
 			end
 		end
 		-- The first start without a connection: nothing to look names up in.
-		local list = "Mason's list of tools"
 		if no_list then
-			started(list)
-			ended(list, false)
-		elseif refreshed and failed_before(list) then
-			notice.forget("install-failed:" .. list)
+			started(LIST)
+			ended(LIST, false)
+		elseif refreshed and failed_before(LIST) then
+			notice.forget("install-failed:" .. LIST)
 		end
 		if #unknown > 0 then
 			vim.notify("Mason does not know the language server " .. table.concat(unknown, ", ")
@@ -151,6 +155,13 @@ function M.installing(package)
 	if not ok then return false end
 	local found, pkg = pcall(registry.get_package, package)
 	return found and pkg:is_installing()
+end
+
+--- Whether the last try to install it failed, or nothing could be looked up.
+---@param package string
+---@return boolean
+function M.failed(package)
+	return failed_before(package) or failed_before(LIST)
 end
 
 --- Install what the bundles need before it is first used. A formatter or a

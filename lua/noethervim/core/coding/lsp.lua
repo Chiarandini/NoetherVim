@@ -257,7 +257,10 @@ return {
 				pattern  = "VeryLazy",
 				once     = true,
 				callback = function()
-					if vim.g.noethervim_auto_install == false then return end
+					if vim.g.noethervim_auto_install == false then
+						-- Installs nothing: for the language card to know of.
+						return require("noethervim.util.mason_install").ensure(opts.ensure_installed, function() end)
+					end
 					local plugins = require("lazy.core.config").plugins
 					for _, name in ipairs({ "mason.nvim", "mason-lspconfig.nvim" }) do
 						if not plugins[name] or plugins[name]._.cond == false then return end

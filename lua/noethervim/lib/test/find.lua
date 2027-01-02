@@ -64,6 +64,8 @@ local function pick(client)
   require("nio").run(function()
     local items = M.tests(client, dir, file)
     vim.schedule(function()
+      local why = #items == 0 and require("noethervim.language").ready("test")
+      if why then return say(why, vim.log.levels.WARN) end
       if #items == 0 then return say("No tests found in this project. Press `<Leader>tg` to begin one.") end
       Snacks.picker({
         title = "Tests",

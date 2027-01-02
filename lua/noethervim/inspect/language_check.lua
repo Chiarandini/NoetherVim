@@ -34,6 +34,18 @@ local function bundles(ft, lang)
   return { id = "bundles", state = "ok", text = "", list = list }
 end
 
+--- The line of a tool that is not there.
+---@param id string
+---@param names string[]
+---@param how "installing"|"failed"|"later"?
+---@return noethervim.Check
+local function absent_line(id, names, how)
+  local text = table.concat(names, ", ") .. (how == "installing" and " is being installed (:Mason)"
+    or how == "failed" and " is not installed: the last try failed (:MasonLog says why)"
+    or " is not installed (:Mason)" .. (how == "later" and ". It installs at the next start with a connection" or ""))
+  return { id = id, state = how == "installing" and "waiting" or "missing", text = text }
+end
+
 ---@param buf integer
 ---@param lang noethervim.Language
 ---@return noethervim.Check
@@ -59,12 +71,10 @@ local function server(buf, lang)
   if #absent == 0 then
     return { id = "server", state = "waiting", text = "no language server is running for this file (:checkhealth vim.lsp)" }
   end
+  absent = servers.wanted(absent)
   table.sort(absent)
-  if vim.iter(absent):any(servers.installing) then
-    return { id = "server", state = "waiting", text = table.concat(absent, ", ") .. " is being installed (:Mason)" }
-  end
-  return { id = "server", state = "missing", text = table.concat(absent, ", ") .. " is not installed (:Mason). "
-    .. "It installs at the next start with a connection" }
+  return absent_line("server", absent, vim.iter(absent):any(servers.installing) and "installing"
+    or vim.g.noethervim_auto_install ~= false and (vim.iter(absent):any(servers.failed) and "failed" or "later") or nil)
 end
 
 ---@param buf integer
@@ -81,10 +91,9 @@ local function format(buf)
   if #there > 0 then return { id = "format", state = "ok", text = table.concat(there, ", "), keys = { keys } } end
   if #absent > 0 then
     -- Asking about it loaded the formatter plugin, which installs them.
-    if vim.g.noethervim_auto_install ~= false then
-      return { id = "format", state = "waiting", text = table.concat(absent, ", ") .. " is being installed (:Mason)" }
-    end
-    return { id = "format", state = "missing", text = table.concat(absent, ", ") .. " is not installed (:Mason)" }
+    local mason = require("noethervim.util.mason_install")
+    return absent_line("format", absent, vim.g.noethervim_auto_install ~= false
+      and (vim.iter(absent):any(mason.failed) and not vim.iter(absent):any(mason.installing) and "failed" or "installing") or nil)
   end
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
     if client:supports_method("textDocument/formatting") then

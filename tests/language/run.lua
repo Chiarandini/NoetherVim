@@ -1154,6 +1154,33 @@ do
     if wrong then fail("card: " .. case[1], wrong .. "\n" .. text) end
   end
 end
+-- Java's tests are only looked for where Java is built: neotest asks nobody
+-- else about a directory an adapter takes.
+do
+  local java, tree = require("noethervim.languages.java.project"), tmp .. "/whose"
+  write(tree .. "/python/main.py", "")
+  write(tree .. "/several/app/pom.xml", "")
+  write(tree .. "/hidden/node_modules/x/pom.xml", "")
+  write(tree .. "/hidden/.cache/pom.xml", "")
+  for dir, want in pairs({ python = false, several = true, hidden = false }) do
+    ran = ran + 1
+    if java.below(tree .. "/" .. dir) ~= want then fail("a Java build below " .. dir, tostring(not want)) end
+  end
+end
+-- What became of a tool that is not there.
+do
+  local mason, servers, notice = require("noethervim.util.mason_install"), require("noethervim.inspect.servers"), require("noethervim.util.notice")
+  local asked, seen = mason.servers, notice.seen
+  ran = ran + 4
+  mason.servers = { ts_ls = true }
+  if not vim.deep_equal(servers.wanted({ "biome", "ts_ls" }), { "ts_ls" }) then fail("wanted servers", "a choice is named") end
+  if not vim.deep_equal(servers.wanted({ "zls" }), { "zls" }) then fail("wanted servers", "one of yours is not named") end
+  notice.seen = function(id) return id == "install-failed:ruff" end
+  if not mason.failed("ruff") or mason.failed("gopls") then fail("a failed install", "") end
+  notice.seen = function(id) return id == "install-failed:Mason's list of tools" end
+  if not mason.failed("gopls") then fail("a failed install", "without Mason's list") end
+  mason.servers, notice.seen = asked, seen
+end
 -- An open card keeps asking whether what it shows is ready, and asking for a
 -- debugger begins to install it: so only for what is turned on.
 do

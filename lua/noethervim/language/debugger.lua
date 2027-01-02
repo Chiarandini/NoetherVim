@@ -28,7 +28,7 @@ function M.absent(name, package, program)
     return ("%s not installed: `:MasonInstall %s`"):format(what, package), false
   end
   if not mason.installing(package) then mason.ensure({ package }) end
-  if require("noethervim.util.notice").seen("install-failed:" .. package) then
+  if mason.failed(package) then
     return ("%s not installed: the last try failed (`:MasonLog` says why)."):format(what), false
   end
   return what .. " being installed (`:Mason` shows progress). Try again in a moment.", true

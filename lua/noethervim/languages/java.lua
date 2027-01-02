@@ -20,6 +20,10 @@ function M.ready(kind, ctx)
     return "Java tests need a Maven or Gradle project."
   end
   local client = vim.lsp.get_clients({ name = "jdtls", bufnr = vim.fn.bufnr(ctx.path) })[1]
+  if not client and vim.fn.executable("jdtls") ~= 1 and not require("noethervim.util.mason_install").installing("jdtls") then
+    return ("%s Java needs its language server, jdtls, which is not installed: `:MasonInstall jdtls`"):format(
+      kind == "test" and "Testing" or "Debugging")
+  end
   if not client then
     return ("%s Java needs its language server, which is not running yet. Try again in a moment, or run "
       .. "`:checkhealth noethervim`."):format(kind == "test" and "Testing" or "Debugging"), nil, vim.fn.executable("jdtls") == 1
@@ -36,6 +40,15 @@ function M.ready(kind, ctx)
     end
     return "The Java debugger is being installed (`:Mason` shows progress). Try again in a moment.", nil, true
   end
+end
+
+--- It does not come through nvim-lspconfig, so the card cannot see that it is
+--- not there.
+function M.server()
+  if vim.fn.executable("jdtls") == 1 then return nil end
+  local soon = require("noethervim.util.mason_install").installing("jdtls")
+  return { id = "server", state = soon and "waiting" or "missing",
+    text = soon and "jdtls is being installed (:Mason)" or "jdtls is not installed (:Mason)" }
 end
 
 local function maven(ctx, root, class)
