@@ -38,7 +38,7 @@ end
 ---@param root string?
 ---@return table<string, string>
 function M.deps(root)
-  local pkg = root and require("noethervim.language.node").package(root) or {}
+  local pkg = root and require("noethervim.languages.javascript.node").package(root) or {}
   return vim.tbl_extend("keep", {}, pkg.dependencies or {}, pkg.devDependencies or {})
 end
 
@@ -99,7 +99,7 @@ end
 ---@param plan? noethervim.RunPlan  how the project starts, when that is known
 ---@return string|false|nil why
 local function page(config, ctx, plan)
-  local web, run = require("noethervim.language.node"), require("noethervim.run")
+  local web, run = require("noethervim.languages.javascript.node"), require("noethervim.run")
   local plans = require("noethervim.run.plan")
   local exe = browser()
   if not exe then return "Debugging a page needs Chrome, Edge, Brave or Chromium, and none was found." end
@@ -150,7 +150,7 @@ end
 ---@param ft string
 ---@return table[]
 function M.entries(dap, ft)
-  local web = require("noethervim.language.node")
+  local web = require("noethervim.languages.javascript.node")
   local list = {}
   -- JSX is compiled by the project: Node cannot start such a file.
   if not ft:find("react$") then
@@ -174,12 +174,12 @@ function M.entries(dap, ft)
       end
       -- Vite only serves the files. The program is the page: a breakpoint in
       -- it is never reached in Vite itself.
-      local pkg = require("noethervim.language.node").package(plan.cwd) or {}
+      local pkg = require("noethervim.languages.javascript.node").package(plan.cwd) or {}
       if vim.trim((pkg.scripts or {})[plan.script] or ""):find("^vite%f[%s%z]") and not M.deps(plan.cwd)["@sveltejs/kit"]
         and not vim.trim(pkg.scripts[plan.script]):find("^vite%s+%a+") then
         return page(config, ctx, plan)
       end
-      local pm = require("noethervim.language.node").package_manager(plan.cwd)
+      local pm = require("noethervim.languages.javascript.node").package_manager(plan.cwd)
       config.runtimeExecutable, config.runtimeArgs, config.cwd = pm, { "run", plan.script }, plan.cwd
       if plan.args ~= "" then
         if pm == "npm" then table.insert(config.runtimeArgs, "--") end

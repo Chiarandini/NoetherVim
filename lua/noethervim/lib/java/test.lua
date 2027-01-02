@@ -13,7 +13,7 @@ end
 ---@param path string
 ---@return vim.lsp.Client?
 local function server(path)
-  local workspace = require("noethervim.language.java").workspace(path)
+  local workspace = require("noethervim.languages.java.project").workspace(path)
   for _, client in ipairs(vim.lsp.get_clients({ name = "jdtls" })) do
     if client.config.root_dir == workspace then return client end
   end
@@ -25,7 +25,7 @@ end
 ---@param roots string[]  the modules whose tests run
 ---@return boolean
 local function compiled(path, roots)
-  local nio, java = require("nio"), require("noethervim.language.java")
+  local nio, java = require("nio"), require("noethervim.languages.java.project")
   local client = server(path)
   if not client then return true end -- the plugin starts one, or says why not
   -- After `mvn clean` the server still thinks that it is up to date: only
@@ -67,7 +67,7 @@ end
 ---@param tree table neotest's
 ---@return string[] roots
 local function modules(tree)
-  local java, roots = require("noethervim.language.java"), {}
+  local java, roots = require("noethervim.languages.java.project"), {}
   for _, position in tree:iter() do
     if position.type == "file" then
       local root = java.root(position.path)
@@ -156,7 +156,7 @@ function M.adapter()
   -- directory is in, and from a directory above it finds no test at all.
   adapter.is_test_file = function(path)
     if not vim.endswith(path, ".java") then return false end
-    local root = require("noethervim.language.java").root(path)
+    local root = require("noethervim.languages.java.project").root(path)
     local rel = root and vim.fs.relpath(root, path)
     if not rel or ("/" .. rel):find("/main/", 1, true) then return false end
     local class = vim.fs.basename(path):gsub("%.java$", "")
@@ -169,7 +169,7 @@ function M.adapter()
   local root = adapter.root
   adapter.root = function(dir)
     local found = root(dir)
-    return found and (require("noethervim.language.java").workspace(dir) or found)
+    return found and (require("noethervim.languages.java.project").workspace(dir) or found)
   end
 
   by_module(adapter)

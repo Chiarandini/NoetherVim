@@ -2,8 +2,8 @@
 --- project, how to run a file and the project around it, what has to be in
 --- place, and where to learn it. One file each in lua/noethervim/languages/,
 --- and yours in lua/languages/, read and put together by language/load.lua.
---- Beside this one is what several of those files, and the bundles, need to
---- know of a toolchain: cmake.lua, python.lua, node.lua.
+--- What the bundle of a language needs to know as well is in a directory beside
+--- its file: languages/python/project.lua. No language is described here.
 ---
 --- The run keys, `:NoetherVim language`, `:checkhealth noethervim` and the
 --- pages in docs/languages/ all read these, so that they cannot disagree.

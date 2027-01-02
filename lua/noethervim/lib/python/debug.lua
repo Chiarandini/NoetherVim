@@ -13,7 +13,7 @@ local shared = require("noethervim.lib.shared.debug")
 ---@param ask? boolean  for arguments, this once
 local function this_file(dap, name, ask)
   return shared.entry(dap, { type = "python", name = name, own = true, console = "integratedTerminal" }, function(config, ctx)
-    local python = require("noethervim.language.python")
+    local python = require("noethervim.languages.python.project")
     ---@type { python: noethervim.Python, module?: string, cwd: string, error?: string }
     local how = python.launch(ctx)
     if how.error then return how.error end
@@ -41,7 +41,7 @@ local function the_project(dap)
       return why ~= nil and why or "The project's command is not one the Python debugger can start. \"This file\" debugs the file you are in."
     end
     config.program, config.module, config.cwd = plan.debug.program, plan.debug.module, plan.cwd
-    config.pythonPath = require("noethervim.language.python").find(ctx.path).exe
+    config.pythonPath = require("noethervim.languages.python.project").find(ctx.path).exe
     config.args = vim.list_extend(vim.list_slice(plan.debug.args or {}), shared.args(ctx, plan.takes, plan.cwd) or {})
   end)
 end
@@ -68,7 +68,7 @@ function M.setup()
     if (config.type == "python" or config.type == "debugpy") and config.request == "launch"
       and not config.pythonPath and not config.python then
       config = vim.tbl_extend("force", config, {
-        pythonPath = require("noethervim.language.python").find(vim.api.nvim_buf_get_name(0)).exe })
+        pythonPath = require("noethervim.languages.python.project").find(vim.api.nvim_buf_get_name(0)).exe })
     end
     return config
   end

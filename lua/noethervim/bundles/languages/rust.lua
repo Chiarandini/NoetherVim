@@ -76,9 +76,9 @@ return {
 				vim.api.nvim_create_autocmd("FileType", { pattern = "rust", once = true, callback = function()
 					-- Nothing on PATH at all: the bundle's own notice says it.
 					if vim.fn.executable("rust-analyzer") ~= 1 then return end
-					local rust = require("noethervim.language.rust")
-					rust.analyzer(function(fine)
-						if not fine then vim.notify(require("noethervim.util").shown(rust.ANALYZER), vim.log.levels.WARN) end
+					local analyzer = require("noethervim.languages.rust.analyzer")
+					analyzer.runs(function(fine)
+						if not fine then vim.notify(require("noethervim.util").shown(analyzer.MISSING), vim.log.levels.WARN) end
 					end)
 				end })
 			end,

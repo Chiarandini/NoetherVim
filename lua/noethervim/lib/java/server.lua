@@ -115,7 +115,7 @@ end
 --- then it answers questions about tests and main classes with nothing.
 ---@param config table
 function M.watch(config)
-  local servers = require("noethervim.language.java").servers
+  local servers = require("noethervim.languages.java.project").servers
   local id ---@type integer?
   local on_init = config.on_init
   config.on_init = function(client, ...)
@@ -133,7 +133,7 @@ function M.watch(config)
   -- and would report on a project inside it, which has a server of its own.
   local publish = config.handlers["textDocument/publishDiagnostics"]
   config.handlers["textDocument/publishDiagnostics"] = function(err, result, ...)
-    local owner = result and require("noethervim.language.java").workspace(vim.uri_to_fname(result.uri))
+    local owner = result and require("noethervim.languages.java.project").workspace(vim.uri_to_fname(result.uri))
     if owner and config.root_dir and owner ~= vim.fs.normalize(config.root_dir) and #result.diagnostics > 0 then return end
     return (publish or vim.lsp.handlers["textDocument/publishDiagnostics"])(err, result, ...)
   end

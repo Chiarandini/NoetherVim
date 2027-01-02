@@ -1,7 +1,7 @@
 --- JavaScript and TypeScript: Node for a file, package.json for a project.
 
 local project = require("noethervim.project")
-local js = require("noethervim.language.node")
+local js = require("noethervim.languages.javascript.node")
 local esc = vim.fn.shellescape
 
 ---@type noethervim.LanguageFile

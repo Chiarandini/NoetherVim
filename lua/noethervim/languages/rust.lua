@@ -200,7 +200,7 @@ end
 --- rust-analyzer, which is part of the toolchain and not of Mason.
 function M.server()
   if require("noethervim.language").version({ "rust-analyzer", "--version" }) then return nil end
-  local off_path = require("noethervim.language.rust").off_path()
+  local off_path = require("noethervim.languages.rust.analyzer").off_path()
   if off_path then return { id = "server", state = "missing", text = off_path } end
   return { id = "server", state = "missing", text = "rust-analyzer is not installed", cmd = "rustup component add rust-analyzer" }
 end

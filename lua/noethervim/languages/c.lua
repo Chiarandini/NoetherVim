@@ -1,7 +1,7 @@
 --- C and C++: a project of CMake, Meson or Make, or one file on its own.
 
 local project = require("noethervim.project")
-local cc = require("noethervim.language.c")
+local cc = require("noethervim.languages.c.project")
 local esc = vim.fn.shellescape
 
 ---@type noethervim.LanguageFile

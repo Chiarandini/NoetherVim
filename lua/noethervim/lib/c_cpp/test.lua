@@ -13,7 +13,7 @@ end
 ---@param path string
 ---@return string? build the directory CTest runs in; nil when it has said why not
 local function build(path)
-  local nio, cmake = require("nio"), require("noethervim.language.cmake")
+  local nio, cmake = require("nio"), require("noethervim.languages.c.cmake")
   nio.scheduler()
   if not cmake.root(path) then return nil end
   local configured = nio.control.future()
@@ -107,8 +107,8 @@ end
 function M.adapter()
   local adapter = require("neotest-ctest").setup({
     dap_adapter = "codelldb",
-    is_test_file = function(path) return require("noethervim.language.cmake").uses_framework(path) end,
-    root = function(dir) return require("noethervim.language.cmake").root(dir) end,
+    is_test_file = function(path) return require("noethervim.languages.c.cmake").uses_framework(path) end,
+    root = function(dir) return require("noethervim.languages.c.cmake").root(dir) end,
   })
 
   -- An anchor before an optional node never matches with the current C++
@@ -133,7 +133,7 @@ function M.adapter()
   end
   return require("noethervim.lib.shared.tests").before(adapter, function(args)
     local path = args.tree:data().path
-    local round, root = require("noethervim.lib.shared.tests").round, require("noethervim.language.cmake").root(path)
+    local round, root = require("noethervim.lib.shared.tests").round, require("noethervim.languages.c.cmake").root(path)
     if built and built.round == round and built.root == root then return dir ~= nil end
     dir = build(path)
     built = { round = round, root = root }

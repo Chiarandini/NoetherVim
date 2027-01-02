@@ -4,7 +4,7 @@
 local project = require("noethervim.project")
 local esc = vim.fn.shellescape
 
----@class noethervim.language.meson: noethervim.BuildSystem
+---@class noethervim.languages.c.meson: noethervim.BuildSystem
 local M = { name = "Meson", exe = "meson", link = "https://mesonbuild.com/Getting-meson.html" }
 
 M.MISSING = "This is a Meson project. " .. require("noethervim.language").absent("`meson`", M.link)

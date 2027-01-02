@@ -142,13 +142,13 @@ return {
 			opts.adapters = opts.adapters or {}
 			local adapter = require("neotest-python")({
 				python = function(root) return require("noethervim.lib.python.env").command(root) end,
-				is_test_file = function(path) return require("noethervim.language.python").is_test_file(path) end,
+				is_test_file = function(path) return require("noethervim.languages.python.project").is_test_file(path) end,
 			})
 			-- manage.py says which settings, and the plugin does not go through it.
 			local build_spec = adapter.build_spec
 			adapter.build_spec = function(args)
 				local spec = build_spec(args)
-				local dir, settings = require("noethervim.language.python").django(args.tree:data().path)
+				local dir, settings = require("noethervim.languages.python.project").django(args.tree:data().path)
 				if spec and dir and settings then
 					spec.env = vim.tbl_extend("keep", spec.env or {}, { DJANGO_SETTINGS_MODULE = settings })
 					if type(spec.strategy) == "table" then
@@ -159,7 +159,7 @@ return {
 			end
 			-- In a uv workspace "all the tests" are those of every package.
 			local root = adapter.root
-			adapter.root = function(dir) return require("noethervim.language.python").top(dir) or root(dir) end
+			adapter.root = function(dir) return require("noethervim.languages.python.project").top(dir) or root(dir) end
 			table.insert(opts.adapters, adapter)
 		end,
 	},

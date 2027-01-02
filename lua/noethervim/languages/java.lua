@@ -1,7 +1,7 @@
 --- Java: Maven, Gradle, or one file through the source launcher.
 
 local project = require("noethervim.project")
-local jvm = require("noethervim.language.java")
+local jvm = require("noethervim.languages.java.project")
 local esc = vim.fn.shellescape
 
 ---@type noethervim.LanguageFile

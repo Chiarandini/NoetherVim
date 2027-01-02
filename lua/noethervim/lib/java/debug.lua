@@ -28,14 +28,14 @@ function M.setup()
   dap.providers.configs.jdtls = function(bufnr)
     if vim.bo[bufnr].filetype ~= "java" then return {} end
     local ctx = require("noethervim.run.plan").context(bufnr)
-    local this = ctx and require("noethervim.language.java").class_of(ctx.path, ctx.text())
+    local this = ctx and require("noethervim.languages.java.project").class_of(ctx.path, ctx.text())
     local entries, others = {}, {}
     for _, config in ipairs(discover(bufnr) or {}) do
       if ctx then
         -- A file in no project is a program by itself.
-        local given = ctx.given(require("noethervim.language.java").root(ctx.path) and config.mainClass or ctx.itself)
+        local given = ctx.given(require("noethervim.languages.java.project").root(ctx.path) and config.mainClass or ctx.itself)
         if given ~= "" then config.args = given end
-        config.cwd = require("noethervim.language.java").cwd(ctx.path)
+        config.cwd = require("noethervim.languages.java.project").cwd(ctx.path)
       end
       if ctx and config.mainClass == this then
         config.name = "This program"

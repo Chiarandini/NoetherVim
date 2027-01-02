@@ -2,7 +2,7 @@
 --- file by itself is compiled.
 
 local project = require("noethervim.project")
-local cmake, meson = require("noethervim.language.cmake"), require("noethervim.language.meson")
+local cmake, meson = require("noethervim.languages.c.cmake"), require("noethervim.languages.c.meson")
 local esc = vim.fn.shellescape
 
 local M = {}

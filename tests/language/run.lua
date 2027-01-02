@@ -262,7 +262,7 @@ local cases = {
 
 local run, project, config = require("noethervim.run"), require("noethervim.project"), require("noethervim.config")
 local plans, arguments, output = require("noethervim.run.plan"), require("noethervim.run.arguments"), require("noethervim.run.output")
-local language, python = require("noethervim.language"), require("noethervim.language.python")
+local language, python = require("noethervim.language"), require("noethervim.languages.python.project")
 local kept_args = arguments.of
 vim.uv.os_homedir = function() return tmp .. "/home" end
 vim.o.eventignore = "all" -- only the filetype's name matters, not its plugins
@@ -340,9 +340,9 @@ do
   debug.sethook(function() error("an endless walk upward") end, "", 5e7)
   for _, walk in ipairs({
     function(path) return python.find(path) end,
-    function(path) return require("noethervim.language.node").package_manager(project.dir(path)) end,
-    function(path) return require("noethervim.language.java").workspace(path) end,
-    function(path) return require("noethervim.language.c").root(path) end,
+    function(path) return require("noethervim.languages.javascript.node").package_manager(project.dir(path)) end,
+    function(path) return require("noethervim.languages.java.project").workspace(path) end,
+    function(path) return require("noethervim.languages.c.project").root(path) end,
     function(path) return language.own_root(path, "rust") end,
     function(path) return language.own_root(path, "go") end,
   }) do
@@ -782,7 +782,7 @@ do
   write(tree .. "/settings.gradle", "") write(tree .. "/build.gradle", "") write(tree .. "/gradlew", "")
   write(tree .. "/src/main/java/A.java", "class A {}")
   local java, ns = assert(language.get("java")), vim.api.nvim_create_namespace("unread")
-  local top, buf = require("noethervim.language.java").workspace(tree .. "/src/main/java/A.java"), vim.fn.bufadd(tree)
+  local top, buf = require("noethervim.languages.java.project").workspace(tree .. "/src/main/java/A.java"), vim.fn.bufadd(tree)
   ran = ran + 2
   if java.place(tree .. "/src/main/java/A.java").state ~= "ok" then fail("a build that was read", "not ok") end
   vim.diagnostic.set(ns, buf, { { lnum = 0, col = 0, source = "Java", message = "The supplied phased action failed.\nBUG!" },
@@ -986,7 +986,7 @@ end
 for out, want in pairs({ ['openjdk version "25.0.1" 2025-10-21'] = 25, ['java version "1.8.0_402"'] = 8,
   ['openjdk version "26-ea"'] = 26, ["no such thing"] = false }) do
   ran = ran + 1
-  local got = require("noethervim.language.java").major(out)
+  local got = require("noethervim.languages.java.project").major(out)
   if (got or false) ~= want then fail("java " .. out, tostring(got)) end
 end
 -- A search upward ends at the repository, whether or not it has the marker.
@@ -1221,7 +1221,7 @@ end
 
 -- What a message says of a tool is true now, not when the session began.
 do
-  local web, project = require("noethervim.language.node"), require("noethervim.project")
+  local web, project = require("noethervim.languages.javascript.node"), require("noethervim.project")
   local ctx = { ft = "typescript", path = tmp .. "/now/a.ts", dir = tmp }
   for _, case in ipairs({ { "20.11.1", false }, { "23.5.0", false }, { "24.1.0", true }, { "22.17.0", false }, { "22.18.0", true } }) do
     ran = ran + 1
@@ -1410,7 +1410,7 @@ do
   write(top .. "/a.c", "")
   stub("cmake", "echo x >> " .. top .. "/ran; sleep 0.1; exit 1")
   vim.notify = function() end
-  for _ = 1, 3 do require("noethervim.language.cmake").executables(top .. "/a.c", function(_, _, err) if err then answers = answers + 1 end end) end
+  for _ = 1, 3 do require("noethervim.languages.c.cmake").executables(top .. "/a.c", function(_, _, err) if err then answers = answers + 1 end end) end
   vim.wait(3000, function() return answers == 3 end, 5)
   vim.notify = back
   local runs = #vim.fn.readfile(top .. "/ran")

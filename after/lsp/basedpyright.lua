@@ -6,7 +6,7 @@ return {
 	-- that appears later is told to it by the python bundle.
 	before_init = function(_, config)
 		if not config.root_dir then return end
-		local python = require("noethervim.language.python").find(config.root_dir)
+		local python = require("noethervim.languages.python.project").find(config.root_dir)
 		if not python.env then return end
 		config.settings = config.settings or {}
 		config.settings.python = vim.tbl_extend("keep", config.settings.python or {}, { pythonPath = python.exe })

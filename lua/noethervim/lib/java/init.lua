@@ -1,6 +1,6 @@
 --- The Java that jdtls runs on, and what jdtls needs of it.
 
-local java = require("noethervim.language.java")
+local java = require("noethervim.languages.java.project")
 
 local M = {}
 

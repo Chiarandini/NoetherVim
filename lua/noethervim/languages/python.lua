@@ -1,7 +1,7 @@
 --- Python: run with the project's interpreter, whatever manages it.
 
 local project = require("noethervim.project")
-local py = require("noethervim.language.python")
+local py = require("noethervim.languages.python.project")
 local esc = vim.fn.shellescape
 
 ---@type noethervim.LanguageFile

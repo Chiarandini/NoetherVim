@@ -11,7 +11,7 @@ local M = {}
 ---@param root string
 ---@return boolean
 function M.native(root)
-  local pkg = require("noethervim.language.node").package(root .. "/node_modules/typescript")
+  local pkg = require("noethervim.languages.javascript.node").package(root .. "/node_modules/typescript")
   local major = pkg and tonumber(tostring(pkg.version):match("^(%d+)"))
   return major ~= nil and major >= 7
 end

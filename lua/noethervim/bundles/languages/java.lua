@@ -35,7 +35,7 @@
 ---@return table
 local function jdtls_config(exe)
 	local mason = vim.fs.joinpath(vim.fn.stdpath("data"), "mason")
-	local root = require("noethervim.language.java").workspace(vim.api.nvim_buf_get_name(0)) or vim.fn.getcwd()
+	local root = require("noethervim.languages.java.project").workspace(vim.api.nvim_buf_get_name(0)) or vim.fn.getcwd()
 
 	-- The debug and test jars are loaded by the server, not by nvim-dap, so
 	-- they are passed through `init_options.bundles`. `vim.fn.glob` returns an

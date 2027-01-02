@@ -287,9 +287,15 @@ function M.broken(python)
       or M.MAKE[python.manager] or "python3 -m venv .venv") }
 end
 
+---@class noethervim.PythonLaunch
+---@field python noethervim.Python
+---@field module? string  what `-m` is given, when it is started as a module
+---@field cwd string
+---@field error? string
+
 --- How the file is started, for running it and for debugging it.
 ---@param ctx noethervim.RunContext
----@return { python: noethervim.Python, module?: string, cwd: string, error?: string } how
+---@return noethervim.PythonLaunch how
 function M.launch(ctx)
   local python = ctx.await(function(done) M.find_async(ctx.path, done) end)
   local how = { python = python, cwd = ctx.dir, error = (M.broken(python) or {}).error }
@@ -354,7 +360,7 @@ end
 --- The script that `module` is the program of: `shop = "shop.cli:main"`. Such
 --- a file only defines main(), and running it alone would print nothing.
 ---@param ctx noethervim.RunContext
----@param how { python: noethervim.Python, module?: string }
+---@param how noethervim.PythonLaunch
 ---@return string? program  in the environment
 function M.script_of(ctx, how)
   local root = ctx.root

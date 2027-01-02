@@ -4,7 +4,7 @@
 local project = require("noethervim.project")
 local esc = vim.fn.shellescape
 
----@class noethervim.language.cmake: noethervim.BuildSystem
+---@class noethervim.languages.c.cmake: noethervim.BuildSystem
 local M = { name = "CMake", exe = "cmake", link = "https://cmake.org/download/" }
 
 M.MISSING = "This is a CMake project. " .. require("noethervim.language").absent("`cmake`", M.link)
@@ -252,7 +252,7 @@ function M.project(ctx)
       cmd = cmd .. " && " .. esc(t.path) .. args(ctx, t.name) } }
   end
   if stray then
-    local compile, program, cwd = require("noethervim.language.c").compile(ctx.path, ctx.ft)
+    local compile, program, cwd = require("noethervim.languages.c.project").compile(ctx.path, ctx.ft)
     table.insert(items, 1, { label = vim.fs.basename(ctx.path) .. " on its own (in no target of CMakeLists.txt)",
       plan = { cmd = compile .. " && " .. esc(program) .. args(ctx, ctx.itself), cwd = cwd, build = compile, program = program,
         takes = ctx.itself } })

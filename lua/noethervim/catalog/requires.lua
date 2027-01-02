@@ -96,7 +96,7 @@ function M.warn(list)
     local what = r.label ~= r.value and ('%s (%s)'):format(r.label, r.value) or r.value
     entries[#entries + 1] = ('  %s: %s%s'):format(m.bundle.name, what,
       r.why and (' -- ' .. r.why) or '')
-    local off_path = r.value == 'rust-analyzer' and require('noethervim.language.rust').off_path()
+    local off_path = r.value == 'rust-analyzer' and require('noethervim.languages.rust.analyzer').off_path()
     if off_path or r.install then
       entries[#entries + 1] = '    ' .. (off_path or r.install)
     end

@@ -15,7 +15,7 @@ function M.elsewhere(root)
   for _, name in ipairs({ "compile_commands.json", "build/compile_commands.json", "compile_flags.txt", ".clangd" }) do
     if project.exists(root, name) then return nil end
   end
-  local system = require("noethervim.language.c").system(root)
+  local system = require("noethervim.languages.c.project").system(root)
   local dir = system and system.build_dir and system.build_dir(root)
   return dir and project.exists(dir, "compile_commands.json") and dir or nil
 end
@@ -27,7 +27,7 @@ local function check(buf)
     if d.code == "pp_file_not_found" then missing = true end
   end
   if not missing then return end
-  local project, c = require("noethervim.project"), require("noethervim.language.c")
+  local project, c = require("noethervim.project"), require("noethervim.languages.c.project")
   local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
   -- clangd looks in each directory above the file, and in its build/.
   if project.up(path, { "compile_commands.json", "build/compile_commands.json", "compile_flags.txt", ".clangd" }) then
@@ -103,7 +103,7 @@ end
 ---@param buf integer
 local function configure(buf)
   local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
-  local system, root = require("noethervim.language.c").system(path)
+  local system, root = require("noethervim.languages.c.project").system(path)
   if not system or not root or not system.setup or tried[root] or vim.fn.executable(system.exe) ~= 1 or not M.yours(root) then return end
   tried[root] = true
   local _, ready, command = system.build_dir(root)
@@ -123,7 +123,7 @@ function M.setup()
     -- One server for each project, as each is built in a place of its own.
     root_dir = function(buf, on_dir)
       local path = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
-      local system, root = require("noethervim.language.c").system(path)
+      local system, root = require("noethervim.languages.c.project").system(path)
       on_dir(system and system.setup and root
         or vim.fs.root(buf, vim.lsp.config.clangd.root_markers or { ".git" }))
     end,

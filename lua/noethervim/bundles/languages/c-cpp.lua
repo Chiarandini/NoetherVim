@@ -97,7 +97,7 @@ return {
 			for _, ft in ipairs({ "c", "cpp" }) do
 				dap.configurations[ft] = {
 					native.program(dap, { name = "This program", type = "codelldb" }, function(path)
-						return require("noethervim.language.cmake").undebuggable(path)
+						return require("noethervim.languages.c.cmake").undebuggable(path)
 					end),
 					{
 						name    = "Another program, by its path",
@@ -124,7 +124,7 @@ return {
 	-- CMake project already exposes, so GoogleTest, Catch2 and doctest all
 	-- report through the same path. The adapter finds tests by their C++
 	-- macros; programs registered with `add_test` and no framework run
-	-- through `ctest` itself (language/cmake.lua, `tests`).
+	-- through `ctest` itself (languages/c/cmake.lua, `tests`).
 	--
 	-- The dap strategy launches the test binary directly under codelldb,
 	-- which is the adapter the fragment above registers, so `<Leader>td`
