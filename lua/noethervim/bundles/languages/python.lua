@@ -68,9 +68,11 @@ return {
 	{ "stevearc/conform.nvim",
 		opts = function(_, opts)
 			opts.formatters_by_ft = opts.formatters_by_ft or {}
-			opts.formatters_by_ft.python = function(buf)
+			opts.formatters_by_ft.python = { "ruff_format" }
+			opts.by_project = opts.by_project or {}
+			opts.by_project.python = { list = { "ruff_format" }, pick = function(buf)
 				return require("noethervim.lib.python.format").formatters(buf)
-			end
+			end }
 		end,
 	},
 

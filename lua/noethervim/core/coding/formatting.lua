@@ -59,6 +59,13 @@ return {
 		config = function(_, opts)
 			local tools = opts.mason_install or {}
 			opts.mason_install = nil   -- conform would reject the unknown key
+			-- A bundle whose formatter depends on the project gives the list it
+			-- has otherwise, and a function beside it. The list stays one, which
+			-- you can add to or replace; then yours is used as it is.
+			for ft, rule in pairs(opts.by_project or {}) do
+				if vim.deep_equal(opts.formatters_by_ft[ft], rule.list) then opts.formatters_by_ft[ft] = rule.pick end
+			end
+			opts.by_project = nil
 			require("conform").setup(opts)
 			require("noethervim.util.mason_install").ensure(tools)
 		end,

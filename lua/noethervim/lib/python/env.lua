@@ -97,7 +97,8 @@ end
 
 --- Tell the servers of `buf` which Python its project uses, when that is
 --- not the one they have: an environment made after they started, or one
---- poetry has only now named.
+--- poetry has only now named. A `pythonPath` in your after/lsp/ stays, unless
+--- you pick another with :VenvSelect.
 ---@param buf integer
 local function tell(buf)
   if not vim.api.nvim_buf_is_valid(buf) then return end
@@ -106,7 +107,8 @@ local function tell(buf)
     for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
       if client.name == "basedpyright" or client.name == "pyright" then
         local now = vim.tbl_get(client.settings or {}, "python", "pythonPath")
-        if now ~= python.exe then
+        local yours = vim.tbl_get(vim.lsp.config[client.name] or {}, "settings", "python", "pythonPath")
+        if now ~= python.exe and (not yours or python.source == "picked") then
           client.settings = vim.tbl_deep_extend("force", client.settings or {}, { python = { pythonPath = python.exe } })
           client:notify("workspace/didChangeConfiguration", { settings = client.settings })
         end

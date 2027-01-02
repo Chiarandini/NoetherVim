@@ -51,8 +51,11 @@ return {
 		opts = function(_, opts)
 			local by_ft = opts.formatters_by_ft or {}
 			opts.formatters_by_ft = by_ft
+			opts.by_project = opts.by_project or {}
 			for _, ft in ipairs({ "javascript", "javascriptreact", "typescript", "typescriptreact", "css", "html", "json", "jsonc" }) do
-				by_ft[ft] = require("noethervim.lib.web_dev.format").by_project(by_ft[ft] or { "prettierd" })
+				by_ft[ft] = by_ft[ft] or { "prettierd" }
+				local list = vim.deepcopy(by_ft[ft])
+				opts.by_project[ft] = { list = list, pick = require("noethervim.lib.web_dev.format").by_project(list) }
 			end
 		end,
 	},

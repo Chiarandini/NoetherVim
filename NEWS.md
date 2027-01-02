@@ -65,9 +65,18 @@ read that as `lua/<file>`.
   `<Leader>dD` ask again.
 - **`require("noethervim.run").languages` is gone.** If you put a command of
   yours there, move it to `lua/languages/<filetype>.lua`, with `{file}` where
-  the file goes: `return { file = "luajit {file}" }` in `lua.lua`. For one project
+  the file goes: `return { file = "luajit {file}" }` in `lua.lua`. A language
+  NoetherVim does not have needs `name` and `install` too, and a function is
+  given other arguments; see
+  [the fields](docs/languages/your-own.md#the-fields). For one project
   only, there is `run = { project = { ["~/code/site"] = "make serve" } }` in
-  `lua/config.lua`.
+  `lua/config.lua`. Its `context()` is gone too. `command()` stays, and answers
+  with what the run keys run.
+- **If you run a copy of the `task-runner` or `java` bundle, copy it again.**
+  One made before this version fails when you run a file or open a `.java` file.
+- **`<Leader>rc` and `<Leader>rT` do not read code_runner.nvim's `filetype`.** A
+  command you set there is used by `:RunCode` only; move it to
+  `lua/languages/<filetype>.lua`.
 - **A project's `.venv` wins over the environment active in your shell**, for
   running, tests, debugging and the language server alike. `:VenvSelect` wins
   over both, and is remembered.
@@ -125,7 +134,8 @@ read that as `lua/<file>`.
   server, and `<F5>` can debug the page in a browser.
 - **A run, test or debug key whose bundle is off says so.** Vim used to run the
   rest of the key: `<Leader>rf` replaced a character and `<Leader>dd` deleted
-  the line.
+  the line. A `<Leader>t`, `<Leader>d` or `<Leader>r` you map in `after/plugin/`
+  now waits for a second key; map it in `lua/keymaps.lua` instead.
 - **`<C-y>` in the completion menu takes the first entry when none is
   selected.** It used to type the character above the cursor.
 - **LaTeX documents start from templates with `<localleader>pn`.** Five ship
