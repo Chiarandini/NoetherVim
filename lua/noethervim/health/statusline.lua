@@ -11,7 +11,8 @@ local function statusline()
     h.info("heirline is off: segments still answer noethervim.statusline.text(id) for "
       .. "another statusline; `style` settings do nothing")
   end
-  local known = {}
+  -- The debugger's place, whether or not the LaTeX bundle is on.
+  local known = { ["latex.compile"] = true }
   for _, side in pairs(sl.CORE) do for _, id in ipairs(side) do known[id] = true end end
   for _, id in ipairs(sl.ids()) do known[id] = true end
   local shown, hidden = {}, {}

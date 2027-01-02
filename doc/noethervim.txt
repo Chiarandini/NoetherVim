@@ -1721,7 +1721,7 @@ Enabling a bundle is how you ask for the tools it drives. A language
 bundle names its language server, formatter, linter and debug adapter,
 and NoetherVim fetches through Mason whatever is missing, the same way
 language servers have always arrived. Enabling `languages/rust` together
-with `tools/debug` gets you codelldb; `languages/python` gets you black.
+with `tools/debug` gets you codelldb; `languages/python` gets you ruff.
 
 To decline, set this in your init.lua before `lazy.setup`: >lua
     vim.g.noethervim_auto_install = false
@@ -3721,7 +3721,7 @@ Q: Which filetypes can I format without enabling anything?~
 A: Twelve, out of the box and with no bundle: `lua`, `bib`,
    `javascript`, `javascriptreact`, `typescript`, `typescriptreact`,
    `css`, `html`, `json`, `yaml`, `markdown` and `sh`. A language bundle
-   adds its own: `languages.python` formats Python with black.
+   adds its own: `languages.python` formats Python with ruff.
 
    To change one, or to add a filetype, override conform in
    `lua/plugins/`. `formatters_by_ft` is a table of arrays, so naming a
@@ -3730,7 +3730,7 @@ A: Twelve, out of the box and with no bundle: `lua`, `bib`,
     return {
       { "stevearc/conform.nvim",
         opts = { formatters_by_ft = {
-          python = { "ruff_format" },   -- replaces the bundle's black
+          python = { "black" },         -- replaces the bundle's ruff
           rust   = { "rustfmt" },       -- adds a filetype core does not claim
         } } },
     }
