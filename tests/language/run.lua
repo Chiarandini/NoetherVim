@@ -1135,6 +1135,32 @@ do
     if wrong then fail("card: " .. case[1], wrong .. "\n" .. text) end
   end
 end
+-- An open card keeps asking whether what it shows is ready, and asking for a
+-- debugger begins to install it: so only for what is turned on.
+do
+  local card, check = require("noethervim.inspect.language"), require("noethervim.inspect.language_check")
+  local meta, language = require("noethervim.catalog.meta"), require("noethervim.language")
+  local enabled, ready, file = meta.enabled, language.ready, check.file
+  check.file = function() end
+  for _, case in ipairs({
+    { "nothing on", {}, "" },
+    { "testing on", { ["tools.test"] = true }, "test" },
+    { "both on", { ["tools.test"] = true, ["tools.debug"] = true }, "debug test" },
+  }) do
+    ran = ran + 1
+    local asked = {}
+    meta.enabled = function() return case[2] end
+    language.ready = function(kind) asked[kind] = true end
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_name(buf, tmp .. "/open/card.rs")
+    card.open_card(assert(language.get("rust")), buf)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    local kinds = vim.tbl_keys(asked)
+    table.sort(kinds)
+    if table.concat(kinds, " ") ~= case[3] then fail("an open card asks about: " .. case[1], table.concat(kinds, " ")) end
+  end
+  meta.enabled, language.ready, check.file = enabled, ready, file
+end
 -- The end of a path says what it is; and the key for more is the one you have
 -- hover on.
 do

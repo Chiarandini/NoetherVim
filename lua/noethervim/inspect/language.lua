@@ -471,10 +471,11 @@ local function open(lang, buf)
   -- A server that starts late changes what the card says of itself, and of
   -- what goes through it.
   if buf then
+    local kinds = require("noethervim.inspect.language_check").kinds()
     local function state()
-      local language = require("noethervim.language")
-      return ("%d %s %s"):format(#vim.lsp.get_clients({ bufnr = buf }), tostring((language.ready("test", buf))),
-        tostring((language.ready("debug", buf))))
+      local now = { #vim.lsp.get_clients({ bufnr = buf }) } ---@type (string|integer)[]
+      for _, kind in ipairs(kinds) do now[#now + 1] = tostring((require("noethervim.language").ready(kind, buf))) end
+      return table.concat(now, " ")
     end
     local before = state()
     local function again()

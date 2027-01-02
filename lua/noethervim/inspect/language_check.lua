@@ -156,6 +156,17 @@ local function run(kind, buf, lang, ctx, last, done)
   end)
 end
 
+--- Of testing and debugging, the ones turned on. The others are not to be
+--- asked about: asking for a debugger begins to install it.
+---@return ("test"|"debug")[]
+function M.kinds()
+  local on, companions = require("noethervim.catalog.meta").enabled(), language.companions()
+  return vim.tbl_filter(function(kind)
+    local bundle = vim.tbl_filter(function(key) return key:match("[^.]+$") == kind end, companions)[1]
+    return not bundle or on[bundle]
+  end, { "test", "debug" })
+end
+
 ---@param kind "test"|"debug"
 ---@param buf integer
 ---@return noethervim.Check
@@ -287,11 +298,9 @@ function M.file(buf, lang, update)
       update(checks)
     end)
   end
-  local on = require("noethervim.catalog.meta").enabled()
-  for _, kind in ipairs({ "test", "debug" }) do
-    local bundle = vim.tbl_filter(function(key) return key:match("[^.]+$") == kind end, language.companions())[1]
-    -- Said once, among the bundles.
-    if (not lang.knows or lang.knows[kind]) and (not bundle or on[bundle]) then
+  -- A bundle that is off is said once, among the bundles.
+  for _, kind in ipairs(M.kinds()) do
+    if not lang.knows or lang.knows[kind] then
       local check = ready(kind, buf, lang, ctx, place.outside)
       add(check)
       if kind == "test" and check.state == "ok" then check.buttons = { first_test(lang, ctx) } end
