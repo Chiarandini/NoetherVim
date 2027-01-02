@@ -25,7 +25,8 @@ end
 ---@param name string
 local function guard(name)
   local config = vim.lsp.config[name]
-  local cmd = config and config.cmd
+  if not config then return end
+  local cmd = config.cmd
   if type(cmd) ~= "function" then return end
   local root, markers = config.root_dir, config.root_markers
   vim.lsp.config(name, { root_dir = function(buf, on_dir)

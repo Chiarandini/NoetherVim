@@ -15,7 +15,7 @@ local function imports(text)
   local got = {}
   local env = { require = function() return { setup = function(opts) got = opts.spec end } end }
   setfenv(assert(loadstring(text)), env)()
-  return vim.tbl_map(function(entry) return (entry.import or "?"):gsub("noethervim%.bundles%.", "") end, got)
+  return vim.tbl_map(function(entry) return ((entry.import or "?"):gsub("noethervim%.bundles%.", "")) end, got)
 end
 
 local function case(name, text, keys, want)
@@ -70,7 +70,7 @@ do
   ran = ran + 1
   vim.fn.writefile({ 'require("noethervim.util")', 'require("noethervim.lib.moved")' }, dir .. "/lua/plugins/golang.lua", "a")
   local said, error_ = {}, vim.health.error
-  vim.health.error = function(text) said[#said + 1] = text end
+  vim.health.error = function(text) said[#said + 1] = text end ---@diagnostic disable-line: duplicate-set-field
   for _, name in ipairs({ "start", "ok", "warn", "info" }) do vim.health[name] = function() end end
   require("noethervim.health.bundles").check()
   vim.health.error = error_

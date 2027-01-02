@@ -79,7 +79,8 @@ local function gradle(ctx, root, class)
   local text = project.read(root .. "/build.gradle.kts") or project.read(root .. "/build.gradle") or ""
   -- The class it names, or the only one there is.
   local found = not class and jvm.mains(root) or {}
-  local takes = class or vim.iter(found):find(function(name) return text:find('["\']' .. vim.pesc(name) .. '["\']') ~= nil end)
+  local takes = class or vim.iter(found):find(function(name) ---@cast name string
+      return text:find('["\']' .. vim.pesc(name) .. '["\']') ~= nil end)
     or #found == 1 and found[1] or nil
   local given = ctx.given(takes)
   -- --console=plain: the progress bar would draw over the program's output.

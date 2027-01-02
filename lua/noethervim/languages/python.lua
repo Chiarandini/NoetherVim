@@ -112,7 +112,7 @@ function M.file(ctx)
     end
     if needs_no_pytest(ctx) then
       local top = ctx.root or ctx.dir
-      return { cmd = ("%s -m unittest %s"):format(python, esc(vim.fs.relpath(top, ctx.path))), cwd = top, takes = false }
+      return { cmd = ("%s -m unittest %s"):format(python, esc(vim.fs.relpath(top, ctx.path) --[[@as string]])), cwd = top, takes = false }
     end
   end
   local script = py.script_of(ctx, how)

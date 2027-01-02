@@ -108,6 +108,7 @@ function M.insert_into_spec(text, new_lines)
     depth = depth + (code:sub(close --[[@as integer]], close) == "{" and 1 or -1)
   end
 
+  ---@cast close integer
   local head, tail = text:sub(1, close - 1), text:sub(close)
   local last = code:sub(1, close - 1):find("[^%s][%s]*$") --[[@as integer]]
   if not code:sub(last, last):find("[,;{]") then head = head:sub(1, last) .. "," .. head:sub(last + 1) end

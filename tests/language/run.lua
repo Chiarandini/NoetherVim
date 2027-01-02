@@ -384,12 +384,12 @@ do
     { "typescript", "a.ts", 6, "ReferenceError: x is not defined", { "file://" .. real .. "/a.ts:6", "  x()", "  ^", "", "ReferenceError: x is not defined",
       "    at file://" .. real .. "/a.ts:6:3", "    at node:internal/main:1:1" } },
   }) do
-    local ft, file, lnum, text, lines = unpack(case)
+    local ft, file, lnum, text, lines = case[1] --[[@as string]], case[2], case[3], case[4], case[5] --[[@as string[] ]]
     ran = ran + 1
     local items, first = output.errors(lines, ft, tree, tree)
     local item = first and items[first]
-    local at = item and vim.fs.relpath(real, vim.uv.fs_realpath(vim.api.nvim_buf_get_name(item.bufnr)))
-    if at ~= file or item.lnum ~= lnum or item.text ~= text then
+    local at = item and vim.fs.relpath(real --[[@as string]], vim.uv.fs_realpath(vim.api.nvim_buf_get_name(item.bufnr)) --[[@as string]])
+    if not item or at ~= file or item.lnum ~= lnum or item.text ~= text then
       fail("errors " .. ft .. " " .. lnum, vim.inspect({ at = at, item = item }))
     end
   end
@@ -543,7 +543,7 @@ do
     ran = ran + 1
     if not ok then fail("over ours, " .. name, vim.inspect(got)) end
   end
-  local ours = language.get("go")
+  local ours = assert(language.get("go"))
   own = { go = { tests = "gotestsum", learn = { { "Mine", "l" } }, place = function() return nil end } }
   local lang = assert(language.get("go"))
   check("the rest stays", lang.name == "Go" and lang.errors == ours.errors and lang.debugger == ours.debugger, lang)
@@ -1127,7 +1127,7 @@ do
   }) do
     ran = ran + 1
     table.insert(case[2], 1, { id = "toolchain", state = "ok", text = "Go 1" })
-    local lines = vim.tbl_map(function(l) return l.text end, card.render(case[2], go, vim.api.nvim_get_current_buf(), function() end))
+    local lines = vim.tbl_map(function(l) return l.text end, card.render(case[2], assert(go), vim.api.nvim_get_current_buf(), function() end))
     local text, wrong = table.concat(lines, "\n"), nil
     if not lines[2]:find(case[3], 1, true) then wrong = "begins with " .. lines[2] end
     for _, no in ipairs(case[4]) do if text:find(no, 1, true) then wrong = "says " .. no end end
@@ -1329,7 +1329,7 @@ do
   look()
   local first = busy.start("one")
   look()
-  local says = "two"
+  local says = "two" ---@type string?
   local second = busy.start(function() return says end)
   look()
   says = nil

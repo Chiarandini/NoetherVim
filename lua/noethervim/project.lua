@@ -76,13 +76,14 @@ end
 ---@param markers string[]
 ---@return fun(): string? dir, string? marker
 function M.climb(path, markers)
-  local last, dir = M.boundary(path), M.dir(path) ---@type fun(dir: string): boolean, string?
+  local last = M.boundary(path)
+  local dir = M.dir(path) ---@type string?
   return function()
     while dir do
-      local at = dir
+      local at = dir ---@type string
       dir = not last(at) and vim.fs.dirname(at) or nil
       for _, name in ipairs(markers) do
-        if M.exists(at, name) then return at, name end
+        if M.exists(at, name) then return at, name end ---@diagnostic disable-line: redundant-return-value
       end
     end
   end
@@ -155,7 +156,7 @@ function M.find(dir, names)
   for _, name in ipairs(names) do wanted[name] = true end
   for path, kind in vim.fs.dir(dir, { depth = 8, skip = function(d)
     local name = vim.fs.basename(d)
-    if SKIP[name] or name:sub(1, 1) == "." then return false end
+    return not SKIP[name] and name:sub(1, 1) ~= "."
   end }) do
     if kind == "file" and wanted[vim.fs.basename(path)] then return vim.fs.normalize(dir .. "/" .. path) end
   end
