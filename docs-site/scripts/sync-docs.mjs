@@ -132,6 +132,9 @@ const LINKS = [
   [/\]\((?:docs\/)?user-config-examples\.md\)/g, '](/noethervim/guides/recipes/)'],
   [/\]\((?:docs\/|\.\.\/)?languages\/(?:README\.md)?\)/g, '](/noethervim/languages/)'],
   [/\]\((?:(?:docs\/|\.\.\/)?languages\/)?(python|rust|go|c-cpp|java|web|your-own)\.md\)/g, '](/noethervim/languages/$1/)'],
+  // The pages in docs/languages/ point at a part of their index, and at the code.
+  [/\]\(README\.md(#[a-z0-9-]*)\)/g, '](/noethervim/languages/$1)'],
+  [/\]\(\.\.\/\.\.\/(lua\/[a-z0-9_\/.]+)\)/g, '](https://github.com/Chiarandini/NoetherVim/blob/main/$1)'],
   [/\]\(\.\.\/onboarding\/mathematicians\.md\)/g, '](/noethervim/start/mathematicians/)'],
   [/\]\(NEWS\.md\)/g, '](https://github.com/Chiarandini/NoetherVim/blob/main/NEWS.md)'],
   [/\]\(`?docs\/bundles\.md`?(#[a-z-]*)?\)/g, '](/noethervim/guides/bundles/)'],
