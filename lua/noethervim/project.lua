@@ -66,28 +66,12 @@ function M.dir(path)
   return stat and stat.type == "directory" and path or vim.fs.dirname(path)
 end
 
---- The nearest directory at or above `path` holding one of `markers`.
----@param path string
----@param markers string[]
----@return string? dir, string? marker
-function M.up(path, markers)
-  local dir = M.dir(path)
-  while dir do
-    for _, name in ipairs(markers) do
-      if uv.fs_stat(dir .. "/" .. name) then return dir, name end
-    end
-    local parent = vim.fs.dirname(dir)
-    if parent == dir then return nil end
-    dir = parent
-  end
-end
-
 --- Where a search upward for something the project owns has to stop: the
 --- repository's root, or below the home directory.
 ---@param path string
 ---@return fun(dir: string): boolean last
 local function boundary(path)
-  local repo = M.up(path, { ".git" })
+  local repo = vim.fs.root(M.dir(path), ".git")
   local home = vim.fs.normalize(uv.os_homedir() or "/")
   return function(dir)
     return dir == repo or dir == home or vim.fs.dirname(dir) == home or vim.fs.dirname(dir) == dir
@@ -98,7 +82,7 @@ end
 --- first, as far as what is above can belong to the same project.
 ---@param path string
 ---@param markers string[]
----@return fun(): string? dir
+---@return fun(): string? dir, string? marker
 function M.climb(path, markers)
   local last, dir = boundary(path), M.dir(path) ---@type fun(dir: string): boolean, string?
   return function()
@@ -106,11 +90,19 @@ function M.climb(path, markers)
       local at = dir
       dir = not last(at) and vim.fs.dirname(at) or nil
       for _, name in ipairs(markers) do
-        if M.exists(at, name) then return at end
+        if M.exists(at, name) then return at, name end
       end
     end
   end
 end
+
+--- The nearest directory at or above `path` holding one of `markers`, in the
+--- same repository: a package.json in your home directory is not what every
+--- project below it belongs to.
+---@param path string
+---@param markers string[]
+---@return string? dir, string? marker
+function M.up(path, markers) return M.climb(path, markers)() end
 
 --- Whether a file is a library's, by where the package managers put them.
 ---@param path string
