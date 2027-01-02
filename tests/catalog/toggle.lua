@@ -52,5 +52,20 @@ do
     print("FAIL init.lua.example: " .. tostring(changed) .. " lines")
   end
 end
+-- A copy of a bundle in your files counts as the bundle.
+do
+  ran = ran + 1
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir .. "/lua/plugins", "p")
+  vim.fn.writefile({ "---@bundle go", "---@desc mine", "return {}" }, dir .. "/lua/plugins/golang.lua")
+  vim.fn.writefile({ "return {}" }, dir .. "/lua/plugins/other.lua")
+  vim.opt.rtp:prepend(dir)
+  package.loaded["lazy.core.config"] = { spec = { modules = { "noethervim.bundles.tools.test", "plugins.golang", "plugins.other" } } }
+  local got = require("noethervim.catalog.meta").enabled()
+  if not vim.deep_equal(got, { ["tools.test"] = true, ["languages.go"] = true }) then
+    failed = failed + 1
+    print("FAIL a copied bundle: " .. vim.inspect(got))
+  end
+end
 print(("%d checks, %d failing"):format(ran, failed))
 vim.cmd(failed > 0 and "cquit 1" or "quitall!")

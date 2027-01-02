@@ -224,7 +224,31 @@ function M.dir()
   return init and vim.fs.joinpath(vim.fn.fnamemodify(init, ':h'), 'bundles') or nil
 end
 
---- The bundles that are on, as a set of `<category>.<name>`.
+--- The bundle a file of your own stands in for: a copy of ours, which still
+--- opens with its `---@bundle` line.
+---@type table<string, string|false>
+local copies = {}
+local function copy_of(mod)
+  if copies[mod] ~= nil then return copies[mod] end
+  copies[mod] = false
+  local base = 'lua/' .. mod:gsub('%.', '/')
+  local path = vim.api.nvim_get_runtime_file(base .. '.lua', false)[1]
+    or vim.api.nvim_get_runtime_file(base .. '/init.lua', false)[1]
+  local dir = path and M.dir()
+  local ok, lines = pcall(vim.fn.readfile, dir and path or '', '', 5)
+  for _, line in ipairs(ok and lines or {}) do
+    local name = line:match('^%-%-%-@bundle%s+([%w_-]+)')
+    for _, category in ipairs(name and M.CATEGORIES or {}) do
+      if vim.uv.fs_stat(vim.fs.joinpath(dir, category.key, name .. '.lua')) then
+        copies[mod] = category.key .. '.' .. name
+      end
+    end
+  end
+  return copies[mod]
+end
+
+--- The bundles that are on, as a set of `<category>.<name>`: the imported
+--- ones, and those you run a copy of.
 --- lazy.core.config.spec.modules is the authoritative list of what was
 --- imported during lazy.setup(). Per-plugin spec._.module / spec._.imported
 --- do not exist; reading them returns nil for every plugin.
@@ -233,7 +257,7 @@ function M.enabled()
   local set = {}
   local ok, lazy_cfg = pcall(require, 'lazy.core.config')
   for _, mod in ipairs(ok and lazy_cfg.spec and lazy_cfg.spec.modules or {}) do
-    local key = mod:match('^noethervim%.bundles%.(.+)$')
+    local key = mod:match('^noethervim%.bundles%.(.+)$') or not mod:find('^noethervim%.') and copy_of(mod)
     if key then set[key] = true end
   end
   return set
