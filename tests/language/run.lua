@@ -248,7 +248,7 @@ local cases = {
 
   -- The rest, and yours
   { "lua", { ["a.lua"] = "" }, "a.lua", file = { "'lua' '@/a.lua'", "@" }, project = "!how to run a lua project" },
-  { "no interpreter", { ["a.rb"] = "" }, "a.rb", file = "!`ruby` is not installed" },
+  { "no interpreter", { ["a.R"] = "" }, "a.R", file = "!`Rscript` is not installed" },
   { "unknown", { ["a.txt"] = "" }, "a.txt", file = "!does not know how to run text" },
   { "yours by filetype", { ["a.py"] = "" }, "a.py", run = { file = { python = "python3 -X dev" } }, args = "x", file = { "python3 -X dev '@/a.py' x", "@" } },
   { "yours by directory", { ["a.py"] = "" }, "a.py", run = { project = { ["@"] = "make serve", python = "no" } }, project = { "make serve", "@" } },
@@ -258,10 +258,7 @@ local cases = {
 local run, project, config = require("noethervim.run"), require("noethervim.project"), require("noethervim.config")
 local kept_args = run.args
 vim.uv.os_homedir = function() return tmp .. "/home" end
--- The stubs resolve through PATH; /usr/bin has a real ruby on macOS.
 vim.o.eventignore = "all" -- only the filetype's name matters, not its plugins
-local executable = vim.fn.executable
-vim.fn.executable = function(bin) return bin == "ruby" and 0 or executable(bin) end
 local user = {}
 config.get = function() return { run = user } end
 
@@ -391,7 +388,10 @@ do
   local user_language = require("noethervim.language.user")
   local zig = assert(loadfile(root .. "/templates/languages/zig.example.lua"))()
   stub("zig", "echo 0.17.1")
-  write(tree .. "/shop/build.zig", "")
+  write(tree .. "/shop/build.zig", 'const exe = b.addExecutable(.{\n  .name = "my_shop",\n});')
+  write(tree .. "/parts/build.zig", 'const lib = b.addLibrary(.{ .name = "parts" });')
+  write(tree .. "/parts/run.sh", "")
+  vim.uv.fs_chmod(tree .. "/parts/run.sh", 493)
   write(tree .. "/shop/src/main.zig", "")
   write(tree .. "/a.zig", "")
   own = { zig = zig, toy = { name = "Toy", install = { exe = "toy", link = "l" }, file = "toy {file}" } }
@@ -411,8 +411,9 @@ do
     { "a.zig", "zig", "file", "zig build-exe '@/a.zig' -femit-bin='CACHE/a' && 'CACHE/a' -v", "CACHE/a", "-v" },
     { "a.zig", "zig", "project", "No Zig project here (looked for build.zig)." },
     { "a.zig", "zig", "tests", "zig test '@/a.zig'" },
-    { "shop/src/main.zig", "zig", "file", "zig build run -- ", "@/shop/zig-out/bin/shop" },
-    { "shop/src/main.zig", "zig", "project", "zig build run -- -v", "@/shop/zig-out/bin/shop", "-v" },
+    { "shop/src/main.zig", "zig", "file", "zig build run -- ", "@/shop/zig-out/bin/my_shop" },
+    { "shop/src/main.zig", "zig", "project", "zig build run -- -v", "@/shop/zig-out/bin/my_shop", "-v" },
+    { "parts/src/root.zig", "zig", "project", "zig build" },
     { "shop/src/main.zig", "zig", "tests", "zig build test" },
   }) do
     ran = ran + 1
@@ -434,7 +435,9 @@ do
   vim.notify = function(text) said[#said + 1] = text end
   for i, case in ipairs({ { {}, "`name` is missing" }, { false, "return a table" }, { { name = "X" }, "`exe` and `link`" },
     { { name = "X", runs = "x" }, "no `runs`" }, { { name = "X", file = 3 }, "`file` has to be a string or a table or a function" },
-    { { name = "X", install = zig.install, debugger = "gdb" }, "codelldb" } }) do
+    { { name = "X", install = zig.install, debugger = "gdb" }, "codelldb" },
+    { { name = "X", install = zig.install, root = { 3 } }, "`root`" },
+    { { name = "X", install = zig.install, errors = "%q" }, "`errors` is not an 'errorformat': E376" } }) do
     ran = ran + 1
     own["bad" .. i] = case[1]
     if language.get("bad" .. i) or not (said[#said] or ""):find(case[2], 1, true) then fail("own language, wrong " .. i, tostring(said[#said])) end
@@ -442,6 +445,37 @@ do
   own.oops = { name = "Oops", install = zig.install, file = function() error("mine") end }
   ran = ran + 2
   if not (ask("a.zig", "oops", "file").error or ""):find("lua/languages/oops.lua, `file`.*mine") then fail("own language", "an error in it") end
+  -- What a function of yours gives, and what it gets wrong.
+  local function gives(ft, kind, value, want, lang)
+    ran = ran + 1
+    own[ft] = vim.tbl_extend("force", { name = ft, install = zig.install, root = { "build.zig" }, [kind] = value }, lang or {})
+    local plan, plain = ask("parts/src/root.zig", ft, kind)
+    local got = plan and plain(plan.cmd and plan.cmd .. " in " .. plan.cwd or plan.error) or "nothing"
+    if got ~= want then fail("own language, gives " .. ft, got) end
+  end
+  gives("seven", "file", function() return 7 end, "lua/languages/seven.lua, `file`: it gave a number, not a command or a table")
+  gives("place", "project", { cmd = "zig", cwd = 12 }, "lua/languages/place.lua, `project`: `cwd` has to be a string")
+  gives("below", "project", { cmd = "zig", cwd = "src" }, "zig in @/parts/src")
+  gives("noprog", "project", "{program}", "lua/languages/noprog.lua, `project`: `{program}` needs `program`, or `build` in `file`")
+  gives("silent", "project", nil, "lua/languages/silent.lua does not say how to run this project.")
+  gives("beside", "project", "./run.sh", "./run.sh in @/parts")
+  gives("env", "project", "A=1 B='x y' ./run.sh", "A=1 B='x y' ./run.sh in @/parts")
+  gives("gone", "project", "A=1 nowhere", "`nowhere` is not installed, or not on your PATH. gone: " .. zig.install.link)
+  gives("shellown", "project", ". ./run.sh", ". ./run.sh in @/parts")
+  -- A file with an interpreter runs, where only the tests are described.
+  gives("lua", "file", nil, "'lua' '@/parts/src/root.zig' in @/parts/src", { tests = "busted" })
+  for i, root_of in ipairs({ function() error("mine") end, function() return 3 end }) do
+    ran = ran + 1
+    own["root" .. i] = { name = "R", install = zig.install, root = root_of, file = "zig" }
+    local before = #said
+    local plan = ask("a.zig", "root" .. i, "file")
+    if plan.cmd ~= "zig" or #said ~= before + 1 or not said[#said]:find("`root`", 1, true) then
+      fail("own language, a wrong root " .. i, vim.inspect({ plan, said[#said] }))
+    end
+  end
+  own.sameness = { name = "Go", install = zig.install }
+  ran = ran + 1
+  if language.all().Go ~= language.get("go") or not language.all()["Go (sameness)"] then fail("own language", "a name taken") end
   -- The card offers what it says, and nothing it does not.
   own.toy.start = nil
   local ok, checks = pcall(function()
@@ -456,6 +490,64 @@ do
   if not ok or ids:find("tests") or ids:find("debug") or not ids:find("run") then fail("own language, card", ids) end
   vim.notify, run.args, config.language, config.languages = notify, mocked, get, list
   user_language.forget()
+end
+-- What a file that returns nothing is: not no file.
+do
+  local dir, user_dir = tmp .. "/returns", config.user_dir
+  config.user_dir = function() return dir end
+  write(dir .. "/lua/languages/empty.lua", "local x = 1")
+  ran = ran + 2
+  if config.language("empty") ~= false then fail("a language file", "that returns nothing") end
+  if config.language("none") ~= nil then fail("a language file", "that is not there") end
+  config.user_dir = user_dir
+end
+-- A file above the repository is another project's.
+do
+  local tree = tmp .. "/above"
+  for name, text in pairs({ ["package.json"] = "{}", ["pyproject.toml"] = "", ["Cargo.toml"] = "", ["go.mod"] = "module x",
+    ["pom.xml"] = "", Makefile = "", ["repo/.git/HEAD"] = "", ["repo/src/a.txt"] = "" }) do write(tree .. "/" .. name, text) end
+  for _, name in ipairs({ "web", "python", "rust", "go", "java", "c" }) do
+    ran = ran + 2
+    local root_of = require("noethervim.language." .. name).root
+    if name ~= "java" and root_of(tree .. "/repo/src/a.txt") then fail("above the repository", name) end
+    if root_of(tree .. "/a.txt") ~= tree then fail("beside the marker", name) end
+  end
+  ran = ran + 1
+  if project.python(tree .. "/repo/src/a.txt").root then fail("above the repository", "the Python of it") end
+end
+-- What only a terminal reads is not part of a line.
+do
+  ran = ran + 1
+  local got = run.plain("\27]9;4;1;50\27\\\27]0;t\7\27M\27[1ma.zig:4:16: \27[31merror:\27[0m x\r")
+  if got ~= "a.zig:4:16: error: x" then fail("plain", got) end
+end
+-- What <F5> builds: what yours says, or what NoetherVim would.
+do
+  local tree = tmp .. "/debugged"
+  write(tree .. "/a.c", "int main() {}")
+  vim.cmd.edit(tree .. "/a.c")
+  vim.bo.filetype = "c"
+  local shared = require("noethervim.lib.shared.debug")
+  for _, case in ipairs({ { "tcc -run", "^cc %-g" }, { function() return { cmd = "x", build = "mine", program = "p" } end, "^mine$" } }) do
+    ran = ran + 1
+    user = { file = { c = case[1] } }
+    local plan, why
+    coroutine.wrap(function() plan, why = shared.plan(assert(run.context(0)), "build") end)()
+    if not plan or not plan.build:find(case[2]) then fail("debugging with a command of yours", vim.inspect(plan or why)) end
+  end
+  -- And the card shows yours.
+  ran = ran + 1
+  if (run.yours("file", assert(run.context(0))) or {}).build ~= "mine" then fail("yours", "the plan") end
+  user = {}
+  -- A build that failed is read the way the language says.
+  write(tree .. "/b.rs", "")
+  shared.show_errors({ code = 1, signal = 0, stdout = "", stderr = "\27[1merror[E0425]: cannot find value\27[0m\n --> b.rs:4:20\n  |" }, tree, nil, "rust")
+  ran = ran + 1
+  local item = vim.iter(vim.fn.getqflist()):find(function(i) return i.valid == 1 end)
+  if not item or item.lnum ~= 4 or vim.fs.basename(vim.api.nvim_buf_get_name(item.bufnr)) ~= "b.rs" then
+    fail("the errors of a build", vim.inspect(vim.fn.getqflist()))
+  end
+  vim.cmd("cclose")
 end
 -- The name of one Vitest test.
 do

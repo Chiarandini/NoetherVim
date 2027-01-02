@@ -29,6 +29,11 @@ end
 local INTERPRETERS = { lua = "lua", ruby = "ruby", julia = "julia", perl = "perl", php = "php", r = "Rscript",
   sh = "sh", bash = "bash", zsh = "zsh" }
 
+--- Whether a file of this type is run by naming its interpreter.
+---@param ft string
+---@return boolean
+function M.interpreted(ft) return INTERPRETERS[ft] ~= nil end
+
 --- Every filetype with an answer of NoetherVim's or yours.
 ---@return string[]
 function M.filetypes()
@@ -207,9 +212,26 @@ end
 --- Why nothing can start, when the program a command begins with is not
 --- there: a line in a terminal saying "command not found" does not say
 --- where it comes from.
-local function missing_tool(cmd, lang)
-  local bin = cmd:match("^'([^']+)'") or cmd:match("^(%S+)")
-  if vim.fn.executable(bin) == 1 then return nil end
+---@param cmd string
+---@param lang? noethervim.Language
+---@param cwd string
+---@return string?
+local function missing_tool(cmd, lang, cwd)
+  -- `NAME=value program`
+  local left = cmd
+  while left:find("^[%a_][%w_]*=") do
+    local rest = left:match("^[%w_]+='[^']*'%s+(.*)") or left:match('^[%w_]+="[^"]*"%s+(.*)') or left:match("^[%w_]+=[^%s'\"]*%s+(.*)")
+    if not rest then return nil end
+    left = rest
+  end
+  local bin = left:match("^'([^']+)'") or left:match("^([%w_./+-]+)%f[%s%z]")
+  -- Anything else is the shell's to read: a variable, a `~`, a bracket.
+  if not bin or vim.fn.executable(bin) == 1 then return nil end
+  -- `./run.sh` is beside the project, and `source` is the shell's own.
+  local ok, r = pcall(function()
+    return vim.system({ "sh", "-c", 'command -v "$1"', "sh", bin }, { cwd = cwd }):wait(2000)
+  end)
+  if ok and r.code == 0 then return nil end
   if lang and lang.install and lang.install.exe == bin then
     return require("noethervim.language").absent(lang.install.text, lang.install.link)
   end
@@ -237,12 +259,22 @@ function M.context(buf)
     end }
 end
 
+--- The plan of a command of yours, when lua/config.lua has one here.
+---@param kind noethervim.RunKind
+---@param ctx noethervim.RunContext
+---@return noethervim.RunPlan?
+function M.yours(kind, ctx)
+  local value, root = yours(kind, ctx)
+  return value and your_plan(value, kind, ctx, root) or nil
+end
+
 --- What running `kind` means for the buffer. `done` gets a plan with either
 --- `cmd` and `cwd`, or `error`, or `choose`. It may be called at once.
 ---@param kind noethervim.RunKind
 ---@param buf? integer
 ---@param done fun(plan: noethervim.RunPlan)
-function M.resolve(kind, buf, done)
+---@param ours? boolean  what NoetherVim would run, whatever lua/config.lua says
+function M.resolve(kind, buf, done, ours)
   local ctx, err = M.context(buf)
   if not ctx then return done({ error = err }) end
   local ft, path = ctx.ft, ctx.path
@@ -251,7 +283,7 @@ function M.resolve(kind, buf, done)
     if plan.cmd then
       plan.cwd = plan.cwd or ctx.dir
       if not checked then
-        plan.error = missing_tool(plan.cmd, require("noethervim.language").get(ft))
+        plan.error = missing_tool(plan.cmd, require("noethervim.language").get(ft), plan.cwd)
         if plan.error then plan.cmd = nil end
       end
     end
@@ -259,11 +291,8 @@ function M.resolve(kind, buf, done)
     done(plan)
   end
 
-  local value, root = yours(kind, ctx)
-  if value then
-    local plan = your_plan(value, kind, ctx, root)
-    if plan then return finish(plan, true) end
-  end
+  local own = not ours and M.yours(kind, ctx)
+  if own then return finish(own, true) end
 
   local lang = require("noethervim.language").get(ft)
   if lang and lang[kind] then return lang[kind](ctx, finish) end
@@ -320,6 +349,14 @@ end
 
 -- ── What went wrong ──────────────────────────────────────────────────
 
+--- What a program printed, without what only a terminal reads: colors, and
+--- the progress some report to it.
+---@param line string
+---@return string
+function M.plain(line)
+  return (line:gsub("\27%][^\7\27]*[\7\27]\\?", ""):gsub("\27%[[%d;?]*%a", ""):gsub("\27[^%[%]]", ""):gsub("\r", ""))
+end
+
 --- The places a failed run names, as quickfix items, and the one to go to.
 ---@param lines string[]  what it printed
 ---@param ft string
@@ -329,7 +366,7 @@ end
 function M.errors(lines, ft, cwd, root)
   local lang = require("noethervim.language").get(ft)
   if not (lang and lang.errors) then return {} end
-  lines = vim.tbl_map(function(line) return (line:gsub("\27%[[%d;?]*%a", ""):gsub("\r", "")) end, lines)
+  lines = vim.tbl_map(M.plain, lines)
   local back = vim.fn.chdir(cwd)
   local found = vim.fn.getqflist({ lines = lines, efm = lang.errors }).items or {}
   if back ~= "" then vim.fn.chdir(back) end
@@ -373,7 +410,7 @@ M.served = {}
 function M.address_in(lines)
   for _, line in ipairs(lines) do
     -- Vite prints the port in bold.
-    local plain = line:gsub("\27%[[%d;]*m", "")
+    local plain = M.plain(line)
     local url = plain:match("https?://localhost:%d+") or plain:match("https?://127%.0%.0%.1:%d+")
     if url then return url end
   end

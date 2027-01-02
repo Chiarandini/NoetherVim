@@ -10,7 +10,8 @@ local M = {}
 ---@param out vim.SystemCompleted
 ---@param cwd string
 ---@param title? string
-function M.show_errors(out, cwd, title)
+---@param ft? string  the language, for the way its compiler names a place
+function M.show_errors(out, cwd, title, ft)
   title = title or "Build for debugging"
   local items = {}
   -- Cargo's are JSON, a compiler message to a line.
@@ -28,8 +29,11 @@ function M.show_errors(out, cwd, title)
     vim.fn.setqflist({}, " ", { title = title, items = items })
   else
     local back = vim.fn.chdir(cwd)
-    vim.fn.setqflist({}, " ", { title = title, efm = vim.go.errorformat,
-      lines = vim.split(vim.trim((out.stdout or "") .. "\n" .. (out.stderr or "")), "\n") })
+    local lang = ft and require("noethervim.language").get(ft)
+    vim.fn.setqflist({}, " ", { title = title,
+      efm = (lang and lang.errors and lang.errors .. "," or "") .. vim.go.errorformat,
+      lines = vim.tbl_map(require("noethervim.run").plain,
+        vim.split(vim.trim((out.stdout or "") .. "\n" .. (out.stderr or "")), "\n")) })
     if back ~= "" then vim.fn.chdir(back) end
   end
   vim.cmd("botright copen | wincmd p")
@@ -102,7 +106,9 @@ end
 
 --- What to debug for the current file, from a coroutine: the program
 --- <Leader>rf runs, or for a file that is part of none, like a library's, the
---- project's. `field` is what such a plan has, `build` or `program`.
+--- project's. `field` is what such a plan has, `build` or `program`. A command
+--- of yours that does not say how to build is for running only, and what
+--- NoetherVim would build is debugged.
 ---@param ctx noethervim.RunContext
 ---@param field "build"|"program"
 ---@return noethervim.RunPlan? plan, string|false|nil why  false when the reader picked nothing
@@ -111,6 +117,9 @@ function M.plan(ctx, field)
   local first ---@type string?
   for _, kind in ipairs({ "file", "project" }) do
     local plan = run.chosen(ctx, run.await(function(done) run.resolve(kind, 0, done) end))
+    if plan and not plan[field] and run.yours(kind, ctx) then
+      plan = run.chosen(ctx, run.await(function(done) run.resolve(kind, 0, done, true) end))
+    end
     if not plan then return nil, false end
     if plan[field] then return plan end
     first = first or plan.error
@@ -136,7 +145,7 @@ function M.program(dap, base, check)
     end) ---@type vim.SystemCompleted
     built()
     if out.code ~= 0 then
-      M.show_errors(out, plan.cwd --[[@as string]])
+      M.show_errors(out, plan.cwd --[[@as string]], nil, ctx.ft)
       return "Build failed. Press `]q` / `[q` to navigate errors."
     end
     local program, err = plan.program, nil

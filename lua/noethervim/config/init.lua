@@ -88,7 +88,9 @@ function M.language(ft)
   if not chunk then return nil, tostring(why) end
   local ok, value = pcall(chunk)
   if not ok then return nil, tostring(value) end
-  return value == nil and false or value
+  -- Not nil, which says there is no file.
+  if value == nil then return false end
+  return value
 end
 
 --- The filetypes you describe a language for.

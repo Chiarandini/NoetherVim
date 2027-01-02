@@ -30,14 +30,13 @@ return {
     return { build = "zig build-exe {file} -femit-bin={program}" }
   end,
 
-  -- <Leader>rp. `build` and `program` are for <F5>. `zig init` names the
-  -- program after the directory; write yours here if build.zig says another.
+  -- <Leader>rp. `build` and `program` are for <F5>. The program has the name
+  -- build.zig gives it, and a library has no program.
   project = function(ctx)
-    return {
-      cmd = "zig build run -- {args}",
-      build = "zig build",
-      program = "zig-out/bin/" .. vim.fs.basename(ctx.root),
-    }
+    local text = table.concat(vim.fn.readfile(ctx.root .. "/build.zig"), "\n")
+    local name = text:match('addExecutable%(.-%.name = "([^"]+)"')
+    if not name then return { cmd = "zig build", note = "Built only: build.zig makes no program." } end
+    return { cmd = "zig build run -- {args}", build = "zig build", program = "zig-out/bin/" .. name }
   end,
 
   -- <Leader>ta.

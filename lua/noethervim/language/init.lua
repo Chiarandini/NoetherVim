@@ -159,7 +159,7 @@ function M.all()
   end
   for _, ft in ipairs(require("noethervim.config").languages()) do
     local lang = not FILES[ft] and M.get(ft)
-    if lang then out[lang.name] = lang end
+    if lang then out[out[lang.name] and ("%s (%s)"):format(lang.name, ft) or lang.name] = lang end
   end
   return out
 end

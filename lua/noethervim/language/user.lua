@@ -40,6 +40,8 @@ local KINDS = { name = "string", install = "table", root = { "table", "function"
   file = { "string", "table", "function" }, project = { "string", "table", "function" }, tests = { "string", "table", "function" },
   debugger = "string", learn = "table" }
 
+local PLAN = { cmd = "string", build = "string", program = "string", cwd = "string", note = "string" }
+
 --- What is wrong with a description, or nil.
 ---@param lang any
 ---@return string?
@@ -56,6 +58,13 @@ local function wrong(lang)
   if not lang.name then return "`name` is missing" end
   if type((lang.install or {}).exe) ~= "string" or type(lang.install.link) ~= "string" then
     return "`install` needs `exe` and `link`"
+  end
+  for _, marker in ipairs(type(lang.root) == "table" and lang.root or {}) do
+    if type(marker) ~= "string" then return "`root` has to be a list of file names, or a function" end
+  end
+  if lang.errors then
+    local ok, why = pcall(vim.fn.getqflist, { lines = {}, efm = lang.errors })
+    if not ok then return "`errors` is not an 'errorformat': " .. (tostring(why):match("E%d+:.*") or tostring(why)) end
   end
   if lang.debugger and lang.debugger ~= "codelldb" then
     return "`debugger` can only be \"codelldb\". Set another one up in lua/plugins/, with nvim-dap"
@@ -78,17 +87,25 @@ local function plan(value, kind, ctx, root)
     value = value({ path = ctx.path, dir = ctx.dir, root = root, text = ctx.text })
   end
   if value == nil then return nil end
+  if type(value) ~= "string" and type(value) ~= "table" then error("it gave a " .. type(value) .. ", not a command or a table", 0) end
+  for key, kinds in pairs(PLAN) do
+    if type(value) == "table" and value[key] ~= nil and type(value[key]) ~= kinds then
+      error(("`%s` has to be a %s"):format(key, kinds), 0)
+    end
+  end
   local given = type(value) == "table" and value or { cmd = value } ---@type noethervim.UserPlan
-  local cwd = given.cwd or kind ~= "file" and root or ctx.dir
+  local cwd = kind ~= "file" and root or ctx.dir
+  if given.cwd then cwd = given.cwd:find("^[/~]") and vim.fs.normalize(given.cwd) or vim.fs.joinpath(cwd, given.cwd) end
   local takes = kind == "file" and ctx.itself or kind == "project" and "project" or nil
   local args = takes and ctx.given(takes) or ""
   local program = given.program
   if program and program:sub(1, 1) ~= "/" then program = vim.fs.joinpath(cwd, program) end
   if given.build and not program and kind == "file" then program = require("noethervim.run").scratch(ctx.path) end
   local function fill(text)
+    if not program and text:find("{program}", 1, true) then error("`{program}` needs `program`, or `build` in `file`", 0) end
     return (text:gsub("{(%a+)}", { file = esc(ctx.path), dir = esc(ctx.dir), args = args, program = program and esc(program) }))
   end
-  assert(given.cmd or given.build, "a table needs `cmd` or `build`")
+  if not (given.cmd or given.build) then error("a table needs `cmd` or `build`", 0) end
   local build, cmd = given.build and fill(given.build) or nil, given.cmd
   if not cmd then
     cmd = program and build .. " && " .. esc(program) or build
@@ -97,7 +114,7 @@ local function plan(value, kind, ctx, root)
     cmd = fill(cmd .. (args ~= "" and not cmd:find("{args}", 1, true) and " {args}" or ""))
   end
   return { cmd = cmd, build = program and build or nil, program = program, cwd = cwd, takes = takes, note = given.note,
-    says = kind == "tests" and vim.trim((given.cmd:gsub("{file}", vim.fs.basename(ctx.path)):gsub("{args}", ""))) or nil }
+    says = kind == "tests" and vim.trim(((given.cmd or given.build):gsub("{file}", vim.fs.basename(ctx.path)):gsub("{args}", ""))) or nil }
 end
 
 ---@param ft string
@@ -123,9 +140,17 @@ local function read(ft, own)
     end,
     start = function() return { here = own.start, link = own.install.link } end,
   }
+  local told = false
   function lang.root(path)
-    if type(own.root) == "function" then return own.root(path) end
-    return markers and project.climb(path, markers)() or nil
+    if type(own.root) ~= "function" then return markers and (project.up(path, markers)) end
+    local ok, root = pcall(own.root, path)
+    if ok and type(root) == "string" then return vim.fs.normalize(root) end
+    -- Asked about at every turn, and said once.
+    if not (ok and root == nil) and not told then
+      told = true
+      vim.notify(("lua/languages/%s.lua, `root`: %s"):format(ft, ok and "it has to return a directory, or nil" or tostring(root)),
+        vim.log.levels.WARN, { title = "NoetherVim" })
+    end
   end
   function lang.place(path)
     local root = lang.root(path)
@@ -141,12 +166,16 @@ local function read(ft, own)
   end
   function lang.project(ctx, done)
     local looked = markers and (" (looked for %s)"):format(table.concat(markers, ", ")) or ""
-    done(lang.root(ctx.path) and ask("project", ctx) or { error = ("No %s project here%s."):format(own.name, looked) })
+    if not lang.root(ctx.path) then return done({ error = ("No %s project here%s."):format(own.name, looked) }) end
+    done(ask("project", ctx) or { error = ("lua/languages/%s.lua does not say how to run this project."):format(ft) })
   end
-  function lang.file(ctx, done)
-    local answer = ask("file", ctx)
-    if answer then return done(answer) end
-    lang.project(ctx, done)
+  -- Without one, a file with an interpreter runs as it did before.
+  if own.file or not require("noethervim.run").interpreted(ft) then
+    function lang.file(ctx, done)
+      local answer = ask("file", ctx)
+      if answer then return done(answer) end
+      lang.project(ctx, done)
+    end
   end
   if own.tests then
     function lang.tests(ctx, done) done(ask("tests", ctx)) end

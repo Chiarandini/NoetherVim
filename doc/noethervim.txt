@@ -1741,7 +1741,8 @@ Running code: ~
     Java      Maven or Gradle, through the project's wrapper when it has
               one: the file's class for `rf`, the project's for `rp`. A file
               on its own runs through `java File.java`.
-    JS, TS    Node, or `tsx` when the project has it. `rp` runs the `start`
+    JS, TS    Node, or `tsx` when the project has it, or Bun in a Bun
+              project (`<F5>` uses Node there too). `rp` runs the `start`
               or `dev` script with npm, pnpm, yarn or bun, as the lockfile
               says.
     Others    Lua, Ruby, Julia, Perl, PHP, R and shell files run with their
@@ -1759,12 +1760,15 @@ Running code: ~
         }
 <
     `{file}`, `{dir}` and `{args}` are filled in; without `{file}` a file's
-    command gets it at the end. A function receives the file's `path`, `dir`,
-    `ft` and `args`, and returns the command, or nil for NoetherVim's. In the
-    same table, `configure = true` sets up a CMake or Meson project when you
-    open it without asking, and `false` never asks; `save = false` runs what is on disk, and
-    `focus = false` leaves the cursor in the code. For one of the two keys:
-    `focus = { project = false }`, if your projects are servers.
+    command gets it at the end. `<F5>` starts what NoetherVim would, unless
+    the command is a table that also says how to `build` and which `program`
+    that makes; in JavaScript the debugger follows a command as well. A
+    function receives the file's `path`, `dir`, `ft` and `args`, and returns
+    the command, or nil for NoetherVim's. In the same table, `configure =
+    true` sets up a CMake or Meson project when you open it without asking,
+    and `false` never asks; `save = false` runs what is on disk, and `focus =
+    false` leaves the cursor in the code. For one of the two keys: `focus = {
+    project = false }`, if your projects are servers.
 
                                                       *noethervim-own-language*
     A language that is not here: describe it in `lua/languages/<filetype>.lua`

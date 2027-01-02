@@ -27,10 +27,10 @@ return {
 |---|---|
 | `name` | what it is called |
 | `install` | `exe`, its main program; `link`, the page that says how to get it; `version`, the command that prints its version, if that is not `<exe> --version` |
-| `root` | the files at the top of a project, or a function from a path to the directory |
+| `root` | the files at the top of a project, or a function from a path to the directory. They are looked for from the file upward, as far as the top of the repository |
 | `start` | the command that makes the current directory a project |
-| `file` | what `<Leader>rf` runs. Without one, or when it gives nothing, what `project` runs |
-| `project` | what `<Leader>rp` runs |
+| `file` | what `<Leader>rf` runs. Without one, or when it gives nothing, what `project` runs. Lua, Ruby, Julia, Perl, PHP, R and shell files keep their interpreter |
+| `project` | what `<Leader>rp` runs; it needs `root` |
 | `tests` | what `<Leader>ta` runs, all the tests at once |
 | `errors` | the `'errorformat'` of what a failed run prints, so that `:cc` and `]q` go there |
 | `debugger` | `"codelldb"`, for a language compiled to native programs |
@@ -41,16 +41,19 @@ return {
 `file`, `project` and `tests` are a command, a table, or a function that
 returns one of the two. The function is given `path`, `dir`, `root` (the
 project, or nil) and `text()` (what is in the file). In a command, `{file}`,
-`{dir}` and `{args}` are filled in, and `{program}` in one that builds.
+`{dir}` and `{args}` are filled in, and `{program}` in one that builds. The
+arguments you set with `<Leader>ra` go to the end of a command without
+`{args}`; `tests` gets none.
 
 A table says more than a command can:
 
 - `build`: the command that only builds. `<F5>` needs it, and builds before
   every start.
-- `program`: what it builds, from the project's directory. For a file it is a
+- `program`: what it builds, from `cwd`. For a file it is a
   place in the cache by default.
 - `cmd`: what runs. By default `build`, and then the program.
-- `cwd`: where; the project, or the directory of the file, by default.
+- `cwd`: where; the project, or the directory of the file, by default. A
+  relative one begins there.
 - `note`: something to say beside it.
 
 ## The language server, the formatter, the highlighting

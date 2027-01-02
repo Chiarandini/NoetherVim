@@ -42,7 +42,8 @@ npm init -y && npm pkg set type=module
 
 ## What is recognised
 
-- `<Leader>rf` runs a file with Node, or `tsx` when the project has it. On a
+- `<Leader>rf` runs a file with Node, or `tsx` when the project has it. In a
+  Bun project it uses Bun; the debugger cannot, so `<F5>` uses Node. On a
   page or a component it starts the project, which shows its address in the
   output.
 - `<Leader>rp` runs the `start` or `dev` script, with npm, pnpm, yarn or bun

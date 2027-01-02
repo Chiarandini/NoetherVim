@@ -47,8 +47,12 @@ local function server(buf, lang)
   local own = lang.server and lang.server()
   if own then return own end
   local servers = require("noethervim.inspect.servers")
-  local absent = {}
-  for _, config in ipairs(vim.lsp.get_configs({ enabled = true, filetype = vim.bo[buf].filetype })) do
+  local absent, configs = {}, vim.lsp.get_configs({ enabled = true, filetype = vim.bo[buf].filetype })
+  -- Of a language of yours: nothing is on its way.
+  if #configs == 0 and not language.ours(vim.bo[buf].filetype) then
+    return { id = "server", state = "note", text = "none is set up for this language" }
+  end
+  for _, config in ipairs(configs) do
     if servers.present(config.name) == false then absent[#absent + 1] = config.name end
   end
   if #absent == 0 then
@@ -115,7 +119,7 @@ local function run(kind, buf, lang, ctx, last, done)
       or { shown("<Leader>rp"), "run the project" } } } ---@type noethervim.Check
   local more = last and task_runner and { { shown("<Leader>ra"), "give the program arguments" },
     { "<C-w><C-r>", "show what it printed again, or hide it" } } or {}
-  local preview = lang.preview and lang.preview(ctx)
+  local preview = lang.preview and not require("noethervim.run").yours(kind, ctx) and lang.preview(ctx)
   if preview then
     check.text, check.keys[1][3] = "ready", preview
     vim.list_extend(check.keys, more)
@@ -162,8 +166,10 @@ local function ready(kind, buf, lang, ctx, outside)
         return
       end
       check.text = "all at once, with " .. own.says
-      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(own.cmd, own.cwd) },
-        { shown("<Leader>tg"), "go to this file's tests, or back to the code" } }
+      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(own.cmd, own.cwd) } }
+      if lang.test_file or lang.code_file then
+        table.insert(check.keys, { shown("<Leader>tg"), "go to this file's tests, or back to the code" })
+      end
     end, true)
   end
   -- Something to press on every line that says what is missing.

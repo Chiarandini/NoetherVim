@@ -107,7 +107,7 @@ local function page(config, ctx, plan)
   -- Two projects share the default: another one of yours can be what answers.
   local other = vim.iter(run.served):any(function(cwd, at) return cwd ~= root and at == url end)
   if root and (other or not run.await(function(done) listening(url, done) end)) then
-    plan = run.chosen(ctx, plan or run.await(function(done) web.project(ctx, done) end))
+    plan = run.chosen(ctx, plan or run.await(function(done) run.resolve("project", 0, done) end))
     if not plan then return false end
     if plan.error then return plan.error end
     if not run.serve then return ("Nothing answers at %s. Start the project first."):format(url) end
@@ -163,9 +163,14 @@ function M.entries(dap, ft)
   list[#list + 1] = entry(dap, { name = "The project, by its start or dev script", console = "integratedTerminal" },
     function(config, ctx)
       local run = require("noethervim.run")
-      local plan = run.chosen(ctx, run.await(function(done) web.project(ctx, done) end))
+      local plan = run.chosen(ctx, run.await(function(done) run.resolve("project", 0, done) end))
       if not plan then return false end
       if plan.error then return plan.error end
+      -- A command of yours: the debugger follows the Node programs it starts.
+      if not plan.script then
+        config.runtimeExecutable, config.runtimeArgs, config.cwd = "sh", { "-c", plan.cmd }, plan.cwd
+        return
+      end
       -- Vite only serves the files. The program is the page: a breakpoint in
       -- it is never reached in Vite itself.
       local pkg = require("noethervim.project").package(plan.cwd) or {}
