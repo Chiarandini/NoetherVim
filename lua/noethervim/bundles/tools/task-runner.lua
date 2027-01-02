@@ -46,6 +46,28 @@ local function back(from)
 	vim.cmd.wincmd("p")
 end
 
+--- A file opened from the task list or the output, by `:cc` or `gf`, goes to
+--- where your code is, and the panel keeps what it shows.
+---@param panel integer  its buffer
+local function keep_files_out(panel)
+	if vim.b[panel].noethervim_kept then return end
+	vim.b[panel].noethervim_kept = true
+	vim.api.nvim_create_autocmd("BufLeave", { buffer = panel, callback = function()
+		local win = vim.api.nvim_get_current_win()
+		vim.schedule(function()
+			if not is_code(win) or not vim.api.nvim_buf_is_valid(panel) or vim.api.nvim_get_current_win() ~= win then return end
+			local code = vim.iter(vim.api.nvim_tabpage_list_wins(0)):find(function(w) return w ~= win and is_code(w) end)
+			if not code then return end
+			local file, view = vim.api.nvim_win_get_buf(win), vim.fn.winsaveview()
+			vim.api.nvim_win_set_buf(win, panel)
+			vim.api.nvim_set_current_win(code)
+			vim.api.nvim_win_set_buf(code, file)
+			vim.fn.winrestview(view)
+			vim.cmd("normal! zv")
+		end)
+	end })
+end
+
 ---@class noethervim.OverseerTask  what is used here of overseer's own class
 ---@field id integer
 ---@field get_bufnr fun(self): integer?
@@ -68,6 +90,10 @@ local function show(task, focus)
 		data = { task_id = task.id } })
 	local buf = task:get_bufnr()
 	if not buf then return end
+	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+		local b = vim.api.nvim_win_get_buf(win)
+		if b == buf or vim.bo[b].filetype == "OverseerList" then keep_files_out(b) end
+	end
 	-- Terminal mode outlives the program, which then reads none of the keys,
 	-- `q` included.
 	task:subscribe("on_complete", function()
