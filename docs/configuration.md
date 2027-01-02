@@ -62,6 +62,8 @@ NoetherVim runs these files from `~/.config/nvim/lua/` once every plugin it star
 
 Language server settings go in Neovim's own `after/lsp/<server>.lua`, which is merged over NoetherVim's settings for that server.
 
+How a language runs, tests and debugs its projects can be changed in `lua/languages/<filetype>.lua`, which is also where a language NoetherVim does not know is described. See [A language of your own](languages/your-own.md).
+
 Template files are provided in `templates/` in the installed distro - copy the ones you want and uncomment the relevant lines. The fastest way to grab one is `:NoetherVim templates` (`<Space>ct`): pick a template and press `<C-y>` to write it into `lua/`. A diff prompt shows the change first, `y` or `<CR>` accepts, and the new file opens for editing.
 
 Your config ends up laid out like this:
@@ -73,6 +75,7 @@ Your config ends up laid out like this:
 │   └── lsp/                ← per-server LSP settings
 └── lua/
     ├── plugins/            ← your plugins and opts overrides on distro plugins
+    ├── languages/          ← how a language runs, tests and debugs (optional)
     ├── options.lua         ← vim.o / vim.g overrides
     ├── keymaps.lua         ← keymap overrides and additions
     ├── autocmds.lua        ← autocommand additions

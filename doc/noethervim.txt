@@ -197,6 +197,8 @@ plugin's opts.
         |-- keymaps.lua      Keymap overrides and additions
         |-- autocmds.lua     Autocommand additions
         |-- highlights.lua   Highlight overrides (after colorscheme)
+        |-- languages/       How a language runs, tests and debugs
+        |   `-- zig.lua      e.g., a language of your own (|noethervim-own-language|)
         `-- plugins/         Personal plugins and distro opts overrides
             `-- snacks.lua   e.g., override snacks.nvim opts
 <
@@ -1024,7 +1026,7 @@ those on with it, and `o` takes the language alone. `bundle_offers =
 false` in `lua/config.lua` shows no such window.
 
                                                         *noethervim-language*
-`:NoetherVim language` shows, for the file you are in: ~
+`:NoetherVim language`, or SearchLeader+cl, shows for the file you are in: ~
 
     - the compiler or interpreter and its version, or where to get it
     - the project or environment the file belongs to, or how to start one
@@ -1354,6 +1356,7 @@ accidental edits to the distribution.
     SearchLeader+cg  `:NoetherVim grep`       Live grep NoetherVim source
     SearchLeader+cu   (snacks)                 Browse user config files
     SearchLeader+cb   `:NoetherVim bundles`    Browse bundle source files
+    SearchLeader+cl   `:NoetherVim language`   The language of this file
     SearchLeader+cs   `:NoetherVim snippets`   Snippets: on, off, copies
     SearchLeader+cS   `:NoetherVim snippets collections`  Snippet collections
     SearchLeader+ct   `:NoetherVim templates`  Write user-config templates
