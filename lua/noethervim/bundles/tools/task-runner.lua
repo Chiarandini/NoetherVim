@@ -46,12 +46,18 @@ local function back(from)
 	vim.cmd.wincmd("p")
 end
 
+---@class noethervim.OverseerTask  what is used here of overseer's own class
+---@field id integer
+---@field get_bufnr fun(self): integer?
+---@field is_running fun(self): boolean
+---@field subscribe fun(self, event: string, fn: function)
+
 --- Put the task's output in the window at the bottom, and the cursor in it
 --- when `focus`. overseer's `open_output` component is not used for this:
 --- its focus lands in the task list, and the output beside the list stays
 --- the one of the task under the list's cursor, so a second run showed the
 --- first one's.
----@param task { id: integer, get_bufnr: (fun(self): integer?), is_running: (fun(self): boolean), subscribe: fun(self, event: string, fn: function) }
+---@param task noethervim.OverseerTask
 ---@param focus boolean
 local function show(task, focus)
 	local from = vim.api.nvim_get_current_win()
