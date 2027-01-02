@@ -455,8 +455,8 @@ function M.language(name)
   if key and not on then return require("noethervim.catalog.toggle").enable_all({ key }) end
   if key then return vim.notify(("The %s bundle is on. `:NoetherVim bundles` shows what it has."):format(key:match("[^.]+$"))) end
   if ft ~= "" then
-    return vim.notify(("NoetherVim has no setup of its own for %s. A language server and a formatter may still work: "
-      .. "`:checkhealth vim.lsp`, `:ConformInfo`."):format(ft))
+    return vim.notify(("NoetherVim has no setup of its own for %s. To add one, describe it in "
+      .. "lua/languages/%s.lua: `:help noethervim-own-language`."):format(ft, ft))
   end
   local all = language.all()
   local names = vim.tbl_keys(all)
