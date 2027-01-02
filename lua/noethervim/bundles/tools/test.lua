@@ -46,7 +46,7 @@ local function test(fn, kind)
 		local language = require("noethervim.language")
 		local why = language.ready("test") or (debug and language.ready("debug")) or run.save(vim.api.nvim_get_current_buf())
 		if why then return vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN) end
-		local file, ctx = vim.api.nvim_buf_get_name(0), run.context(0)
+		local file, ctx = vim.api.nvim_buf_get_name(0), require("noethervim.run.plan").context(0)
 		if not ctx then return end
 		--- A first run reads the project's files before it starts any test.
 		local function go()
@@ -58,7 +58,7 @@ local function test(fn, kind)
 			end)
 		end
 		language.tests(ctx, function(plan)
-			if not plan then return go() end
+			if not plan or plan.each and kind ~= "all" then return go() end
 			if plan.error or kind ~= "all" then
 				return vim.notify(require("noethervim.util").shown(plan.error
 					or require("noethervim.lib.shared.tests").only_all(plan, debug)), vim.log.levels.WARN, { title = "Tests" })
@@ -74,11 +74,11 @@ end
 --- working directory outside one.
 ---@param file string
 local function project_of(file)
-	return require("noethervim.project").top(file, vim.bo.filetype) or vim.uv.cwd()
+	return require("noethervim.language").top(file, vim.bo.filetype) or vim.uv.cwd()
 end
 
 local CODE = vim.tbl_filter(function(ft) return not vim.tbl_contains({ "html", "cmake", "gomod" }, ft) end,
-	vim.tbl_keys(require("noethervim.language").files()))
+	require("noethervim.language").filetypes())
 table.sort(CODE)
 
 return {

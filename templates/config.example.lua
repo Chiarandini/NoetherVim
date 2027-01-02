@@ -233,12 +233,12 @@ return {
 
 
     -- ── Running code ──────────────────────────────────────────────────────────
-    -- Your own command for <Leader>rf (this file) or <Leader>rp (the project),
-    -- by filetype or by project directory. {file}, {dir} and {args} are
-    -- filled in. Both keys save first, and <Leader>rf moves the cursor into
-    -- the output so that a program can be answered.
+    -- Your own command for <Leader>rp (the project) or <Leader>rf (a file of
+    -- it), by the project's directory. {file}, {dir} and {args} are filled in.
+    -- For every project of a language, write lua/languages/<filetype>.lua
+    -- (:help noethervim-own-language). Both keys save first, and <Leader>rf
+    -- moves the cursor into the output so that a program can be answered.
     -- run = {
-    --     file    = { python = "python3 -X dev" },
     --     project = { ["~/code/site"] = "make serve" },
     --     focus   = { file = false },
     --     save    = false,

@@ -23,7 +23,7 @@
 
 -- What each language runs comes from `noethervim.run`, shared with core's
 -- <leader>rc. What is local to this bundle is running it through overseer.
-local run = require("noethervim.run")
+local run, output = require("noethervim.run"), require("noethervim.run.output")
 
 --- Whether a window holds a file, and is no panel.
 ---@param win integer?
@@ -140,7 +140,7 @@ local function launch(r)
 		-- A server's output is endless, and its last words are what counts.
 		if #lines > 4000 then lines = vim.list_slice(lines, #lines - 2000) end
 		if not address then
-			address = run.address_in(new)
+			address = output.address_in(new)
 			if address then run.served[r.cwd] = address end
 		end
 	end)
@@ -151,7 +151,7 @@ local function launch(r)
 	task:subscribe("on_complete", function(_, status)
 		if status ~= "FAILURE" then return true end
 		vim.schedule(function()
-			local items, first = run.errors(lines, r.ft, r.cwd, r.root)
+			local items, first = output.errors(lines, r.ft, r.cwd, r.root)
 			if not first then return end
 			vim.fn.setqflist({}, " ", { title = r.name, items = items, idx = first })
 			local at = items[first]

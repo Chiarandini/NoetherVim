@@ -25,7 +25,7 @@ run.launch = run.launch or float
 -- `:RunCode` looks the filetype up in the table it was given, so every
 -- language noethervim.run answers for has to be in it.
 local filetype = {}
-for _, ft in ipairs(run.filetypes()) do
+for _, ft in ipairs(require("noethervim.language").filetypes(true)) do
 	filetype[ft] = function()
 		local err = run.save(vim.api.nvim_get_current_buf())
 		local cmd, cwd, reason

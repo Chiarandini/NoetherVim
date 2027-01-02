@@ -2,7 +2,8 @@
 --
 -- The name of the file is the filetype (`:set filetype?`). Copy it for
 -- another language, and keep what you need: only `name` and `install` have to
--- be there. Experimental: the fields may still change.
+-- be there. For a language NoetherVim has, write only what you change.
+-- Experimental: the fields may still change.
 --
 -- The language server, the formatter and the highlighting are plugins' work.
 -- For Zig, put this in lua/plugins/zig.lua:
@@ -15,7 +16,7 @@
 --
 -- See https://github.com/Chiarandini/NoetherVim/blob/main/docs/languages/your-own.md
 
----@type noethervim.UserLanguage
+---@type noethervim.LanguageFile
 return {
   name = "Zig",
   install = { exe = "zig", version = "zig version", link = "https://ziglang.org/learn/getting-started/" },

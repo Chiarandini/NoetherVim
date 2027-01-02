@@ -9,7 +9,8 @@ read that as `lua/<file>`.
 
 - **A language without a bundle can be described in `lua/languages/<filetype>.lua`**
   (experimental): how to run, test and debug it. `:NoetherVim templates` has
-  one for Zig, and `docs/languages/your-own.md` lists the fields.
+  one for Zig, and `docs/languages/your-own.md` lists the fields. For a
+  language NoetherVim has, the same file holds only what you change.
 - **A project with two build systems uses one of them for everything:** CMake
   before Meson before Make.
 - **Tests that are plain programs in a CMake project run with `<Leader>ta`
@@ -60,7 +61,9 @@ read that as `lua/<file>`.
   `<F5>` starts, are remembered until you quit Neovim. `<Leader>rw` and
   `<Leader>dD` ask again.
 - **`require("noethervim.run").languages` is gone.** If you put a command of
-  yours there, move it to `run = { file = { <filetype> = "..." } }` in
+  yours there, move it to `lua/languages/<filetype>.lua`, with `{file}` where
+  the file goes: `return { file = "python3 -X dev {file}" }`. For one project
+  only, there is `run = { project = { ["~/code/site"] = "make serve" } }` in
   `lua/config.lua`.
 - **A project's `.venv` wins over the environment active in your shell**, for
   running, tests, debugging and the language server alike. `:VenvSelect` wins

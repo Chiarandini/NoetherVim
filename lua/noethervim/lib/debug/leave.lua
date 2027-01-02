@@ -27,7 +27,7 @@ local function places(session, frames)
   local path = frames[1] and (frames[1].source or {}).path
   if path and vim.uv.fs_stat(path) then
     path = vim.fs.normalize(path)
-    dirs[1] = require("noethervim.project").top(path, vim.filetype.match({ filename = path }) or "") or vim.fs.dirname(path)
+    dirs[1] = require("noethervim.language").top(path, vim.filetype.match({ filename = path }) or "") or vim.fs.dirname(path)
   end
   local cwd = session.config.cwd
   if type(cwd) == "string" and vim.fn.isdirectory(cwd) == 1 then dirs[#dirs + 1] = vim.fs.normalize(cwd) end

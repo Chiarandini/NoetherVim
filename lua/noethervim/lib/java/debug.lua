@@ -27,7 +27,7 @@ function M.setup()
 
   dap.providers.configs.jdtls = function(bufnr)
     if vim.bo[bufnr].filetype ~= "java" then return {} end
-    local ctx = require("noethervim.run").context(bufnr)
+    local ctx = require("noethervim.run.plan").context(bufnr)
     local this = ctx and require("noethervim.language.java").class_of(ctx.path, ctx.text())
     local entries, others = {}, {}
     for _, config in ipairs(discover(bufnr) or {}) do

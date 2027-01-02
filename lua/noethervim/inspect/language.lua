@@ -439,10 +439,10 @@ function M.language(name)
   if vim.bo[buf].buftype ~= "" then
     for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
       local b = vim.api.nvim_win_get_buf(win)
-      if vim.bo[b].buftype == "" and language.get(vim.bo[b].filetype) then buf = b break end
+      if vim.bo[b].buftype == "" and language.described(vim.bo[b].filetype) then buf = b break end
     end
   end
-  local lang = vim.bo[buf].buftype == "" and language.get(vim.bo[buf].filetype)
+  local lang = vim.bo[buf].buftype == "" and language.described(vim.bo[buf].filetype)
   if lang then return open(lang, buf) end
   local ft = vim.bo[buf].buftype == "" and vim.bo[buf].filetype or ""
   local key, on = nil, nil

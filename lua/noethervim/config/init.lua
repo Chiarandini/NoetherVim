@@ -76,14 +76,23 @@ function M.get()
   return cache
 end
 
+---@param ft string
+---@return string? path  of `lua/languages/<ft>.lua`, when there is one
+---@return uv.fs_stat.result? stat
+local function language_path(ft)
+  local dir = M.user_dir()
+  local path = dir and not ft:find("/", 1, true) and ("%s/lua/languages/%s.lua"):format(dir, ft)
+  local stat = path and vim.uv.fs_stat(path)
+  if stat then return path --[[@as string]], stat end
+end
+
 --- What `lua/languages/<ft>.lua` returns, read by path like lua/config.lua;
 --- nil without one, and why when it cannot be read.
 ---@param ft string
 ---@return any language, string? why
 function M.language(ft)
-  local dir = M.user_dir()
-  local path = dir and not ft:find("/", 1, true) and ("%s/lua/languages/%s.lua"):format(dir, ft)
-  if not path or not vim.uv.fs_stat(path) then return nil end
+  local path = language_path(ft)
+  if not path then return nil end
   local chunk, why = loadfile(path)
   if not chunk then return nil, tostring(why) end
   local ok, value = pcall(chunk)
@@ -91,6 +100,14 @@ function M.language(ft)
   -- Not nil, which says there is no file.
   if value == nil then return false end
   return value
+end
+
+--- Changes when that file does.
+---@param ft string
+---@return string
+function M.language_stamp(ft)
+  local _, stat = language_path(ft)
+  return stat and ("%d.%d:%d"):format(stat.mtime.sec, stat.mtime.nsec, stat.size) or "-"
 end
 
 --- The filetypes you describe a language for.

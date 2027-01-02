@@ -112,6 +112,17 @@ cover filetype, profile, language server and treesitter keys.
 `bundles/navigation/harpoon.lua` is a short example, `bundles/languages/go.lua`
 one with tests and a debugger.
 
+## Adding a language
+
+What a language runs, tests and builds is in
+`lua/noethervim/languages/<filetype>.lua`: the format of
+[a language of your own](docs/languages/your-own.md), with more fields
+(`noethervim.LanguageFile` in `language/init.lua`). A filetype described with
+another returns that one's name. What the bundle needs to know as well goes
+beside the loader, in `language/<toolchain>.lua`. The bundle has the server, the
+adapters and the keys. `tests/language/run.lua` has a case for every kind of
+project.
+
 ## Adding an option
 
 First see whether a Vim option or the plugin's `opts` already does it;

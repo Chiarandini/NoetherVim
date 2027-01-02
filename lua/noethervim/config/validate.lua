@@ -221,12 +221,15 @@ local function check(cfg, want_unknowns)
     end
   end
 
-  -- `run`: commands by filetype or project directory, and focus by kind.
+  -- `run`: commands by project directory, and focus by kind.
   for _, kind in ipairs({ "file", "project" }) do
     local set = vim.tbl_get(cfg, "run", kind)
     for _, key in ipairs(type(set) == "table" and sorted_keys(set) or {}) do
-      if type(key) ~= "string" or (type(set[key]) ~= "string" and type(set[key]) ~= "function") then
-        errors[#errors + 1] = ("config.run.%s.%s: expected a command or a function, by filetype or directory, got %s")
+      if type(key) == "string" and not key:find("/", 1, true) then
+        errors[#errors + 1] = ("config.run.%s.%s: expected a directory. A command for a filetype goes in "
+          .. "lua/languages/%s.lua (:help noethervim-own-language)"):format(kind, key, key)
+      elseif type(key) ~= "string" or not vim.tbl_contains({ "string", "table", "function" }, type(set[key])) then
+        errors[#errors + 1] = ("config.run.%s.%s: expected a command, a table or a function, got %s")
           :format(kind, tostring(key), type(set[key]))
       end
     end

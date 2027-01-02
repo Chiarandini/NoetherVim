@@ -715,7 +715,7 @@ return {
 
 			-- The languages you described in lua/languages/.
 			for _, ft in ipairs(require("noethervim.config").languages()) do
-				local lang = not require("noethervim.language").ours(ft) and require("noethervim.language").get(ft)
+				local lang = not require("noethervim.language").ours(ft) and require("noethervim.language").described(ft)
 				if lang and lang.debugger then
 					local native = require("noethervim.lib.shared.debug")
 					native.codelldb(dap)

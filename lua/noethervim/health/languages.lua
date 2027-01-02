@@ -7,11 +7,10 @@ local M = {}
 function M.check()
   local language = require("noethervim.language")
   local all = language.all()
-  local names = vim.tbl_filter(function(name) return language.on(all[name].fts[1]) end, vim.tbl_keys(all))
+  local names = vim.tbl_filter(function(name) return language.on(all[name].ft) end, vim.tbl_keys(all))
   local unused = {}
   for _, ft in ipairs(require("noethervim.config").languages()) do
-    local why = language.ours(ft) and "NoetherVim has this language. `run` in lua/config.lua changes its commands"
-      or select(2, require("noethervim.language.user").get(ft))
+    local _, why = require("noethervim.language.load").get(ft)
     if why then unused[#unused + 1] = ("lua/languages/%s.lua is not used: %s."):format(ft, why) end
   end
   if #names + #unused == 0 then return end

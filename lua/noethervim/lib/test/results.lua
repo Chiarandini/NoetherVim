@@ -114,7 +114,7 @@ function M.consumer(client)
       require("nio").run(function()
         local id = failed_at(path, row)
         vim.schedule(function()
-          local ctx = not id and require("noethervim.run").context(0) or nil
+          local ctx = not id and require("noethervim.run.plan").context(0) or nil
           local function open()
             require("neotest").output.open({ enter = true, position_id = id })
             -- Where the building is in the output too, start at what failed.
@@ -125,7 +125,7 @@ function M.consumer(client)
           end
           if not ctx then return open() end
           require("noethervim.language").tests(ctx, function(plan)
-            if not plan or plan.error then return open() end
+            if not plan or plan.error or plan.each then return open() end
             vim.notify(require("noethervim.util").shown(require("noethervim.lib.shared.tests").only_all(plan)),
               vim.log.levels.INFO, { title = "Tests" })
           end, true)

@@ -222,37 +222,44 @@ function M.build_command(target, build)
     .. (target.config and " --config " .. target.config or "")
 end
 
+--- The same, from a language's function.
+---@param ctx noethervim.RunContext
+---@return noethervim.CMakeTarget[]? found, string build, string? err
+function M.await_executables(ctx)
+  local got = ctx.await(function(done) M.executables(ctx.path, function(...) done({ found = (...), build = select(2, ...), err = select(3, ...) }) end) end)
+  return got.found, got.build, got.err
+end
+
 --- What running means for `ctx`: the program its file is in, else the
 --- project's. Configures the project first when that is needed.
-function M.project(ctx, done)
+function M.project(ctx)
   local root = assert(M.root(ctx.path))
-  M.executables(ctx.path, function(found, build, err)
-    if not found then return done({ error = err }) end
-    if #found == 0 then
-      return done({ cmd = "cmake --build " .. esc(build) .. " --parallel", cwd = root,
-        note = "Built only: this project has no program to run (add_executable)." })
-    end
-    -- The program this file is part of, before any other.
-    local mine = vim.tbl_filter(function(t) return t.sources[ctx.path] ~= nil end, found)
-    local items = {} ---@type { label: string, plan: noethervim.RunPlan }[]
-    -- A source in no target, with a main() of its own.
-    local stray = #mine == 0 and not ctx.path:find("%.[hH][px+]*$") and not ctx.path:find("CMakeLists%.txt$")
-      and ctx.text():find("%f[%w]main%s*%(") ~= nil
-    for i, t in ipairs(#mine > 0 and mine or found) do
-      local cmd = M.build_command(t, build)
-      items[i] = { label = t.name, plan = { cwd = root, build = cmd, program = t.path, takes = t.name,
-        cmd = cmd .. " && " .. esc(t.path) .. args(ctx, t.name) } }
-    end
-    if stray then
-      local compile, program, cwd = require("noethervim.language.c").compile(ctx.path, ctx.ft)
-      table.insert(items, 1, { label = vim.fs.basename(ctx.path) .. " on its own (in no target of CMakeLists.txt)",
-        plan = { cmd = compile .. " && " .. esc(program) .. args(ctx, ctx.itself), cwd = cwd, build = compile, program = program,
-          takes = ctx.itself } })
-    end
-    if #items == 1 then return done(items[1].plan) end
-    -- A stray file's answer is its own: the project's would leave it out.
-    done({ choose = { prompt = "Which program?", own = stray, items = items } })
-  end)
+  local found, build, err = M.await_executables(ctx)
+  if not found then return { error = err } end
+  if #found == 0 then
+    return { cmd = "cmake --build " .. esc(build) .. " --parallel", cwd = root, takes = false,
+      note = "Built only: this project has no program to run (add_executable)." }
+  end
+  -- The program this file is part of, before any other.
+  local mine = vim.tbl_filter(function(t) return t.sources[ctx.path] ~= nil end, found)
+  local items = {} ---@type { label: string, plan: noethervim.RunPlan }[]
+  -- A source in no target, with a main() of its own.
+  local stray = #mine == 0 and not ctx.path:find("%.[hH][px+]*$") and not ctx.path:find("CMakeLists%.txt$")
+    and ctx.text():find("%f[%w]main%s*%(") ~= nil
+  for i, t in ipairs(#mine > 0 and mine or found) do
+    local cmd = M.build_command(t, build)
+    items[i] = { label = t.name, plan = { cwd = root, build = cmd, program = t.path, takes = t.name,
+      cmd = cmd .. " && " .. esc(t.path) .. args(ctx, t.name) } }
+  end
+  if stray then
+    local compile, program, cwd = require("noethervim.language.c").compile(ctx.path, ctx.ft)
+    table.insert(items, 1, { label = vim.fs.basename(ctx.path) .. " on its own (in no target of CMakeLists.txt)",
+      plan = { cmd = compile .. " && " .. esc(program) .. args(ctx, ctx.itself), cwd = cwd, build = compile, program = program,
+        takes = ctx.itself } })
+  end
+  if #items == 1 then return items[1].plan end
+  -- A stray file's answer is its own: the project's would leave it out.
+  return { choose = { prompt = "Which program?", own = stray, items = items } }
 end
 
 --- What the project at `root` is called.
@@ -289,26 +296,24 @@ end
 --- use no test framework: there is nothing in the source then that says
 --- where a test is.
 ---@param ctx noethervim.RunContext
----@param done fun(plan: noethervim.RunPlan?)
----@param still? boolean
-function M.tests(ctx, done, still)
+---@return noethervim.RunPlan?
+function M.tests(ctx)
   local root = assert(M.root(ctx.path))
-  if still and not M.configured(root) then return done(nil) end
-  M.executables(ctx.path, function(found, build, err)
-    if err then return done({ error = err }) end
-    for _, target in ipairs(found or {}) do
-      for source in pairs(target.sources) do
-        if M.uses_framework(source) then return done(nil) end
-      end
+  if ctx.looking and not M.configured(root) then return nil end
+  local found, build, err = M.await_executables(ctx)
+  if err then return { error = err } end
+  for _, target in ipairs(found or {}) do
+    for source in pairs(target.sources) do
+      if M.uses_framework(source) then return nil end
     end
-    if not (project.read(build .. "/CTestTestfile.cmake") or ""):find("add_test", 1, true)
-      and #vim.fn.glob(vim.fn.escape(build, "[]*?") .. "/*/CTestTestfile.cmake", true, true) == 0 then
-      return done({ error = "This CMake project registers no tests. Its top CMakeLists.txt needs `enable_testing()`, and "
-        .. "an `add_test()` for each test program." })
-    end
-    done({ cwd = root, says = "ctest", cmd = ("cmake --build %s --parallel && ctest --test-dir %s --output-on-failure"):format(
-      esc(build), esc(build)) })
-  end)
+  end
+  if not (project.read(build .. "/CTestTestfile.cmake") or ""):find("add_test", 1, true)
+    and #vim.fn.glob(vim.fn.escape(build, "[]*?") .. "/*/CTestTestfile.cmake", true, true) == 0 then
+    return { error = "This CMake project registers no tests. Its top CMakeLists.txt needs `enable_testing()`, and "
+      .. "an `add_test()` for each test program." }
+  end
+  return { cwd = root, says = "ctest", cmd = ("cmake --build %s --parallel && ctest --test-dir %s --output-on-failure"):format(
+    esc(build), esc(build)) }
 end
 
 return M

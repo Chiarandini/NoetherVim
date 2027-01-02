@@ -32,7 +32,7 @@ function M.show_errors(out, cwd, title, ft)
     local lang = ft and require("noethervim.language").get(ft)
     vim.fn.setqflist({}, " ", { title = title,
       efm = (lang and lang.errors and lang.errors .. "," or "") .. vim.go.errorformat,
-      lines = vim.tbl_map(require("noethervim.run").plain,
+      lines = vim.tbl_map(require("noethervim.run.output").plain,
         vim.split(vim.trim((out.stdout or "") .. "\n" .. (out.stderr or "")), "\n")) })
     if back ~= "" then vim.fn.chdir(back) end
   end
@@ -86,7 +86,7 @@ function M.entry(dap, base, fill)
     local config = {}
     for k, v in pairs(self) do config[k] = v end
     config.own = nil
-    local ctx, why = require("noethervim.run").context(0) ---@type noethervim.RunContext?, string|false|nil
+    local ctx, why = require("noethervim.run.plan").context(0) ---@type noethervim.RunContext?, string|false|nil
     if ctx then why = fill(config, ctx) end
     if why then vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN, { title = "Debugger" }) end
     if why ~= nil then config.program = dap.ABORT end
@@ -101,7 +101,7 @@ end
 ---@return string[]?
 function M.args(ctx, program, cwd)
   local given = ctx.given(program)
-  return given ~= "" and require("noethervim.run").words(given, cwd) or nil
+  return given ~= "" and require("noethervim.run.arguments").words(given, cwd) or nil
 end
 
 --- What to debug for the current file, from a coroutine: the program
@@ -114,11 +114,13 @@ end
 ---@return noethervim.RunPlan? plan, string|false|nil why  false when the reader picked nothing
 function M.plan(ctx, field)
   local run = require("noethervim.run")
+  local plans = require("noethervim.run.plan")
   local first ---@type string?
   for _, kind in ipairs({ "file", "project" }) do
-    local plan = run.chosen(ctx, run.await(function(done) run.resolve(kind, 0, done) end))
-    if plan and not plan[field] and run.yours(kind, ctx) then
-      plan = run.chosen(ctx, run.await(function(done) run.resolve(kind, 0, done, true) end))
+    local answer = plans.await(function(done) plans.resolve(kind, 0, done) end)
+    local plan = run.chosen(ctx, answer)
+    if plan and not plan[field] and answer.yours then
+      plan = run.chosen(ctx, plans.await(function(done) plans.resolve(kind, 0, done, true) end))
     end
     if not plan then return nil, false end
     if plan[field] then return plan end
@@ -140,7 +142,7 @@ function M.program(dap, base, check)
     if why then return why end
 
     local built = require("noethervim.statusline.busy").start("building")
-    local out = require("noethervim.run").await(function(done)
+    local out = require("noethervim.run.plan").await(function(done)
       vim.system({ vim.o.shell, vim.o.shellcmdflag, plan.build }, { cwd = plan.cwd, text = true }, vim.schedule_wrap(done))
     end) ---@type vim.SystemCompleted
     built()
@@ -184,9 +186,9 @@ end
 ---@param again? boolean  ask, whatever was started before
 function M.start(dap, again)
   local buf = vim.api.nvim_get_current_buf()
-  local ctx = require("noethervim.run").context(buf)
+  local ctx = require("noethervim.run.plan").context(buf)
   if not ctx then return dap.continue() end
-  local root = require("noethervim.project").root(ctx.path, ctx.ft) or ctx.path
+  local root = require("noethervim.language").root(ctx.path, ctx.ft) or ctx.path
   coroutine.wrap(function()
     local configs = {}
     local sources = vim.tbl_keys(dap.providers.configs)

@@ -129,8 +129,8 @@
 ---@field save? boolean Write the file, and the project's other changed files, before running. Default: true.
 ---@field focus? boolean|{ file?: boolean, project?: boolean } Whether a run moves the cursor into its output. Default: `<Leader>rf` does, `<Leader>rp` does not.
 ---@field configure? boolean Whether opening a CMake or Meson project that was never configured does it, which clangd needs to find the headers: `true` without asking, `false` never. Default: you are shown the command and asked.
----@field file? table<string, string|fun(ctx: noethervim.RunContext): string|noethervim.RunPlan|nil> Your command for `<Leader>rf`, `<Leader>rc` and `<Leader>rT`, by filetype or by project directory (a key with a `/`). `{file}`, `{dir}` and `{args}` are filled in; without `{file}` the file is added at the end.
----@field project? table<string, string|fun(ctx: noethervim.RunContext): string|noethervim.RunPlan|nil> The same for `<Leader>rp`: `{ ["~/code/site"] = "make serve" }`.
+---@field file? table<string, noethervim.Command> Your command for `<Leader>rf`, `<Leader>rc` and `<Leader>rT` in one project, by its directory: `{ ["~/code/site"] = "make check FILE={file}" }`. `{file}`, `{dir}` and `{args}` are filled in. For a whole language, write it in `lua/languages/<filetype>.lua`.
+---@field project? table<string, noethervim.Command> The same for `<Leader>rp`: `{ ["~/code/site"] = "make serve" }`.
 
 ---@class noethervim.UserConfig
 ---

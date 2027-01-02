@@ -10,7 +10,7 @@ local M = {}
 ---@param dir string
 ---@return string? root
 function M.root(runner, dir)
-  local web = require("noethervim.language.web")
+  local web = require("noethervim.language.node")
   local top = web.top(dir)
   if not top then return nil end
   if web.test_runner(dir) == runner then return top end
@@ -28,7 +28,7 @@ end
 ---@param runner "jest"|"vitest"
 ---@return fun(path?: string): boolean
 local function is_test_file(runner)
-  local web = require("noethervim.language.web")
+  local web = require("noethervim.language.node")
   return function(path) return path ~= nil and web.is_test_file(path) and web.test_runner(path) == runner end
 end
 
@@ -168,12 +168,12 @@ end
 
 ---@return table[]
 function M.adapters()
-  local web = require("noethervim.language.web")
+  local web = require("noethervim.language.node")
   local adapters = { require("neotest-jest")({ cwd = web.root }), require("neotest-vitest")({ cwd = web.vitest_dir,
     -- The plugin looks in the nearest node_modules only. In a workspace that
     -- is the cache Vitest itself leaves in the package, and every run after
     -- the first failed: the command is at the top.
-    vitestCommand = function(path) return require("noethervim.project").node_bin(path, "vitest") or "vitest" end }) }
+    vitestCommand = function(path) return require("noethervim.language.node").node_bin(path, "vitest") or "vitest" end }) }
   adapters[1].is_test_file, adapters[2].is_test_file = is_test_file("jest"), is_test_file("vitest")
   -- Each claims only a package it runs. The plugins claim any package, and
   -- "all the tests here" then went to whichever had looked first: for a

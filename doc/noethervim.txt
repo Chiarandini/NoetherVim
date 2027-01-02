@@ -1752,27 +1752,33 @@ Running code: ~
     asdf, pyenv, rbenv, nodenv or goenv for the file's directory, so a
     project pinned to an older Python gets that one.
 
-    Your own commands go in `lua/config.lua`, by filetype or by project
-    directory (a key with a `/`), and win over all of the above: >lua
+    Your own command for one project goes in `lua/config.lua`, under the
+    project's directory, and wins over all of the above: >lua
         run = {
-          file    = { python = "python3 -X dev" },
           project = { ["~/code/site"] = "make serve" },
         }
 <
-    `{file}`, `{dir}` and `{args}` are filled in; without `{file}` a file's
-    command gets it at the end. `<F5>` starts what NoetherVim would, unless
-    the command is a table that also says how to `build` and which `program`
-    that makes; in JavaScript the debugger follows a command as well. A
-    function receives the file's `path`, `dir`, `ft` and `args`, and returns
-    the command, or nil for NoetherVim's. In the same table, `configure =
-    true` sets up a CMake or Meson project when you open it without asking,
-    and `false` never asks; `save = false` runs what is on disk, and `focus =
-    false` leaves the cursor in the code. For one of the two keys: `focus = {
-    project = false }`, if your projects are servers.
+    `file` beside `project` is for `rf`. `{file}`, `{dir}` and `{args}` are
+    filled in; without `{args}`, the arguments go at the end. `<F5>` starts
+    what NoetherVim would, unless the command is a table that also says how to
+    `build` and which `program` that makes; in JavaScript the debugger follows
+    a command as well. A function receives the file's `path`, `dir` and
+    `root`, and returns the command, or nil for NoetherVim's.
+
+    In the same table, `configure = true` sets up a CMake or Meson project
+    when you open it without asking, and `false` never asks; `save = false`
+    runs what is on disk, and `focus = false` leaves the cursor in the code.
+    For one of the two keys: `focus = { project = false }`, if your projects
+    are servers.
 
                                                       *noethervim-own-language*
-    A language that is not here: describe it in `lua/languages/<filetype>.lua`
-    (experimental). `:NoetherVim templates` has one for Zig, and
+    For every project of a language, and for a language that is not here:
+    `lua/languages/<filetype>.lua` (experimental). For one of the above it
+    holds only what you change: >lua
+        -- lua/languages/python.lua
+        return { file = "python3 -X dev {file}" }
+<
+    `:NoetherVim templates` has a whole language, Zig, and
     docs/languages/your-own.md lists the fields.
 
                                                           *noethervim-cmake*

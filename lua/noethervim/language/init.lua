@@ -1,6 +1,9 @@
 --- What NoetherVim knows about programming in each language: how to start a
 --- project, how to run a file and the project around it, what has to be in
---- place, and where to learn it. One file each beside this one.
+--- place, and where to learn it. One file each in lua/noethervim/languages/,
+--- and yours in lua/languages/, read and put together by language/load.lua.
+--- Beside this one is what several of those files, and the bundles, need to
+--- know of a toolchain: cmake.lua, python.lua, node.lua.
 ---
 --- The run keys, `:NoetherVim language`, `:checkhealth noethervim` and the
 --- pages in docs/languages/ all read these, so that they cannot disagree.
@@ -14,27 +17,38 @@ local M = {}
 ---@class noethervim.RunContext
 ---@field path string   absolute path of the file
 ---@field dir string    directory holding it
+---@field root? string  the project it is in
+---@field text fun(): string  the file's contents, read once
+---@field tool fun(name: string): string  a program as mise, asdf, pyenv and the like give it for this directory
 ---@field ft string
 ---@field itself string the file as a program of its project: its path there
 ---@field args string   the arguments kept for it, as typed; "" for none
 ---@field given fun(program?: string): string  the ones kept for a program, by its plan's `takes`, or for the project
----@field text fun(): string  the file's contents, read once
+---@field await fun(start: fun(done: fun(answer: any))): any  wait for something that calls back
+---@field looking? boolean  of `tests`: it is only to be shown, and nothing may be started to find out
 
---- One way to run something. `cmd` is a shell command.
+--- What `file`, `project` and `tests` may be: a command, a plan, or a function
+--- that gives either, or nil to leave it to what would have run otherwise.
+---@alias noethervim.Command string|noethervim.RunPlan|fun(ctx: noethervim.RunContext): string|noethervim.RunPlan|nil
+
+--- One way to run something. In `cmd` and `build`, which are shell commands,
+--- `{file}`, `{dir}`, `{args}` and `{program}` are filled in.
 ---@class noethervim.RunPlan
----@field cmd? string
----@field cwd? string    where to run it; the file's directory by default
----@field takes? string   the program it starts, by a name of its own in the project: what its arguments are kept for
+---@field cmd? string    by default `build`, and then the program
+---@field build? string  the command that only builds, for the debugger
+---@field program? string|fun(stdout: string): string?, string?  what it builds, from `cwd`; for a file, a place in the cache by default. A function is given what the build printed, and returns the path, or nil and why not
+---@field cwd? string    where to run it: the project, or the directory of the file, by default
 ---@field note? string   said beside it: what will not happen, and why
 ---@field error? string  why there is nothing to run, with what to do about it
----@field build? string    compiled languages: the command that builds the program for the debugger
----@field program? string|fun(stdout: string): string?, string?  what it builds: a path, or where to find it (or why not) from what the build printed
+---@field takes? string|false  the program it starts, by a name of its own in the project: what its arguments are kept for. `cmd` then has them already (`ctx.given`). false: it takes none
+---@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
 ---@field debug? { program?: string, module?: string, args?: string[] }  interpreted languages: what the debugger starts
 ---@field script? string   JavaScript: the package.json script it is
 ---@field args? string     and what it is given
 ---@field busy? string     what the statusline says while it runs
 ---@field says? string     a test command in the words you would type: `make test`
----@field choose? { prompt: string, own?: boolean, items: { label: string, plan: noethervim.RunPlan }[] }
+---@field each? boolean    of `tests`: neotest runs them one by one as well
+---@field yours? boolean   a command of yours in the place of one of NoetherVim's
 
 ---@class noethervim.CardKey
 ---@field [1] string   the key
@@ -66,44 +80,97 @@ local M = {}
 ---@field link? string
 ---@field cwd? string
 
----@class noethervim.Language
----@field name string
----@field fts string[]
----@field root? fun(path: string): string?
+--- What a language file returns, yours (lua/languages/) and NoetherVim's
+--- (lua/noethervim/languages/). Of yours over one of NoetherVim's, only what you
+--- change.
+---@class noethervim.LanguageFile
+---@field name? string  what it is called: `Zig`
+---@field install? { exe?: string, link: string, version?: string, text?: string, cmd?: string }  `exe`, its main program; `link`, the page that says how to get it; `version`, the command that prints its version (`<exe> --version` by default). `text` and `cmd`: what to install, and the command for it
+---@field root? string[]|fun(path: string): string?  the files at the top of a project, or the directory for a file
+---@field start? string|fun(dir?: string): noethervim.ProjectStart  the command that makes the current directory a project
+---@field file? noethervim.Command  what `<Leader>rf` runs; what `project` does, when it gives nothing
+---@field project? noethervim.Command  what `<Leader>rp` runs
+---@field tests? noethervim.Command  what `<Leader>ta` runs: all of them at once. Leave it out where a neotest adapter lists them
+---@field errors? string  the 'errorformat' of what a failed run prints
+---@field debugger? "codelldb"|{ package: string, exe?: string }  for a language compiled to native programs, whose `file` or `project` says how to `build` one. A table: Mason's name for the debugger, and its executable where that has another
+---@field learn? { [1]: string, [2]: string }[]  pages to read: a title and a link
+---
+--- The rest may change in any release.
 ---@field top? fun(path: string): string?  the workspace the package at `root` is one of, or `root`
----@field file? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
----@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan))
----@field debugger? { package: string, exe?: string }  a debugger that runs native programs: Mason's name for it, and its executable where that has another
+---@field toolchain? fun(path?: string): noethervim.Check
+---@field place? fun(path: string, root?: string): noethervim.Check  the project or environment of a file
+---@field server? fun(): noethervim.Check?  its language server, when that is not Mason's to install; nil when it is there
 ---@field ready? fun(kind: "test"|"debug", ctx: noethervim.RunContext): string?, string?, boolean?  what stops it before it starts, and the command that helps
 ---@field preview? fun(ctx: noethervim.RunContext): string?  what running means, where working out the command would start something
----@field install { text: string, link: string, exe?: string, cmd?: string }  `exe`: the program itself, when `text` is its name
----@field toolchain fun(path?: string): noethervim.Check
----@field server? fun(): noethervim.Check?  its language server, when that is not Mason's to install; nil when it is there
----@field place fun(path: string): noethervim.Check  the project or environment of a file
----@field start fun(dir?: string): { here?: string, new?: string, help?: string, open?: string, link: string, says?: string }  the first command of a project: in `dir`, or in a new folder
----@field errors? string  'errorformat' of what a failed run prints
----@field error_says? string  Lua pattern for what went wrong, where the lines of `errors` name only places; over the whole output, each line after a "\n"
----@field error_last? boolean  the line to go to is the last one of a traceback, not the first
----@field tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?), still?: boolean)  the command for all the project's tests, where neotest cannot list them; nil where it can. `still`: nothing may be started to find out
 ---@field test_file? fun(ctx: noethervim.RunContext): { path: string, lines?: string[] }?  where the tests of a file go, and how they begin; nil for a test itself
----@field repl? table<string, string>  filetypes with an interpreter to send code to, and its name
----@field library? fun(path: string): noethervim.CheckButton  how a project takes in a library
 ---@field code_file? fun(ctx: noethervim.RunContext): string|false|nil  of a test file, the code it tests, or false when that is not found; nil for any other file
 ---@field tests_inside? string  the line where the tests in a file of code begin, as a pattern
+---@field library? fun(path: string): noethervim.CheckButton  how a project takes in a library
+---@field error_says? string  Lua pattern for what went wrong, where the lines of `errors` name only places; over the whole output, each line after a "\n"
+---@field error_last? boolean  the line to go to is the last one of a traceback, not the first
+---@field repl? table<string, string>  filetypes with an interpreter to send code to, and its name
 ---@field commands? { [1]: string, [2]: string }[]  what else its bundle can do
+
+--- The first command of a project: in a directory, or in a new folder.
+---@alias noethervim.ProjectStart { here?: string, new?: string, help?: string, open?: string, link: string, says?: string }
+
+--- A language as the keys and the card get it: what the files say, with what
+--- they left out filled in (language/load.lua).
+---@class noethervim.Language: noethervim.LanguageFile
+---@field ft string  the filetype that describes it
+---@field name string
+---@field install { text: string, link: string, exe?: string, cmd?: string }
+---@field root fun(path: string): string?
+---@field file fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan), whose?: "yours"|"ours")
+---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan), whose?: "yours"|"ours")
+---@field tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))
+---@field toolchain fun(path?: string): noethervim.Check
+---@field place fun(path: string): noethervim.Check
+---@field start fun(dir?: string): noethervim.ProjectStart
+---@field preview? fun(ctx: noethervim.RunContext, kind: noethervim.RunKind, done: fun(what: string?))
+---@field debugger? { package: string, exe?: string }
 ---@field learn { [1]: string, [2]: string }[]
 ---@field knows? { test: boolean, debug: boolean }  whether it says how to test and debug; one of NoetherVim's own does
-
-local FILES = { python = "python", rust = "rust", go = "go", gomod = "go", c = "c", cpp = "c", objc = "c",
-  cmake = "c", java = "java", javascript = "web", typescript = "web", javascriptreact = "web",
-  typescriptreact = "web", html = "web" }
+---@field quiet boolean  only an interpreter is known: it runs, and there is nothing to say of it
 
 ---@param ft string
 ---@return noethervim.Language?
-function M.get(ft)
-  local file = FILES[ft]
-  if file then return require("noethervim.language." .. file) end
-  return (require("noethervim.language.user").get(ft))
+function M.get(ft) return (require("noethervim.language.load").get(ft)) end
+
+--- The same, without the ones of which only the interpreter is known.
+---@param ft string
+---@return noethervim.Language?
+function M.described(ft)
+  local lang = M.get(ft)
+  return lang and not lang.quiet and lang or nil
+end
+
+--- The project a file is in, by its own language.
+---@param path string
+---@param ft string
+---@return string?
+function M.own_root(path, ft)
+  local lang = M.get(ft)
+  return lang and lang.root(path) or nil
+end
+
+--- The root of the project a file of filetype `ft` belongs to: the nearest
+--- marker of its own language, so a Python script under a package.json is not
+--- a JavaScript project's. Falls back to the repository.
+---@param path string
+---@param ft string
+---@return string?
+function M.root(path, ft)
+  return M.own_root(path, ft) or (require("noethervim.project").up(path, { ".git" }))
+end
+
+--- Where the project as a whole begins: a workspace, for a package of one.
+---@param path string
+---@param ft string
+---@return string?
+function M.top(path, ft)
+  local lang = M.get(ft)
+  return lang and lang.top and lang.top(path) or M.root(path, ft)
 end
 
 --- The bundle that says it is for filetype `ft` in its header, whether
@@ -136,7 +203,7 @@ end
 function M.on(ft)
   local key, on = M.bundle(ft)
   if key then return on == true end
-  return M.get(ft) ~= nil
+  return M.described(ft) ~= nil
 end
 
 --- The first line of what `cmd --version` prints, or nil when it does not
@@ -149,17 +216,17 @@ function M.version(cmd)
   return vim.trim((r.stdout or "") .. "\n" .. (r.stderr or "")):match("[^\n]+")
 end
 
---- The languages, by name.
+--- The languages, by name, without the ones of which only the interpreter is
+--- known.
 ---@return table<string, noethervim.Language>
 function M.all()
   local out = {}
-  for _, file in pairs(FILES) do
-    local lang = require("noethervim.language." .. file)
-    out[lang.name] = lang
-  end
-  for _, ft in ipairs(require("noethervim.config").languages()) do
-    local lang = not FILES[ft] and M.get(ft)
-    if lang then out[out[lang.name] and ("%s (%s)"):format(lang.name, ft) or lang.name] = lang end
+  for _, ft in ipairs(M.filetypes()) do
+    local lang = M.described(ft)
+    -- Not the ones another describes: C++ is with C.
+    if lang and lang.ft == ft then
+      out[out[lang.name] and ("%s (%s)"):format(lang.name, ft) or lang.name] = lang
+    end
   end
   return out
 end
@@ -183,7 +250,7 @@ end
 ---@param buf? integer
 ---@return string? why, string? cmd, boolean? soon  the command that puts it right, when there is one; whether it is on its way
 function M.ready(kind, buf)
-  local ctx, err = require("noethervim.run").context(buf)
+  local ctx, err = require("noethervim.run.plan").context(buf)
   if not ctx then return err end
   local lang = M.get(ctx.ft)
   local bundle, on = M.bundle(ctx.ft)
@@ -213,20 +280,35 @@ end
 function M.tests(ctx, done, still)
   local lang = M.get(ctx.ft)
   if not (lang and lang.tests) then return done(nil) end
-  lang.tests(ctx, done, still)
+  ctx.looking = still
+  lang.tests(ctx, done)
 end
 
---- The filetypes a language file covers, yours included.
----@return table<string, string>
-function M.files()
-  local files = vim.deepcopy(FILES)
-  for _, ft in ipairs(require("noethervim.config").languages()) do files[ft] = files[ft] or "user" end
-  return files
+--- The filetypes that are described, yours included, in order. NoetherVim's
+--- come first. No file is read for it.
+---@param all? boolean  the ones of which only the interpreter is known too
+---@return string[]
+function M.filetypes(all)
+  local load = require("noethervim.language.load")
+  local ours, fts = load.ours(), {}
+  local yours = {}
+  for _, ft in ipairs(require("noethervim.config").languages()) do yours[ft] = true end
+  for ft in vim.spairs(ours) do
+    if all or not load.quiet(ft) or yours[ft] then fts[#fts + 1] = ft end
+  end
+  for ft in vim.spairs(yours) do
+    if not ours[ft] then fts[#fts + 1] = ft end
+  end
+  return fts
 end
 
---- Whether NoetherVim has a description of its own for `ft`.
+--- Whether NoetherVim has a description of its own for `ft`, beyond its
+--- interpreter.
 ---@param ft string
 ---@return boolean
-function M.ours(ft) return FILES[ft] ~= nil end
+function M.ours(ft)
+  local load = require("noethervim.language.load")
+  return load.ours()[ft] == true and not load.quiet(ft)
+end
 
 return M

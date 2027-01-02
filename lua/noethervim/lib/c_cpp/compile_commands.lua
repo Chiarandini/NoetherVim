@@ -80,7 +80,7 @@ end
 ---@param command string
 ---@param go fun()
 function M.ask(root, tool, command, go)
-  local notice, set = require("noethervim.util.notice"), require("noethervim.run").config().configure
+  local notice, set = require("noethervim.util.notice"), require("noethervim.run.plan").config().configure
   if set == false or set == nil and notice.seen("configure-not:" .. root) then return end
   if set or notice.seen("configure-always") then return go() end
   local items = {
@@ -136,7 +136,7 @@ function M.setup()
     end,
   })
   local group = vim.api.nvim_create_augroup("noethervim.compile_commands", { clear = true })
-  if require("noethervim.run").config().configure ~= false then
+  if require("noethervim.run.plan").config().configure ~= false then
     vim.api.nvim_create_autocmd("FileType", {
       group = group,
       pattern = { "c", "cpp" },

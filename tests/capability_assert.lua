@@ -510,7 +510,7 @@ else
 						or ("no results within budget; configured: "
 							.. table.concat(names, ", ") .. extra))
 				elseif not vim.iter(ntcfg.adapters):any(function(a)
-					return a.root(vim.fs.dirname(test_path)) == require("noethervim.project").top(test_path, vim.bo[tbuf].filetype)
+					return a.root(vim.fs.dirname(test_path)) == require("noethervim.language").top(test_path, vim.bo[tbuf].filetype)
 				end) then
 					-- "All the tests" asks neotest for the one directory, and
 					-- finds them under the other.

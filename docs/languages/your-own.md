@@ -2,9 +2,13 @@
 
 *Experimental: the fields may change before 1.0, and NEWS.md will say so.*
 
-For a language that has no bundle you can write what the keys do: run a file
-or a project, run its tests, debug it. `:NoetherVim language` then works for
-it as for the others. One file describes it, named after the filetype:
+You can write what the keys do in a language: run a file or a project, run its
+tests, debug it. This page begins with a language that has no bundle.
+[Changing one of NoetherVim's](#changing-one-of-noethervims) is the same file
+with less in it.
+
+For a language of your own, `:NoetherVim language` works
+as it does for the others. One file describes it, named after the filetype:
 `lua/languages/zig.lua` for Zig. Run `:set filetype?` in a file to see the
 name.
 
@@ -40,7 +44,8 @@ return {
 
 `file`, `project` and `tests` are a command, a table, or a function that
 returns one of the two. The function is given `path`, `dir`, `root` (the
-project, or nil) and `text()` (what is in the file). In a command, `{file}`,
+project, or nil), `text()` (what is in the file) and `tool(name)` (the program
+of that name that mise, asdf, pyenv and the like use here). In a command, `{file}`,
 `{dir}` and `{args}` are filled in, and `{program}` in one that builds. The
 arguments you set with `<Leader>ra` go to the end of a command without
 `{args}`; `tests` gets none.
@@ -55,6 +60,55 @@ A table says more than a command can:
 - `cwd`: where; the project, or the directory of the file, by default. A
   relative one begins there.
 - `note`: something to say beside it.
+
+## Changing one of NoetherVim's
+
+A file named after one of NoetherVim's languages is laid over NoetherVim's
+own, so write only what you change:
+
+```lua
+-- ~/.config/nvim/lua/languages/python.lua
+return {
+  file = function(ctx)
+    if ctx.root then return nil end
+    return "python3 -X dev {file}"
+  end,
+}
+```
+
+- A field of yours replaces NoetherVim's. So does a table, whole: `learn` with
+  one page in it is that one page.
+- A function that returns nil leaves it to NoetherVim. Here, a file in a
+  project runs as it did.
+- `<F5>` builds what your command says with `build`. Without one it starts
+  what NoetherVim would.
+- With `tests` of yours, `<Leader>ta` runs them, and `<Leader>tt` still runs
+  the one under the cursor.
+
+TypeScript, JSX and HTML use `javascript`, and C++ uses `c`. A file of yours
+changes only the filetype it is named after. To change a second one in the
+same way, let its file name the first:
+
+```lua
+-- ~/.config/nvim/lua/languages/typescript.lua
+return "javascript"
+```
+
+NoetherVim's own are in
+[lua/noethervim/languages](../../lua/noethervim/languages), in the same format.
+They are good to read, and not to copy: a copy no longer gets the fixes.
+
+For a command in one project only, use `run` in `lua/config.lua`
+([how](README.md#a-command-of-your-own)).
+
+## The fields that may change
+
+NoetherVim's own files use some fields more, for what one language needs:
+`toolchain`, `place`, `ready`, `test_file`, `code_file` and others. They are
+described with their types in
+[lua/noethervim/language/init.lua](../../lua/noethervim/language/init.lua), at
+`noethervim.LanguageFile`. You can use them, but they may change in any
+release.
 
 ## The language server, the formatter, the highlighting
 
@@ -75,9 +129,7 @@ the test bundle shows, and leave `tests` out.
 
 ## When something is wrong
 
-- **Nothing changed.** A language is read once: restart Neovim.
+- **Nothing changed.** The file is read again when you save it. Look at its
+  name: it has to be the filetype, as `:set filetype?` gives it.
 - **"is not used".** The message names the field. `:checkhealth noethervim`
   has it too.
-- **The language is one of NoetherVim's.** Then the file is not read. Change
-  its commands with `run` in `lua/config.lua`
-  ([how](README.md#a-command-of-your-own)).

@@ -3,8 +3,8 @@
 local project = require("noethervim.project")
 local esc = vim.fn.shellescape
 
----@class noethervim.language.go: noethervim.Language
-local M = { name = "Go", fts = { "go", "gomod" } }
+---@type noethervim.LanguageFile
+local M = { name = "Go", root = { "go.mod" } }
 
 M.debugger = { package = "delve", exe = "dlv" }
 
@@ -13,8 +13,6 @@ M.errors = [[%f:%l:%c: %m,%*\s%f:%l +0x%.%#]]
 M.error_says = "\n(panic: [^\n]+)"
 
 M.install = { text = "Go", exe = "go", link = "https://go.dev/doc/install" }
-
-function M.root(path) return (project.up(path, { "go.mod" })) end
 
 --- The program in `dir`, by where it is in the module.
 local function program(root, dir)
@@ -41,44 +39,44 @@ local function is_main(dir)
   return false
 end
 
-function M.file(ctx, done)
+function M.file(ctx)
   local text = ctx.text()
-  local root = M.root(ctx.path)
+  local root = ctx.root
   if not root or ("\n" .. text):find("\n//go:build ignore") then
-    return done({ cmd = "go run " .. esc(ctx.path) .. args(ctx, ctx.itself), program = ctx.path, takes = ctx.itself })
+    return { cmd = "go run " .. esc(ctx.path) .. args(ctx, ctx.itself), program = ctx.path, takes = ctx.itself }
   end
   local package = package_of(text)
   if ctx.path:find("_test%.go$") or package ~= "main" then
     -- Completion offers the folder's name first, and `go test` then calls it
     -- a success.
     if package and not ctx.path:find("_test%.go$") and ("\n" .. text):find("\nfunc%s+main%s*%(%s*%)") then
-      return done({ error = ("Only `package main` runs as a program, and this file says `package %s`. "
-        .. "Change that line to `package main`."):format(package) })
+      return { error = ("Only `package main` runs as a program, and this file says `package %s`. "
+        .. "Change that line to `package main`."):format(package) }
     end
-    return done({ cmd = "go test -v" })
+    return { cmd = "go test -v", takes = false }
   end
   -- The package, so that the files beside this one are compiled with it.
   -- From the module's top, where you would type it and where the paths you
   -- give the program begin.
   local rel = vim.fs.relpath(root, ctx.dir) or "."
   local takes = program(root, ctx.dir)
-  done({ cmd = "go run " .. (rel == "." and "." or esc("./" .. rel)) .. args(ctx, takes), cwd = root, program = ctx.dir, takes = takes })
+  return { cmd = "go run " .. (rel == "." and "." or esc("./" .. rel)) .. args(ctx, takes), cwd = root, program = ctx.dir, takes = takes }
 end
 
 function M.ready(kind, ctx)
   if vim.fn.executable("go") ~= 1 then return require("noethervim.language").absent("Go", M.install.link) end
-  if kind == "test" and not M.root(ctx.path) then
+  if kind == "test" and not ctx.root then
     return "Go tests need a module: `go mod init example.com/name`",
       M.start(ctx.dir).here
   end
 end
 
-function M.project(ctx, done)
-  local root = M.root(ctx.path)
-  if not root then return done({ error = "No Go module here (looked for go.mod)." }) end
+function M.project(ctx)
+  local root = ctx.root
+  if not root then return { error = "No Go module here (looked for go.mod)." } end
   if is_main(root) then
     local takes = program(root, root)
-    return done({ cmd = "go run ." .. args(ctx, takes), cwd = root, program = root, takes = takes })
+    return { cmd = "go run ." .. args(ctx, takes), cwd = root, program = root, takes = takes }
   end
   local items = {}
   for _, dir in ipairs(vim.fn.glob(root .. "/cmd/*", true, true)) do
@@ -89,9 +87,9 @@ function M.project(ctx, done)
         program = dir, takes = takes } }
     end
   end
-  if #items == 0 then return done({ cmd = "go test ./...", cwd = root }) end
-  if #items == 1 then return done(items[1].plan) end
-  done({ choose = { prompt = "Run which command?", items = items } })
+  if #items == 0 then return { cmd = "go test ./...", cwd = root, takes = false } end
+  if #items == 1 then return items[1].plan end
+  return { choose = { prompt = "Run which command?", items = items } }
 end
 
 function M.toolchain()
@@ -102,8 +100,7 @@ function M.toolchain()
   return { id = "toolchain", state = "ok", text = (go:gsub("^go version go", "Go "):gsub(" %S+$", "")) }
 end
 
-function M.place(path)
-  local root = M.root(path)
+function M.place(path, root)
   if root then
     local name = (project.read(root .. "/go.mod") or ""):match("module%s+(%S+)")
     return { id = "project", state = "ok", text = "the module " .. (name or vim.fs.basename(root)), cwd = root }
@@ -113,7 +110,7 @@ function M.place(path)
 end
 
 function M.test_file(ctx)
-  if ctx.path:find("_test%.go$") or not M.root(ctx.path) then return nil end
+  if ctx.path:find("_test%.go$") or not ctx.root then return nil end
   local fn = ("\n" .. ctx.text()):match("\nfunc (%u%w*)%(") or "Something"
   return { path = (ctx.path:gsub("%.go$", "_test.go")), lines = { "package " .. (package_of(ctx.text()) or "main"), "",
     'import "testing"', "", ("func Test%s(t *testing.T) {"):format(fn),

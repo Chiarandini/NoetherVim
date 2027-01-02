@@ -38,7 +38,7 @@ end
 ---@param root string?
 ---@return table<string, string>
 function M.deps(root)
-  local pkg = root and require("noethervim.project").package(root) or {}
+  local pkg = root and require("noethervim.language.node").package(root) or {}
   return vim.tbl_extend("keep", {}, pkg.dependencies or {}, pkg.devDependencies or {})
 end
 
@@ -99,19 +99,20 @@ end
 ---@param plan? noethervim.RunPlan  how the project starts, when that is known
 ---@return string|false|nil why
 local function page(config, ctx, plan)
-  local web, run = require("noethervim.language.web"), require("noethervim.run")
+  local web, run = require("noethervim.language.node"), require("noethervim.run")
+  local plans = require("noethervim.run.plan")
   local exe = browser()
   if not exe then return "Debugging a page needs Chrome, Edge, Brave or Chromium, and none was found." end
   local root = plan and plan.cwd or web.root(ctx.path)
   local url = root and run.served[root] or address(root)
   -- Two projects share the default: another one of yours can be what answers.
   local other = vim.iter(run.served):any(function(cwd, at) return cwd ~= root and at == url end)
-  if root and (other or not run.await(function(done) listening(url, done) end)) then
-    plan = run.chosen(ctx, plan or run.await(function(done) run.resolve("project", 0, done) end))
+  if root and (other or not plans.await(function(done) listening(url, done) end)) then
+    plan = run.chosen(ctx, plan or plans.await(function(done) plans.resolve("project", 0, done) end))
     if not plan then return false end
     if plan.error then return plan.error end
     if not run.serve then return ("Nothing answers at %s. Start the project first."):format(url) end
-    local served = run.await(function(done) serve(plan, ctx, done) end)
+    local served = plans.await(function(done) serve(plan, ctx, done) end)
     if not served then return "The project printed no address to open. See the output below." end
     url, root = served, plan.cwd
   end
@@ -149,7 +150,7 @@ end
 ---@param ft string
 ---@return table[]
 function M.entries(dap, ft)
-  local web = require("noethervim.language.web")
+  local web = require("noethervim.language.node")
   local list = {}
   -- JSX is compiled by the project: Node cannot start such a file.
   if not ft:find("react$") then
@@ -162,8 +163,8 @@ function M.entries(dap, ft)
   end
   list[#list + 1] = entry(dap, { name = "The project, by its start or dev script", console = "integratedTerminal" },
     function(config, ctx)
-      local run = require("noethervim.run")
-      local plan = run.chosen(ctx, run.await(function(done) run.resolve("project", 0, done) end))
+      local run, plans = require("noethervim.run"), require("noethervim.run.plan")
+      local plan = run.chosen(ctx, plans.await(function(done) plans.resolve("project", 0, done) end))
       if not plan then return false end
       if plan.error then return plan.error end
       -- A command of yours: the debugger follows the Node programs it starts.
@@ -173,16 +174,16 @@ function M.entries(dap, ft)
       end
       -- Vite only serves the files. The program is the page: a breakpoint in
       -- it is never reached in Vite itself.
-      local pkg = require("noethervim.project").package(plan.cwd) or {}
+      local pkg = require("noethervim.language.node").package(plan.cwd) or {}
       if vim.trim((pkg.scripts or {})[plan.script] or ""):find("^vite%f[%s%z]") and not M.deps(plan.cwd)["@sveltejs/kit"]
         and not vim.trim(pkg.scripts[plan.script]):find("^vite%s+%a+") then
         return page(config, ctx, plan)
       end
-      local pm = require("noethervim.project").package_manager(plan.cwd)
+      local pm = require("noethervim.language.node").package_manager(plan.cwd)
       config.runtimeExecutable, config.runtimeArgs, config.cwd = pm, { "run", plan.script }, plan.cwd
       if plan.args ~= "" then
         if pm == "npm" then table.insert(config.runtimeArgs, "--") end
-        config.args = run.words(plan.args, plan.cwd)
+        config.args = require("noethervim.run.arguments").words(plan.args, plan.cwd)
       end
     end)
   list[#list + 1] = entry(dap, { name = "The page in a browser", type = "pwa-chrome" },
@@ -190,12 +191,12 @@ function M.entries(dap, ft)
   list[#list + 1] = entry(dap, { request = "attach", name = "A program already running (started with node --inspect)",
     -- What --inspect-brk holds back would stay so, with nothing to say it.
     continueOnAttach = true }, function(config, ctx)
-      local run = require("noethervim.run")
-      local found = run.await(M.waiting)
+      local plans = require("noethervim.run.plan")
+      local found = plans.await(M.waiting)
       if #found == 0 then return "No program is waiting for the debugger. Start it with `node --inspect-brk file.js`." end
       local one = found[1]
       if #found > 1 then
-        one = run.await(function(done)
+        one = plans.await(function(done)
           vim.ui.select(found, { prompt = "Which program?", format_item = function(p) return ("%s (port %d)"):format(p.title, p.port) end }, done)
         end)
         if not one then return false end

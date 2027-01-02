@@ -59,7 +59,7 @@ return {
 				-- iron asks again when it sends, and does not say for which file.
 				command = function(meta)
 					local buf = type(meta) == "table" and meta.current_bufnr or 0
-					return { require("noethervim.project").python(vim.api.nvim_buf_get_name(buf)).exe }
+					return { require("noethervim.language.python").find(vim.api.nvim_buf_get_name(buf)).exe }
 				end,
 				format  = require("iron.fts.common").bracketed_paste_python,
 			}

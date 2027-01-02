@@ -1,5 +1,5 @@
 --- The environment a Python buffer uses, as the python bundle shows and
---- applies it. noethervim.project finds it; this names it in the statusline,
+--- applies it. noethervim.language.python finds it; this names it in the statusline,
 --- hands it to the tests, and tells the language server when it changes.
 ---
 --- While the server cannot resolve imports and no environment is in use, the
@@ -49,7 +49,7 @@ end
 ---@param buf integer
 ---@return noethervim.Python
 local function python_of(buf)
-  return require("noethervim.project").python(vim.api.nvim_buf_get_name(buf))
+  return require("noethervim.language.python").find(vim.api.nvim_buf_get_name(buf))
 end
 
 --- Whether some environment is in use for `buf`. An import still missing
@@ -71,12 +71,15 @@ end
 ---@return string?
 function M.picked(path)
   local project = require("noethervim.project")
-  local root = project.up(path, project.PYTHON) or project.dir(path)
+  local function root_of(name)
+    return project.up(name, require("noethervim.language.python").PYTHON) or project.dir(name)
+  end
+  local root = root_of(path)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     local python = vim.b[buf].venv_selector_last_python
     if type(python) == "string" and python ~= "" then
       local name = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
-      if name == path or (project.up(name, project.PYTHON) or project.dir(name)) == root then return python end
+      if name == path or root_of(name) == root then return python end
     end
   end
 end
@@ -87,7 +90,7 @@ end
 ---@return string[]
 function M.command(root)
   require("nio").scheduler()
-  return { require("noethervim.project").python(root).exe }
+  return { require("noethervim.language.python").find(root).exe }
 end
 
 -- ── The language server ──────────────────────────────────────────────
@@ -98,7 +101,7 @@ end
 ---@param buf integer
 local function tell(buf)
   if not vim.api.nvim_buf_is_valid(buf) then return end
-  require("noethervim.project").python_async(vim.api.nvim_buf_get_name(buf), function(python)
+  require("noethervim.language.python").find_async(vim.api.nvim_buf_get_name(buf), function(python)
     if not python.env or not vim.api.nvim_buf_is_valid(buf) then return end
     for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
       if client.name == "basedpyright" or client.name == "pyright" then
@@ -131,7 +134,7 @@ local names = {} ---@type table<integer, string|false> the environment's name, b
 ---@param buf integer
 local function rename(buf)
   if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].filetype ~= "python" or vim.bo[buf].buftype ~= "" then return end
-  require("noethervim.project").python_async(vim.api.nvim_buf_get_name(buf), function(python)
+  require("noethervim.language.python").find_async(vim.api.nvim_buf_get_name(buf), function(python)
     local name = python.env and python.name or nil ---@type string|false|nil
     -- A tool that always keeps an environment (uv, poetry, ...), and none
     -- there. With only a requirements.txt it may be meant, so that waits for

@@ -119,13 +119,8 @@ local function run(kind, buf, lang, ctx, last, done)
       or { shown("<Leader>rp"), "run the project" } } } ---@type noethervim.Check
   local more = last and task_runner and { { shown("<Leader>ra"), "give the program arguments" },
     { "<C-w><C-r>", "show what it printed again, or hide it" } } or {}
-  local preview = lang.preview and not require("noethervim.run").yours(kind, ctx) and lang.preview(ctx)
-  if preview then
-    check.text, check.keys[1][3] = "ready", preview
-    vim.list_extend(check.keys, more)
-    return done(check)
-  end
-  require("noethervim.run").resolve(kind, buf, vim.schedule_wrap(function(plan)
+  local plans = require("noethervim.run.plan")
+  local function shows(plan)
     if plan.cmd then
       check.text = "ready"
       check.keys[1][3] = brief(plan.cmd, plan.cwd or ctx.dir)
@@ -138,7 +133,15 @@ local function run(kind, buf, lang, ctx, last, done)
     end
     vim.list_extend(check.keys, more)
     done(check)
-  end))
+  end
+  local function work_out() plans.resolve(kind, buf, vim.schedule_wrap(shows)) end
+  if not lang.preview or plans.yours(kind, ctx) then return work_out() end
+  lang.preview(ctx, kind, function(preview)
+    if not preview then return work_out() end
+    check.text, check.keys[1][3] = "ready", preview
+    vim.list_extend(check.keys, more)
+    done(check)
+  end)
 end
 
 ---@param kind "test"|"debug"
@@ -163,6 +166,10 @@ local function ready(kind, buf, lang, ctx, outside)
       if not own then return end
       if own.error then
         check.state, check.text, check.keys = "note", own.error, nil
+        return
+      end
+      if own.each then
+        check.keys[2][3] = brief(own.cmd, own.cwd)
         return
       end
       check.text = "all at once, with " .. own.says
@@ -232,7 +239,7 @@ function M.file(buf, lang, update)
   local function add(check) checks[#checks + 1] = check end
   add(bundles(ft, lang))
   if checks[1].absent then return update(checks) end
-  local ctx, err = require("noethervim.run").context(buf)
+  local ctx, err = require("noethervim.run.plan").context(buf)
   if not ctx then
     add({ id = "file", state = "note", text = err --[[@as string]] })
     return update(checks)

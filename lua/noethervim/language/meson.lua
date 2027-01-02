@@ -39,13 +39,13 @@ end
 
 --- The command that runs all its tests.
 ---@param ctx noethervim.RunContext
----@param done fun(plan: noethervim.RunPlan?)
-function M.tests(ctx, done)
+---@return noethervim.RunPlan
+function M.tests(ctx)
   local root = assert(M.root(ctx.path))
   local dir, ready = M.build_dir(root)
   dir = vim.fs.relpath(root, dir) or dir
-  done({ cwd = root, says = "meson test", cmd = (ready and "" or "meson setup " .. esc(dir) .. " && ")
-    .. "meson test -C " .. esc(dir) .. " --print-errorlogs" })
+  return { cwd = root, says = "meson test", cmd = (ready and "" or "meson setup " .. esc(dir) .. " && ")
+    .. "meson test -C " .. esc(dir) .. " --print-errorlogs" }
 end
 
 --- The programs it makes, the ones that are tests last.
@@ -93,37 +93,34 @@ end
 --- What running means for `ctx`: the program its file is in, else the
 --- project's. Sets the project up first when nobody has.
 ---@param ctx noethervim.RunContext
----@param done fun(plan: noethervim.RunPlan)
-function M.project(ctx, done)
+---@return noethervim.RunPlan
+function M.project(ctx)
   local root = assert(M.root(ctx.path))
   if vim.fn.executable(M.exe) ~= 1 then
-    return done({ error = M.MISSING })
+    return { error = M.MISSING }
   end
   local dir, ready = M.build_dir(root)
-  local function answer()
-    local all = M.programs(dir)
-    local function only(keep) return vim.tbl_filter(keep, all) end
-    local mine = only(function(t) return t.sources[ctx.path] ~= nil end)
-    local own = only(function(t) return not t.test end)
-    local items, rel = {}, vim.fs.relpath(root, dir) or dir
-    for _, target in ipairs(#mine > 0 and mine or #own > 0 and own or all) do
-      local build = ("meson compile -C %s %s"):format(esc(rel), esc(target.name .. ":executable"))
-      local given = ctx.given(target.name)
-      items[#items + 1] = { label = target.name, plan = { cwd = root, build = build, program = target.path, takes = target.name,
-        cmd = ("%s && %s%s"):format(build, esc(target.path), given ~= "" and " " .. given or "") } }
-    end
-    if #items == 0 then
-      return done({ cmd = "meson compile -C " .. esc(rel), cwd = root,
-        note = "Built only: this project has no program to run (executable())." })
-    end
-    if #items == 1 then return done(items[1].plan) end
-    done({ choose = { prompt = "Which program?", items = items } })
+  if not ready then
+    local err = ctx.await(function(done) M.setup(root, function(why) done(why or false) end) end)
+    if err then return { error = err } end
   end
-  if ready then return answer() end
-  M.setup(root, function(err)
-    if err then return done({ error = err }) end
-    answer()
-  end)
+  local all = M.programs(dir)
+  local function only(keep) return vim.tbl_filter(keep, all) end
+  local mine = only(function(t) return t.sources[ctx.path] ~= nil end)
+  local own = only(function(t) return not t.test end)
+  local items, rel = {}, vim.fs.relpath(root, dir) or dir
+  for _, target in ipairs(#mine > 0 and mine or #own > 0 and own or all) do
+    local build = ("meson compile -C %s %s"):format(esc(rel), esc(target.name .. ":executable"))
+    local given = ctx.given(target.name)
+    items[#items + 1] = { label = target.name, plan = { cwd = root, build = build, program = target.path, takes = target.name,
+      cmd = ("%s && %s%s"):format(build, esc(target.path), given ~= "" and " " .. given or "") } }
+  end
+  if #items == 0 then
+    return { cmd = "meson compile -C " .. esc(rel), cwd = root, takes = false,
+      note = "Built only: this project has no program to run (executable())." }
+  end
+  if #items == 1 then return items[1].plan end
+  return { choose = { prompt = "Which program?", items = items } }
 end
 
 return M

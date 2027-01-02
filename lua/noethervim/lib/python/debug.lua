@@ -15,7 +15,7 @@ local function this_file(dap, name, ask)
   return shared.entry(dap, { type = "python", name = name, own = true, console = "integratedTerminal" }, function(config, ctx)
     local python = require("noethervim.language.python")
     ---@type { python: noethervim.Python, module?: string, cwd: string, error?: string }
-    local how = require("noethervim.run").await(function(done) python.launch(ctx, done) end)
+    local how = python.launch(ctx)
     if how.error then return how.error end
     config.pythonPath, config.cwd = how.python.exe, how.cwd
     local script = python.script_of(ctx, how)
@@ -25,7 +25,7 @@ local function this_file(dap, name, ask)
       config.module = how.module
     end
     if ask then
-      config.args = require("noethervim.run").words(vim.fn.input("Arguments: "))
+      config.args = require("noethervim.run.arguments").words(vim.fn.input("Arguments: "))
     else
       config.args = shared.args(ctx, script and vim.fs.basename(script) or ctx.itself, how.cwd)
     end
@@ -36,14 +36,14 @@ end
 ---@param dap table
 local function the_project(dap)
   return shared.entry(dap, { type = "python", name = "The project", console = "integratedTerminal" }, function(config, ctx)
-    local run = require("noethervim.run")
-    local plan = run.chosen(ctx, run.await(function(done) run.resolve("project", 0, done) end))
+    local run, plans = require("noethervim.run"), require("noethervim.run.plan")
+    local plan = run.chosen(ctx, plans.await(function(done) plans.resolve("project", 0, done) end))
     if not plan then return false end
     if not plan.debug then
       return plan.error or "The project's command is not one the Python debugger can start. \"This file\" debugs the file you are in."
     end
     config.program, config.module, config.cwd = plan.debug.program, plan.debug.module, plan.cwd
-    config.pythonPath = require("noethervim.project").python(ctx.path).exe
+    config.pythonPath = require("noethervim.language.python").find(ctx.path).exe
     config.args = vim.list_extend(vim.list_slice(plan.debug.args or {}), shared.args(ctx, plan.takes, plan.cwd) or {})
   end)
 end
@@ -70,7 +70,7 @@ function M.setup()
     if (config.type == "python" or config.type == "debugpy") and config.request == "launch"
       and not config.pythonPath and not config.python then
       config = vim.tbl_extend("force", config, {
-        pythonPath = require("noethervim.project").python(vim.api.nvim_buf_get_name(0)).exe })
+        pythonPath = require("noethervim.language.python").find(vim.api.nvim_buf_get_name(0)).exe })
     end
     return config
   end

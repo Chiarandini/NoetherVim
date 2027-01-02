@@ -65,7 +65,7 @@ local function show(meta)
   local once = "Shown once per %s. `bundle_offers = false` in lua/config.lua turns this off for all %ss."
 
   local language = require("noethervim.language")
-  local lang = language.get(vim.bo.filetype)
+  local lang = language.described(vim.bo.filetype)
   local enabled = require("noethervim.catalog.meta").enabled()
   local companions = lang and vim.tbl_filter(function(k) return not enabled[k] end, language.companions()) or {}
   if not lang or #companions == 0 then
@@ -113,7 +113,7 @@ end
 ---@param ft string
 local function name_card(ft)
   local language, notice = require("noethervim.language"), require("noethervim.util.notice")
-  local lang = language.get(ft)
+  local lang = language.described(ft)
   if not lang then return end
   local key = "language-card:" .. lang.name
   if not language.on(ft) or notice.seen(key) then return end

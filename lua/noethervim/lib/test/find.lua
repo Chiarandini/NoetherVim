@@ -60,7 +60,7 @@ end
 ---@param client table  neotest.Client
 local function pick(client)
   local file = vim.fs.normalize(vim.api.nvim_buf_get_name(0))
-  local dir = require("noethervim.project").top(file, vim.bo.filetype) or vim.fs.normalize(vim.uv.cwd() or ".")
+  local dir = require("noethervim.language").top(file, vim.bo.filetype) or vim.fs.normalize(vim.uv.cwd() or ".")
   require("nio").run(function()
     local items = M.tests(client, dir, file)
     vim.schedule(function()
@@ -89,10 +89,10 @@ end
 
 ---@param client table  neotest.Client
 function M.pick(client)
-  local ctx = require("noethervim.run").context(0)
+  local ctx = require("noethervim.run.plan").context(0)
   if not ctx then return pick(client) end
   require("noethervim.language").tests(ctx, function(plan)
-    if not plan or plan.error then return pick(client) end
+    if not plan or plan.error or plan.each then return pick(client) end
     say(require("noethervim.lib.shared.tests").only_all(plan))
   end, true)
 end
@@ -113,9 +113,9 @@ local function inside(lang)
 end
 
 function M.go()
-  local ctx, err = require("noethervim.run").context(0)
+  local ctx, err = require("noethervim.run.plan").context(0)
   if not ctx then return say(err --[[@as string]], vim.log.levels.WARN) end
-  local lang = require("noethervim.language").get(ctx.ft)
+  local lang = require("noethervim.language").described(ctx.ft)
   if not lang then return say("NoetherVim does not know where the tests of this language are.") end
   local function edit(path) vim.cmd.edit(vim.fn.fnameescape(path)) end
 

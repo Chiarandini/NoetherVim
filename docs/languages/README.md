@@ -69,12 +69,22 @@ breakpoint before, or the program runs to its end. On a Mac laptop hold `fn` for
 
 ## A command of your own
 
-What the run keys run can be replaced for a filetype or a project, in
-`lua/config.lua`:
+For one project, name its directory in `lua/config.lua`:
 
 ```lua
 run = {
-  file    = { python = "python3 -X dev" },
   project = { ["~/code/site"] = "make serve" },
 },
 ```
+
+For every project of a language, write what you change in a file named after
+the filetype:
+
+```lua
+-- ~/.config/nvim/lua/languages/python.lua
+return {
+  file = "python3 -X dev {file}",
+}
+```
+
+[A language of your own](your-own.md) has all that can go in it.

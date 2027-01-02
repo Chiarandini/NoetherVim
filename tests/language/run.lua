@@ -248,19 +248,32 @@ local cases = {
 
   -- The rest, and yours
   { "lua", { ["a.lua"] = "" }, "a.lua", file = { "'lua' '@/a.lua'", "@" }, project = "!how to run a lua project" },
-  { "no interpreter", { ["a.R"] = "" }, "a.R", file = "!`Rscript` is not installed" },
+  { "no interpreter", { ["a.R"] = "" }, "a.R", file = "!R is not installed, or not on your PATH: https://cran.r-project.org/" },
   { "unknown", { ["a.txt"] = "" }, "a.txt", file = "!does not know how to run text" },
-  { "yours by filetype", { ["a.py"] = "" }, "a.py", run = { file = { python = "python3 -X dev" } }, args = "x", file = { "python3 -X dev '@/a.py' x", "@" } },
-  { "yours by directory", { ["a.py"] = "" }, "a.py", run = { project = { ["@"] = "make serve", python = "no" } }, project = { "make serve", "@" } },
-  { "yours, a function that declines", { ["a.lua"] = "" }, "a.lua", run = { file = { lua = function() end } }, file = { "'lua' '@/a.lua'", "@" } },
+  { "yours over ours", { ["a.py"] = "" }, "a.py", lang = { python = { file = "python3 -X dev {file}" } }, args = "x",
+    file = { "python3 -X dev '@/a.py' x", "@" }, project = "!No Python project" },
+  { "yours over ours, outside a project", { ["a.go"] = GOLIB }, "a.go", lang = { go = { project = "make" } }, project = "!No Go module" },
+  { "yours over ours, in one", { ["go.mod"] = "", ["l/a.go"] = GOLIB }, "l/a.go", lang = { go = { project = "make" } }, args = "-v",
+    project = { "make -v", "@" } },
+  { "yours, by the name of another", { ["a.h"] = "int main() {}", ["go.mod"] = "" }, "a.h", ft = "gotmpl", lang = { gotmpl = "go" }, project = { "go test ./...", "@" } },
+  { "yours by directory", { ["a.py"] = "" }, "a.py", run = { project = { ["@"] = "make serve" } }, project = { "make serve", "@" } },
+  { "yours, a function that declines", { ["a.lua"] = "" }, "a.lua", lang = { lua = { file = function() end } }, file = { "'lua' '@/a.lua'", "@" } },
 }
 
 local run, project, config = require("noethervim.run"), require("noethervim.project"), require("noethervim.config")
-local kept_args = run.args
+local plans, arguments, output = require("noethervim.run.plan"), require("noethervim.run.arguments"), require("noethervim.run.output")
+local language, python = require("noethervim.language"), require("noethervim.language.python")
+local kept_args = arguments.of
 vim.uv.os_homedir = function() return tmp .. "/home" end
 vim.o.eventignore = "all" -- only the filetype's name matters, not its plugins
 local user = {}
 config.get = function() return { run = user } end
+--- What lua/languages/ would hold.
+local own = {}
+local read = { language = config.language, languages = config.languages, language_stamp = config.language_stamp }
+config.language = function(ft) return own[ft] end
+config.languages = function() return vim.tbl_keys(own) end
+config.language_stamp = function(ft) return tostring(own[ft]) end
 
 local failed, ran = 0, 0
 local function fail(name, what) failed = failed + 1 print(("FAIL %s: %s"):format(name, what)) end
@@ -279,7 +292,8 @@ for i, case in ipairs(cases) do
       user[kind] = {}
       for key, value in pairs(set) do user[kind][(key:gsub("@", tree))] = value end
     end
-    run.args = function() return case.args or "" end
+    own = case.lang or {}
+    arguments.of = function() return case.args or "" end
     vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. file))
     vim.bo.filetype = case.ft or vim.filetype.match({ buf = 0 }) or ""
     for _, kind in ipairs({ "file", "project" }) do
@@ -287,7 +301,7 @@ for i, case in ipairs(cases) do
       if want then
         ran = ran + 1
         local plan
-        local ok, err = pcall(run.resolve, kind, 0, function(p) plan = p end)
+        local ok, err = pcall(plans.resolve, kind, 0, function(p) plan = p end)
         vim.wait(3000, function() return plan ~= nil or not ok end, 5)
         local function plain(s)
           return (s:gsub(vim.pesc(tmp .. "/cache/nvim/noethervim/run/") .. "%x+", OUT):gsub(vim.pesc(tree), "@"))
@@ -314,6 +328,7 @@ for i, case in ipairs(cases) do
     vim.cmd("silent! bwipeout!")
   end
 end
+own = {}
 -- Neovim looks up a filetype's options in a buffer with no name, so every
 -- walk upward has to end for one, in a directory that has the markers too.
 do
@@ -324,12 +339,12 @@ do
   vim.cmd.cd(tree)
   debug.sethook(function() error("an endless walk upward") end, "", 5e7)
   for _, walk in ipairs({
-    function(path) return project.python(path) end,
-    function(path) return project.package_manager(project.dir(path)) end,
+    function(path) return python.find(path) end,
+    function(path) return require("noethervim.language.node").package_manager(project.dir(path)) end,
     function(path) return require("noethervim.language.java").workspace(path) end,
     function(path) return require("noethervim.language.c").root(path) end,
-    function(path) return require("noethervim.language.rust").root(path) end,
-    function(path) return require("noethervim.language.go").root(path) end,
+    function(path) return language.own_root(path, "rust") end,
+    function(path) return language.own_root(path, "go") end,
   }) do
     for _, path in ipairs({ "", "a.txt", "/" }) do
       ran = ran + 1
@@ -371,7 +386,7 @@ do
   }) do
     local ft, file, lnum, text, lines = unpack(case)
     ran = ran + 1
-    local items, first = require("noethervim.run").errors(lines, ft, tree, tree)
+    local items, first = output.errors(lines, ft, tree, tree)
     local item = first and items[first]
     local at = item and vim.fs.relpath(real, vim.uv.fs_realpath(vim.api.nvim_buf_get_name(item.bufnr)))
     if at ~= file or item.lnum ~= lnum or item.text ~= text then
@@ -381,11 +396,7 @@ do
 end
 -- A language of your own.
 do
-  local own, get, list = {}, config.language, config.languages
-  config.language = function(ft) return own[ft] end
-  config.languages = function() return vim.tbl_keys(own) end
-  local language, tree = require("noethervim.language"), tmp .. "/own-language"
-  local user_language = require("noethervim.language.user")
+  local tree = tmp .. "/own-language"
   local zig = assert(loadfile(root .. "/templates/languages/zig.example.lua"))()
   stub("zig", "echo 0.17.1")
   write(tree .. "/shop/build.zig", 'const exe = b.addExecutable(.{\n  .name = "my_shop",\n});')
@@ -395,13 +406,13 @@ do
   write(tree .. "/shop/src/main.zig", "")
   write(tree .. "/a.zig", "")
   own = { zig = zig, toy = { name = "Toy", install = { exe = "toy", link = "l" }, file = "toy {file}" } }
-  local mocked, args = run.args, ""
-  run.args = function() return args end
+  local mocked, args = arguments.of, ""
+  arguments.of = function() return args end
   local function ask(file, ft, kind)
     vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. file))
     vim.bo.filetype = ft
     local plan
-    if kind == "tests" then language.tests(assert(run.context(0)), function(p) plan = p end) else run.resolve(kind, 0, function(p) plan = p end) end
+    if kind == "tests" then language.tests(assert(plans.context(0)), function(p) plan = p end) else plans.resolve(kind, 0, function(p) plan = p end) end
     return plan, function(s)
       return (s:gsub(vim.pesc(tmp .. "/cache/nvim/noethervim/run/") .. "%x+", OUT):gsub(vim.pesc(tree), "@"))
     end
@@ -427,8 +438,8 @@ do
   ran = ran + 4
   if ask("a.zig", "zig", "tests").says ~= "zig test a.zig" then fail("own language", "what it says") end
   if language.all().Zig.toolchain().text ~= "Zig 0.17.1" then fail("own language", "toolchain") end
-  if not language.on("zig") or language.on("nothing") or not vim.tbl_contains(run.filetypes(), "toy") then fail("own language", "on") end
-  local items, first = run.errors({ tree .. "/a.zig:4:16: error: undeclared" }, "zig", tree, tree)
+  if not language.on("zig") or language.on("nothing") or not vim.tbl_contains(language.filetypes(), "toy") then fail("own language", "on") end
+  local items, first = output.errors({ tree .. "/a.zig:4:16: error: undeclared" }, "zig", tree, tree)
   if not first or items[first].lnum ~= 4 then fail("own language", "errors " .. vim.inspect(items)) end
   -- What cannot be used is named, and nothing else happens.
   local said, notify = {}, vim.notify
@@ -488,13 +499,92 @@ do
   end)
   local ids = ok and table.concat(vim.tbl_map(function(c) return c.id end, checks), " ") or checks
   if not ok or ids:find("tests") or ids:find("debug") or not ids:find("run") then fail("own language, card", ids) end
-  vim.notify, run.args, config.language, config.languages = notify, mocked, get, list
-  user_language.forget()
+  vim.notify, arguments.of = notify, mocked
+  own = {}
+end
+-- NoetherVim's own files hold to the format, and the quiet ones are those
+-- with no project.
+do
+  local load = require("noethervim.language.load")
+  for ft in vim.spairs(load.ours()) do
+    ran = ran + 1
+    local file = require("noethervim.languages." .. ft)
+    if type(file) == "string" then
+      if type(require("noethervim.languages." .. file)) ~= "table" then fail("the file of " .. ft, "names " .. file) end
+    else
+      local why = load.wrong(file, true)
+      if why then fail("the file of " .. ft, why) end
+      if load.quiet(ft) ~= (file.root == nil) then fail("the file of " .. ft, "quiet or not") end
+    end
+  end
+end
+-- Your file over one of NoetherVim's.
+do
+  local tree, said, notify = tmp .. "/over", {}, vim.notify
+  vim.notify = function(text) said[#said + 1] = text end
+  write(tree .. "/go.mod", "module x") write(tree .. "/a.go", GOMAIN)
+  write(tree .. "/js/package.json", "{}") write(tree .. "/js/a.ts", "")
+  write(tree .. "/mk/Makefile", "test:\n\t./t\n") write(tree .. "/mk/a.c", "")
+  local function at(file, ft)
+    vim.cmd.edit(tree .. "/" .. file)
+    vim.bo.filetype = ft
+    return assert(plans.context(0))
+  end
+  local function plan_of(how, ...)
+    local got
+    how(..., function(plan) got = plan or false end)
+    return got
+  end
+  local function check(name, ok, got)
+    ran = ran + 1
+    if not ok then fail("over ours, " .. name, vim.inspect(got)) end
+  end
+  local ours = language.get("go")
+  own = { go = { tests = "gotestsum", learn = { { "Mine", "l" } }, place = function() return nil end } }
+  local lang = assert(language.get("go"))
+  check("the rest stays", lang.name == "Go" and lang.errors == ours.errors and lang.debugger == ours.debugger, lang)
+  check("a table whole", #lang.learn == 1, lang.learn)
+  check("nil leaves it", lang.place(tree .. "/a.go").state == "ok", lang.place(tree .. "/a.go"))
+  local plan = plan_of(language.tests, at("a.go", "go"))
+  check("all tests, and each", plan and plan.cmd == "gotestsum" and plan.each, plan)
+  own = { c = { tests = "make mine" } }
+  plan = plan_of(language.tests, at("mk/a.c", "c"))
+  check("all tests, where there is no each", plan and plan.cmd == "make mine" and not plan.each, plan)
+  plan = plan_of(language.tests, at("mk/a.c", "cpp"))
+  check("the other filetype as it was", plan and plan.cmd == "make test", plan)
+  own = { javascript = { file = "deno {file}" }, typescript = "javascript" }
+  at("js/a.ts", "typescript")
+  plans.resolve("file", 0, function(got) plan = got end)
+  check("by the name of another", plan.error and plan.error:find("`deno`", 1, true), plan)
+  own = { javascript = { file = "sh {file}" }, typescript = "javascript" }
+  plans.resolve("file", 0, function(got) plan = got end)
+  check("read again", plan.cmd and plan.cmd:find("^sh "), plan)
+  own = { one = "two", two = "one" }
+  check("a circle", not language.get("one") and said[#said]:find("lua/languages/one.lua is not used: there is no language `two`", 1, true), said)
+  own = { cpp = { tests = "make mine" } }
+  check("its name is taken", vim.deep_equal({ "C/C++", "C/C++ (cpp)" }, vim.tbl_filter(function(name) return name:find("^C/") ~= nil end,
+    vim.fn.sort(vim.tbl_keys(language.all())))), vim.tbl_keys(language.all()))
+  own = { go = { nmae = "x" } }
+  check("a mistake", language.get("go").name == "Go" and said[#said] == "lua/languages/go.lua is not used: there is no `nmae`.", said)
+  own = { lua = { name = "Lua", install = { exe = "lua", link = "l" } } }
+  check("a quiet one you describe", language.described("lua") and not language.described("ruby"), nil)
+  own, vim.notify = {}, notify
+end
+-- `run` in lua/config.lua is for directories.
+do
+  local validate = require("noethervim.config.validate").validate_user_config
+  for _, case in ipairs({ { { file = { python = "x" } }, "lua/languages/python.lua" }, { { project = { ["~/a"] = 3 } }, "expected a command" },
+    { { project = { ["~/a"] = { cmd = "x" } } } }, { { file = { ["~/a"] = "x" } } } }) do
+    ran = ran + 1
+    local errors = validate({ run = case[1] })
+    if #errors ~= (case[2] and 1 or 0) or case[2] and not errors[1]:find(case[2], 1, true) then fail("config run", vim.inspect(errors)) end
+  end
 end
 -- What a file that returns nothing is: not no file.
 do
   local dir, user_dir = tmp .. "/returns", config.user_dir
   config.user_dir = function() return dir end
+  local config = read
   write(dir .. "/lua/languages/empty.lua", "local x = 1")
   ran = ran + 2
   if config.language("empty") ~= false then fail("a language file", "that returns nothing") end
@@ -506,19 +596,19 @@ do
   local tree = tmp .. "/above"
   for name, text in pairs({ ["package.json"] = "{}", ["pyproject.toml"] = "", ["Cargo.toml"] = "", ["go.mod"] = "module x",
     ["pom.xml"] = "", Makefile = "", ["repo/.git/HEAD"] = "", ["repo/src/a.txt"] = "" }) do write(tree .. "/" .. name, text) end
-  for _, name in ipairs({ "web", "python", "rust", "go", "java", "c" }) do
+  for _, name in ipairs({ "javascript", "python", "rust", "go", "java", "c" }) do
     ran = ran + 2
-    local root_of = require("noethervim.language." .. name).root
+    local root_of = function(path) return language.own_root(path, name) end
     if name ~= "java" and root_of(tree .. "/repo/src/a.txt") then fail("above the repository", name) end
     if root_of(tree .. "/a.txt") ~= tree then fail("beside the marker", name) end
   end
   ran = ran + 1
-  if project.python(tree .. "/repo/src/a.txt").root then fail("above the repository", "the Python of it") end
+  if python.find(tree .. "/repo/src/a.txt").root then fail("above the repository", "the Python of it") end
 end
 -- What only a terminal reads is not part of a line.
 do
   ran = ran + 1
-  local got = run.plain("\27]9;4;1;50\27\\\27]0;t\7\27M\27[1ma.zig:4:16: \27[31merror:\27[0m x\r")
+  local got = output.plain("\27]9;4;1;50\27\\\27]0;t\7\27M\27[1ma.zig:4:16: \27[31merror:\27[0m x\r")
   if got ~= "a.zig:4:16: error: x" then fail("plain", got) end
 end
 -- What <F5> builds: what yours says, or what NoetherVim would.
@@ -530,15 +620,17 @@ do
   local shared = require("noethervim.lib.shared.debug")
   for _, case in ipairs({ { "tcc -run", "^cc %-g" }, { function() return { cmd = "x", build = "mine", program = "p" } end, "^mine$" } }) do
     ran = ran + 1
-    user = { file = { c = case[1] } }
+    own = { c = { file = case[1] } }
     local plan, why
-    coroutine.wrap(function() plan, why = shared.plan(assert(run.context(0)), "build") end)()
+    coroutine.wrap(function() plan, why = shared.plan(assert(plans.context(0)), "build") end)()
     if not plan or not plan.build:find(case[2]) then fail("debugging with a command of yours", vim.inspect(plan or why)) end
   end
   -- And the card shows yours.
   ran = ran + 1
-  if (run.yours("file", assert(run.context(0))) or {}).build ~= "mine" then fail("yours", "the plan") end
-  user = {}
+  local shown
+  plans.resolve("file", 0, function(plan) shown = plan end)
+  if not shown or shown.build ~= "mine" then fail("yours", vim.inspect(shown)) end
+  own = {}
   -- A build that failed is read the way the language says.
   write(tree .. "/b.rs", "")
   shared.show_errors({ code = 1, signal = 0, stdout = "", stderr = "\27[1merror[E0425]: cannot find value\27[0m\n --> b.rs:4:20\n  |" }, tree, nil, "rust")
@@ -600,8 +692,8 @@ do
   local tree = tmp .. "/unread"
   write(tree .. "/settings.gradle", "") write(tree .. "/build.gradle", "") write(tree .. "/gradlew", "")
   write(tree .. "/src/main/java/A.java", "class A {}")
-  local java, ns = require("noethervim.language.java"), vim.api.nvim_create_namespace("unread")
-  local top, buf = java.workspace(tree .. "/src/main/java/A.java"), vim.fn.bufadd(tree)
+  local java, ns = assert(language.get("java")), vim.api.nvim_create_namespace("unread")
+  local top, buf = require("noethervim.language.java").workspace(tree .. "/src/main/java/A.java"), vim.fn.bufadd(tree)
   ran = ran + 2
   if java.place(tree .. "/src/main/java/A.java").state ~= "ok" then fail("a build that was read", "not ok") end
   vim.diagnostic.set(ns, buf, { { lnum = 0, col = 0, source = "Java", message = "The supplied phased action failed.\nBUG!" },
@@ -627,7 +719,7 @@ do
     for path, text in pairs(case[1]) do write(tree .. "/" .. path, text) end
     vim.cmd.edit(vim.fn.fnameescape(tree .. "/a.py"))
     vim.bo.filetype = "python"
-    local why = require("noethervim.language.python").ready("test", assert(run.context(0)))
+    local why = language.get("python").ready("test", assert(plans.context(0)))
     if (why ~= nil) ~= case[2] then fail("asks for pytest " .. i, tostring(why)) end
   end
 end
@@ -670,7 +762,7 @@ do
     if case[1]["CMakeLists.txt"] then vim.uv.fs_utime(tree .. "/CMakeLists.txt", 1, 1) end
     vim.cmd.edit(vim.fn.fnameescape(tree .. "/" .. case[2]))
     vim.bo.filetype = vim.filetype.match({ buf = 0 })
-    local ctx = assert(run.context(0))
+    local ctx = assert(plans.context(0))
     local plan, answers = nil, 0
     require("noethervim.language").tests(ctx, function(p) plan, answers = p, answers + 1 end, true)
     if answers ~= 1 then fail("own tests " .. i, answers .. " answers") end
@@ -679,8 +771,8 @@ do
 end
 -- Arguments belong to a program, whichever file asks for them.
 do
-  local tree, mocked = tmp .. "/args", run.args
-  run.args = kept_args
+  local tree, mocked = tmp .. "/args", arguments.of
+  arguments.of = kept_args
   write(tree .. "/go.mod", "module x")
   for _, name in ipairs({ "one", "two" }) do write(tree .. "/cmd/" .. name .. "/main.go", "package main\nfunc main() {}\n") end
   write(tree .. "/lib/lib.go", "package lib\n")
@@ -719,13 +811,13 @@ do
   write(tree .. "/js/order.js", "")
   for _, file in ipairs({ "site/shop/models.py", "js/order.js" }) do give(file, "9") end
   -- Two commands of yours are two programs as well.
-  user = { file = { lua = "lua -x" }, project = { lua = "make serve" } }
+  own = { lua = { name = "Lua", install = { exe = "lua", link = "l" }, root = { ".git" }, file = "lua -x {file}", project = "make serve" } }
   write(tree .. "/.git/HEAD", "")
   write(tree .. "/mine.lua", "")
   offered[#offered + 1] = "yours"
   give("mine.lua", "-z")
   local mine = { command("mine.lua", "file"), (command("mine.lua", "project")) }
-  user = {}
+  own = {}
   for _, case in ipairs({
     { #mine, 2 },
     { tostring(mine[1]):find("-z", 1, true) ~= nil, true },
@@ -741,7 +833,7 @@ do
     ran = ran + 1
     if case[1] ~= case[2] then fail("arguments of a program", ("wanted %s, got %s"):format(case[2], case[1])) end
   end
-  run.args = mocked
+  arguments.of = mocked
 end
 -- The program picked is asked for once in a project, and a stray file's is its own.
 do
@@ -794,6 +886,7 @@ do
     write(P .. case[2], case[3])
     local path = P .. case[2]
     local got = require("noethervim.language").get(case[1]).test_file({ path = path, dir = vim.fs.dirname(path), ft = case[1],
+      root = language.own_root(path, case[1]),
       args = "", text = function() return case[3] end })
     if (got and got.path) ~= (case[4] and P .. case[4]) or got and got.lines[1] ~= case[5] then
       fail("tests of " .. case[2], vim.inspect(got))
@@ -822,7 +915,7 @@ for line, want in pairs({
   ["see https://vite.dev/guide/"] = false,
 }) do
   ran = ran + 1
-  local got = require("noethervim.run").address_in({ "", line })
+  local got = output.address_in({ "", line })
   if (got or false) ~= want then fail("address in " .. line, tostring(got)) end
 end
 -- Node's step off the last line stays in the file, and only JavaScript's.
@@ -854,6 +947,7 @@ do
     ran = ran + 1
     local path = vim.fs.normalize(vim.uv.fs_realpath(tmp) .. "/back/" .. case[2])
     local got = require("noethervim.language").get(case[1]).code_file({ path = path, dir = vim.fs.dirname(path), ft = case[1],
+      root = language.own_root(path, case[1]),
       args = "", text = function() return "" end })
     local want = case[3] and vim.fs.normalize(vim.uv.fs_realpath(tmp) .. "/back/" .. case[3]) or case[3]
     if got ~= want then fail("the code of " .. case[2], vim.inspect(got)) end
@@ -865,7 +959,7 @@ do
   write(bin .. "/rustup", "#!/bin/sh\necho /opt/toolchain/bin/rust-analyzer\n")
   vim.fn.setfperm(bin .. "/rustup", "rwxr-xr-x")
   vim.env.PATH, vim.env.CARGO_HOME = bin .. ":/bin", tmp .. "/none"
-  local check = require("noethervim.language.rust").server() or {}
+  local check = language.get("rust").server() or {}
   vim.env.PATH, vim.env.CARGO_HOME = path, cargo
   ran = ran + 1
   if check.cmd or not (check.text or ""):find("Add /opt/toolchain/bin to PATH", 1, true) then fail("rust-analyzer off PATH", vim.inspect(check)) end
@@ -904,7 +998,7 @@ do
   end
   -- A member that says nothing of uv is uv's all the same.
   ran = ran + 1
-  local add = require("noethervim.language.python").library(tmp .. "/uvw/packages/pricing/a.py").type
+  local add = language.get("python").library(tmp .. "/uvw/packages/pricing/a.py").type
   if add ~= "uv add " then fail("library of a uv member", add) end
 end
 -- What the card says first, and what it offers.
@@ -1005,17 +1099,16 @@ end
 -- Without Go, every key says the same of it.
 do
   ran = ran + 1
-  local go, path = require("noethervim.language.go"), vim.env.PATH
+  local go, path = assert(language.get("go")), vim.env.PATH
   write(tmp .. "/nogo/a.go", GOMAIN)
   vim.cmd.edit(tmp .. "/nogo/a.go")
   vim.bo.filetype = "go"
   vim.env.PATH = tmp .. "/none"
   local said ---@type string?
-  require("noethervim.run").resolve("file", 0, function(plan) said = plan.error end)
+  plans.resolve("file", 0, function(plan) said = plan.error end)
   vim.wait(2000, function() return said ~= nil end, 5)
   local test = go.ready("test", { path = tmp .. "/nogo/a.go", dir = tmp .. "/nogo" })
   local card = go.toolchain()
-  local language = require("noethervim.language")
   local bundle = language.bundle
   language.bundle = function() return "languages.go", true end
   local debug = language.ready("debug", 0)
@@ -1039,7 +1132,7 @@ end
 
 -- What a message says of a tool is true now, not when the session began.
 do
-  local web, project = require("noethervim.language.web"), require("noethervim.project")
+  local web, project = require("noethervim.language.node"), require("noethervim.project")
   local ctx = { ft = "typescript", path = tmp .. "/now/a.ts", dir = tmp }
   for _, case in ipairs({ { "20.11.1", false }, { "23.5.0", false }, { "24.1.0", true }, { "22.17.0", false }, { "22.18.0", true } }) do
     ran = ran + 1
@@ -1062,7 +1155,7 @@ do
   stub("mise", "echo " .. tmp .. "/now/node")
   later = 12000
   ran = ran + 1
-  local said = require("noethervim.language.web").toolchain(tmp .. "/now/a.ts").text
+  local said = language.get("typescript").toolchain(tmp .. "/now/a.ts").text
   if said ~= "Node 22.5.1" then fail("the card's Node", said) end
   vim.uv.now = now
   os.remove(tmp .. "/bin/mise")
@@ -1196,14 +1289,14 @@ end
 -- Setting a project up is asked for, with the command, until told otherwise.
 do
   local ask, notice = require("noethervim.lib.c_cpp.compile_commands").ask, require("noethervim.util.notice")
-  local select, config = vim.ui.select, run.config
+  local select, config = vim.ui.select, plans.config
   local seen, answer, set, first = {}, nil, nil, nil
   vim.ui.select = function(items, opts, done)
     seen[#seen + 1] = "asked"
     first = opts.format_item(items[1])
     done(items[answer])
   end
-  run.config = function() return { configure = set } end
+  plans.config = function() return { configure = set } end
   local function try(a, b, root)
     answer, set = a, b
     root = root or "/p/a"
@@ -1211,7 +1304,7 @@ do
     seen[#seen + 1] = ";"
   end
   try(nil) try(1) try(1, true) try(1, false) try(3) try(1) try(2, nil, "/p/b") try(nil, nil, "/p/c") try(1, nil, "/p/a")
-  vim.ui.select, run.config = select, config
+  vim.ui.select, plans.config = select, config
   ran = ran + 2
   if first ~= "Yes, run `cmake -S . -B build`" then fail("the command it asks about", tostring(first)) end
   -- Always wins for the projects that were not refused.
