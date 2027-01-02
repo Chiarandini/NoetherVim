@@ -150,6 +150,27 @@ local function name_close_key()
 	})
 end
 
+--- snacks sizes the list of a `vim.ui.select` as a part of the screen and does
+--- not round it, which Neovim refuses: on a screen of 16 to 18 rows every
+--- question ended in an error.
+local function whole_rows()
+	local select = require("snacks.picker.select")
+	local stock = select.select
+	select.select = function(items, opts, on_choice)
+		opts = opts or {}
+		if not (opts.snacks and opts.snacks.layout) then
+			opts = vim.tbl_extend("force", opts, { snacks = vim.tbl_extend("force", opts.snacks or {}, { layout = { config = function(layout)
+				for _, box in ipairs(layout.layout) do
+					if box.win == "list" and not box.height then
+						box.height = math.max(math.min(#items, math.floor(vim.o.lines * 0.8) - 10), 2)
+					end
+				end
+			end } }) })
+		end
+		return stock(items, opts, on_choice)
+	end
+end
+
 --- Advertise `<F1>` on every picker.
 ---
 --- The key is bound globally, so it works in all of them, but only the few
@@ -768,6 +789,7 @@ return {
 				vim.tbl_deep_extend("keep", opts.picker.sources[name] or {}, derived)
 		end
 		require("snacks").setup(opts)
+		whole_rows()
 		-- The dashboard unit (dashboard.lua) names this section; noethervim-tableaux
 		-- looks it up by name too, so it stays registered here, once snacks is set up.
 		-- Register a custom footer section that mirrors M.sections.startup but adds version.
