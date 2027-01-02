@@ -713,15 +713,15 @@ return {
 
 			require("noethervim.util.mason_install").ensure(opts.mason_install)
 
-			-- The languages you described in lua/languages/.
-			for _, ft in ipairs(require("noethervim.config").languages()) do
-				local lang = not require("noethervim.language").ours(ft) and require("noethervim.language").described(ft)
-				if lang and lang.debugger then
-					local native = require("noethervim.lib.shared.debug")
-					native.codelldb(dap)
-					dap.configurations[ft] = dap.configurations[ft]
-						or { native.program(dap, { name = "This program", type = "codelldb" }) }
-				end
+			-- The languages you describe in lua/languages/, asked when a
+			-- debugger starts: a file written since is there too.
+			dap.providers.configs["noethervim.languages"] = function(buf)
+				local language, ft = require("noethervim.language"), vim.bo[buf].filetype
+				local lang = not language.ours(ft) and not dap.configurations[ft] and language.described(ft)
+				if not lang or not lang.debugger then return {} end
+				local native = require("noethervim.lib.shared.debug")
+				native.codelldb(dap)
+				return { native.program(dap, { name = "This program", type = "codelldb" }) }
 			end
 
 			-- Highlights for the active stopped line (Visual-bright) and for

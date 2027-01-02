@@ -79,9 +79,12 @@ function M.await(start)
   return answer
 end
 
---- What a plan may hold, and of which type: the ones everybody writes.
-local PLAN = { cmd = "string", build = "string", program = { "string", "function" }, cwd = "string", note = "string",
-  error = "string", choose = "table" }
+--- What a plan may hold, and of which type. The first two lines are what
+--- everybody writes.
+local PLAN = { cmd = { "string" }, build = { "string" }, program = { "string", "function" }, cwd = { "string" },
+  note = { "string" }, error = { "string" }, choose = { "table" },
+  takes = { "string", "boolean" }, debug = { "table" }, script = { "string" }, args = { "string" }, busy = { "string" },
+  says = { "string" } }
 
 --- What a language file or lua/config.lua says for a place, as a plan that
 --- can run: placeholders filled in, paths made whole, arguments added. An
@@ -96,11 +99,13 @@ function M.fill(value, kind, ctx, at)
   if value == nil then return nil end
   if type(value) ~= "string" and type(value) ~= "table" then error("it gave a " .. type(value) .. ", not a command or a table", 0) end
   local given = type(value) == "table" and value or { cmd = value } ---@type noethervim.RunPlan
-  for key, kinds in pairs(PLAN) do
-    kinds = type(kinds) == "table" and kinds or { kinds }
-    if given[key] ~= nil and not vim.tbl_contains(kinds, type(given[key])) then
-      error(("`%s` has to be a %s"):format(key, table.concat(kinds, " or a ")), 0)
-    end
+  for key, set in pairs(given) do
+    local kinds = PLAN[key]
+    if not kinds then error(("there is no `%s`"):format(tostring(key)), 0) end
+    if not vim.tbl_contains(kinds, type(set)) then error(("`%s` has to be a %s"):format(key, table.concat(kinds, " or a ")), 0) end
+  end
+  for _, key in ipairs({ "cmd", "build" }) do
+    if given[key] and vim.trim(given[key]) == "" then error(type(value) == "table" and ("`%s` is empty"):format(key) or "it is empty", 0) end
   end
   local plan = vim.tbl_extend("force", {}, given) ---@type noethervim.RunPlan
   if given.error then return plan end
@@ -155,8 +160,8 @@ function M.yours(kind, ctx)
   end
   if best == nil then return nil end
   local ok, plan = pcall(M.fill, best, kind, ctx, dir)
-  if not ok then plan = { error = ("lua/config.lua, `run.%s`: %s"):format(kind, plan) } end
-  if plan then plan.yours = true end
+  if not ok then plan = { error = ("lua/config.lua, `run.%s`: %s"):format(kind, plan), wrong = true } end
+  if plan then plan.from = "config" end
   return plan
 end
 
@@ -195,13 +200,13 @@ end
 ---@param kind noethervim.RunKind
 ---@param buf? integer
 ---@param done fun(plan: noethervim.RunPlan)
----@param ours? boolean  what NoetherVim runs, whatever you wrote in its place
-function M.resolve(kind, buf, done, ours)
+---@param below? "config"|"yours"  what would run without the answer that came from there
+function M.resolve(kind, buf, done, below)
   local ctx, err = M.context(buf)
   if not ctx then return done({ error = err }) end
   local lang = require("noethervim.language").get(ctx.ft)
 
-  local own = not ours and M.yours(kind, ctx)
+  local own = not below and M.yours(kind, ctx)
   if own then return done(own) end
 
   if lang and lang[kind] then
@@ -211,7 +216,7 @@ function M.resolve(kind, buf, done, ours)
         if plan.error then plan.cmd = nil end
       end
       done(plan)
-    end, ours and require("noethervim.language").ours(ctx.ft) and "ours" or nil)
+    end, below == "yours" and "ours" or nil)
   end
   local name = ctx.ft ~= "" and ctx.ft or "this file"
   done({ error = kind == "project" and ("NoetherVim does not know how to run a %s project."):format(name)

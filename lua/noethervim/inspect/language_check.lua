@@ -162,6 +162,16 @@ local function ready(kind, buf, lang, ctx, outside)
     return { id = check.id, state = "missing", text = "its plugins are not installed (:Lazy install)" }
   end
   local why, cmd, soon = language.ready(kind, buf)
+  -- Yours needs nothing of what NoetherVim's asks for.
+  if why and kind == "test" then
+    local mine ---@type noethervim.RunPlan?
+    language.tests(ctx, function(plan) mine = plan end, true, "yours")
+    if mine and not mine.error then
+      check.text = "all at once, with " .. mine.says
+      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(mine.cmd, mine.cwd) } }
+      return check
+    end
+  end
   if not why and kind == "test" then
     language.tests(ctx, function(own)
       if not own then return end

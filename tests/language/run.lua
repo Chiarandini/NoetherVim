@@ -448,6 +448,8 @@ do
     { { name = "X", runs = "x" }, "no `runs`" }, { { name = "X", file = 3 }, "`file` has to be a string or a table or a function" },
     { { name = "X", install = zig.install, debugger = "gdb" }, "codelldb" },
     { { name = "X", install = zig.install, root = { 3 } }, "`root`" },
+    { { name = "X", install = zig.install, "build.zig" }, "`build.zig` stands there without a field" },
+    { { name = "X", install = { exe = "x", link = "l", version = { "x" } } }, "`install.version` has to be a string" },
     { { name = "X", install = zig.install, errors = "%q" }, "`errors` is not an 'errorformat': E376" } }) do
     ran = ran + 1
     own["bad" .. i] = case[1]
@@ -466,6 +468,8 @@ do
   end
   gives("seven", "file", function() return 7 end, "lua/languages/seven.lua, `file`: it gave a number, not a command or a table")
   gives("place", "project", { cmd = "zig", cwd = 12 }, "lua/languages/place.lua, `project`: `cwd` has to be a string")
+  gives("typo", "project", { cmd = "zig", bulid = "zig" }, "lua/languages/typo.lua, `project`: there is no `bulid`")
+  gives("empty", "project", "", "lua/languages/empty.lua, `project`: it is empty")
   gives("below", "project", { cmd = "zig", cwd = "src" }, "zig in @/parts/src")
   gives("noprog", "project", "{program}", "lua/languages/noprog.lua, `project`: `{program}` needs `program`, or `build` in `file`")
   gives("silent", "project", nil, "lua/languages/silent.lua does not say how to run this project.")
@@ -560,7 +564,34 @@ do
   plans.resolve("file", 0, function(got) plan = got end)
   check("read again", plan.cmd and plan.cmd:find("^sh "), plan)
   own = { one = "two", two = "one" }
-  check("a circle", not language.get("one") and said[#said]:find("lua/languages/one.lua is not used: there is no language `two`", 1, true), said)
+  check("a circle", not language.get("one") and #said == 1 and said[1]:find("two.lua is not used: it names `one`, which names it", 1, true), said)
+  -- One that waits for another is right once that one is.
+  said = {}
+  own = { first = "second", second = { name = "Second" } }
+  check("names one that is wrong", not language.get("first") and #said == 1 and said[1]:find("second.lua", 1, true), said)
+  own.second = { name = "Second", install = { exe = "s", link = "l" } }
+  check("and right again", (language.get("first") or {}).name == "Second", said)
+  own = { first = "later" }
+  language.get("first") language.get("first")
+  check("said once", #said == 2, said)
+  own.later = { name = "Later", install = { exe = "s", link = "l" } }
+  check("there later", (language.get("first") or {}).name == "Later", said)
+  -- Your tests, where NoetherVim's cannot run.
+  write(tree .. "/bare/Makefile", "all:\n") write(tree .. "/bare/a.c", "")
+  own = { c = { tests = "sh check.sh" } }
+  local ctx = at("bare/a.c", "c")
+  plan = nil
+  language.tests(ctx, function(got) plan = got end, nil, "yours")
+  check("your tests without NoetherVim's", language.ready("test") and plan and plan.cmd == "sh check.sh", plan)
+  local card
+  require("noethervim.inspect.language_check").file(0, assert(language.get("c")), function(c) card = c end)
+  local line = vim.iter(card):find(function(c) return c.id == "tests" end)
+  check("and the card says so", not line or line.state == "ok" and #line.keys == 1, line)
+  -- What a function gives that is not one.
+  own = { go = { place = function() return "x" end, top = function() return 3 end } }
+  check("a place that is a word", language.get("go").place(tree .. "/a.go").state == "ok" and language.top(tree .. "/a.go", "go") ~= 3, nil)
+  own = { near = { name = "Near", install = { exe = "s", link = "l" }, root = function() return "." end } }
+  check("a relative root", language.own_root(tree .. "/mk/a.c", "near") == vim.fs.normalize(tree .. "/mk"), language.own_root(tree .. "/mk/a.c", "near"))
   own = { cpp = { tests = "make mine" } }
   check("its name is taken", vim.deep_equal({ "C/C++", "C/C++ (cpp)" }, vim.tbl_filter(function(name) return name:find("^C/") ~= nil end,
     vim.fn.sort(vim.tbl_keys(language.all())))), vim.tbl_keys(language.all()))
@@ -669,6 +700,20 @@ do
     coroutine.wrap(function() plan, why = shared.plan(assert(plans.context(0)), "build") end)()
     if not plan or not plan.build:find(case[2]) then fail("debugging with a command of yours", vim.inspect(plan or why)) end
   end
+  -- Three who can say it: the nearest that says how to build.
+  for _, case in ipairs({
+    { "tcc -run", { cmd = "x", build = "mine", program = "p" }, "^mine$" },
+    { { cmd = "x", build = "config", program = "p" }, { cmd = "x", build = "mine", program = "p" }, "^config$" },
+    { "tcc -run", "tcc -run", "^cc %-g" },
+    { "tcc -run", function() error("oops") end, "lua/languages/c.lua, `file`:.*oops" },
+  }) do
+    ran = ran + 1
+    user, own = { file = { [tree] = case[1] } }, { c = { file = case[2] } }
+    local plan, why
+    coroutine.wrap(function() plan, why = shared.plan(assert(plans.context(0)), "build") end)()
+    if not (plan and plan.build or why or ""):find(case[3]) then fail("debugging, nearest first", vim.inspect({ plan, why })) end
+  end
+  user, own = {}, { c = { file = function() return { cmd = "x", build = "mine", program = "p" } end } }
   -- And the card shows yours.
   ran = ran + 1
   local shown

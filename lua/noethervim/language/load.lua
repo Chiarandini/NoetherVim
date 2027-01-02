@@ -26,6 +26,9 @@ M.FIELDS = {
   repl = { "table" }, commands = { "table" },
 }
 local COMMANDS = { file = true, project = true, tests = true }
+--- What a function may give, besides nil, where that is one thing.
+local GIVES = { root = "string", top = "string", start = "table", toolchain = "table", place = "table", server = "table",
+  ready = "string", preview = "string", test_file = "table", library = "table" }
 
 --- NoetherVim's that only name an interpreter. They run, and nothing else is
 --- made of them: no card, and no message on your first shell script.
@@ -58,9 +61,10 @@ function M.quiet(ft) return QUIET[ft] == true end
 ---@return string?
 function M.wrong(lang, whole)
   if type(lang) ~= "table" then return "it has to return a table" end
-  for key, value in vim.spairs(lang) do
+  for _, value in ipairs(lang) do return ("`%s` stands there without a field"):format(tostring(value)) end
+  for key, value in pairs(lang) do
     local kinds = M.FIELDS[key]
-    if not kinds then return ("there is no `%s`"):format(key) end
+    if not kinds then return ("there is no `%s`"):format(tostring(key)) end
     if not vim.tbl_contains(kinds, type(value)) then
       return ("`%s` has to be a %s"):format(key, table.concat(kinds, " or a "))
     end
@@ -69,6 +73,9 @@ function M.wrong(lang, whole)
   local install = lang.install
   if (whole or install) and (type((install or {}).link) ~= "string" or type(install.exe) ~= "string" and type(install.text) ~= "string") then
     return "`install` needs `exe` and `link`"
+  end
+  for key, value in pairs(install or {}) do
+    if type(value) ~= "string" then return ("`install.%s` has to be a string"):format(tostring(key)) end
   end
   for _, marker in ipairs(type(lang.root) == "table" and lang.root or {}) do
     if type(marker) ~= "string" then return "`root` has to be a list of file names, or a function" end
@@ -80,6 +87,7 @@ function M.wrong(lang, whole)
   if type(lang.debugger) == "string" and lang.debugger ~= "codelldb" then
     return "`debugger` can only be \"codelldb\". Set another one up in lua/plugins/, with nvim-dap"
   end
+  if type(lang.debugger) == "table" and type(lang.debugger.package) ~= "string" then return "`debugger` needs `package`" end
   for _, page in ipairs(lang.learn or {}) do
     if type(page) ~= "table" or type(page[1]) ~= "string" or type(page[2]) ~= "string" then
       return "`learn` is a list of `{ title, link }`"
@@ -126,7 +134,7 @@ end
 --- that were given, the first to ask first.
 ---@class noethervim.language.Raw
 ---@field fields noethervim.LanguageFile
----@field said table<string, { value: noethervim.Command, where: string }[]>
+---@field said table<string, { value: noethervim.Command, where: string, from: "yours"|"ours" }[]>
 ---@field markers? string[]
 ---@field ours boolean  NoetherVim has more to say of it than its interpreter
 ---@field yours boolean
@@ -145,10 +153,10 @@ local function lay(raw, file, ft, yours)
     if COMMANDS[key] then
       -- The one before is kept: a function of yours may leave it to that, and
       -- the debugger builds with it where yours only runs.
-      out.said[key] = vim.list_extend({ { value = value, where = where } }, out.said[key] or {})
+      out.said[key] = vim.list_extend({ { value = value, where = where, from = yours and "yours" or "ours" } }, out.said[key] or {})
     else
       if key == "root" then out.markers, value = type(value) == "table" and value or nil, rooted(value) end
-      if yours and type(file[key]) == "function" then value = over(ft, key, value, out.fields[key], key == "root" and "string" or nil) end
+      if yours and type(file[key]) == "function" then value = over(ft, key, value, out.fields[key], GIVES[key]) end
       out.fields[key] = value
     end
   end
@@ -162,7 +170,7 @@ end
 ---@param raw noethervim.language.Raw
 ---@return noethervim.Language
 local function finish(ft, raw)
-  local language, plans = require("noethervim.language"), require("noethervim.run.plan")
+  local language = require("noethervim.language")
   local own, said = raw.fields, raw.said
   local lang = vim.tbl_extend("force", {}, own) ---@type noethervim.Language
   lang.ft, lang.learn = ft, own.learn or {}
@@ -173,13 +181,18 @@ local function finish(ft, raw)
 
   function lang.root(path)
     local root = own.root and own.root(path) --[[@as string?]]
-    return root and vim.fs.normalize(root) or nil
+    if not root then return nil end
+    -- A relative one is from the file's directory.
+    return vim.fs.normalize(root:find("^[/~]") and root or root:find("^%a:") and root or vim.fs.joinpath(vim.fs.dirname(path), root))
   end
   function lang.start(dir)
-    if type(own.start) == "function" then return own.start(dir) end
-    return { here = own.start, link = lang.install.link }
+    local start = own.start
+    if type(start) == "function" then return start(dir) or { link = lang.install.link } end
+    return { here = start, link = lang.install.link }
   end
-  lang.toolchain = own.toolchain or function()
+  function lang.toolchain(path)
+    local check = own.toolchain and own.toolchain(path)
+    if check then return check end
     local exe = own.install.exe --[[@as string]]
     if vim.fn.executable(exe) ~= 1 then
       return { id = "toolchain", state = "missing", text = language.absent(own.name), absent = true, link = own.install.link }
@@ -199,58 +212,7 @@ local function finish(ft, raw)
       cwd = vim.fs.dirname(path) }
   end
 
-  local function mine(one) return one.where:find("^lua/languages/") ~= nil end
-  --- The first answer there is. What goes wrong in one is said, with where.
-  ---@param kind "file"|"project"|"tests"
-  ---@param ctx noethervim.RunContext
-  ---@param whose? "yours"|"ours"  only the commands one of us wrote
-  ---@return noethervim.RunPlan?
-  local function ask(kind, ctx, whose)
-    for _, one in ipairs(said[kind] or {}) do
-      local yours = mine(one)
-      -- In no project yours is not started either: NoetherVim's says why.
-      local skip = yours and kind == "project" and raw.ours and not ctx.root
-      if not skip and (not whose or yours == (whose == "yours")) then
-        local ok, plan = pcall(plans.fill, one.value, kind, ctx)
-        if not ok then plan = { error = ("%s, `%s`: %s"):format(one.where, kind, plan) } end
-        if plan then
-          plan.yours = yours and raw.ours or nil
-          return plan
-        end
-      end
-    end
-  end
-  local function project_plan(ctx, whose)
-    if not ctx.root and not raw.ours then
-      local looked = raw.markers and (" (looked for %s)"):format(table.concat(raw.markers, ", ")) or ""
-      return { error = ("No %s project here%s."):format(own.name, looked) }
-    end
-    return ask("project", ctx, whose) or { error = ("lua/languages/%s.lua does not say how to run this project."):format(ft) }
-  end
-  --- They may wait, so they run in a coroutine; `done` is called at once when
-  --- they do not.
-  local function answer(fn)
-    return function(ctx, done, whose) coroutine.wrap(function() done(fn(ctx, whose)) end)() end
-  end
-  if not lang.quiet then lang.project = answer(project_plan) end
-  lang.file = answer(function(ctx, whose) return ask("file", ctx, whose) or project_plan(ctx, whose) end)
-  lang.preview = own.preview and function(ctx, kind, done)
-    coroutine.wrap(function() done(not ask(kind, ctx, "yours") and own.preview(ctx) or nil) end)()
-  end or nil
-  if said.tests then
-    lang.tests = answer(function(ctx)
-      local plan = ask("tests", ctx)
-      -- Yours runs all of them. One by one they are neotest's still, where
-      -- NoetherVim has no command of its own.
-      if plan and plan.yours and not plan.error then
-        local looking = ctx.looking
-        ctx.looking = true
-        plan.each = ask("tests", ctx, "ours") == nil
-        ctx.looking = looking
-      end
-      return plan
-    end)
-  end
+  require("noethervim.run.commands").add(lang, raw)
   return lang
 end
 
@@ -260,7 +222,7 @@ end
 ---@field raw? noethervim.language.Raw
 ---@field lang? noethervim.Language
 ---@field stamp? string  of your file, when it was read
----@field of? string     the filetype yours leaves it to
+---@field of? string     the filetype yours names, asked each time
 ---@field why? string    yours cannot be used
 
 local shipped = {} ---@type table<string, noethervim.language.Entry>
@@ -301,14 +263,22 @@ local function look(ft)
   known[ft] = entry
   local mine, why = config.language(ft)
   if type(mine) == "string" then
+    entry.of = mine
     reading[ft] = true
     local other = look(mine)
+    local circle = reading[mine]
     reading[ft] = nil
     if other.raw then
-      entry.raw, entry.lang, entry.of = other.raw, other.lang, mine
+      entry.raw, entry.lang = other.raw, other.lang
       return entry
     end
-    why = ("there is no language `%s`"):format(mine)
+    why = circle and ("it names `%s`, which names it"):format(mine)
+      or other.why and ("`%s` cannot be used"):format(mine) or ("there is no language `%s`"):format(mine)
+    -- What is wrong with the other was said there, and the rest once.
+    if other.why or before and before.why == why then
+      entry.why = why
+      return entry
+    end
   elseif mine ~= nil then
     why = M.wrong(mine, base.raw == nil)
   end

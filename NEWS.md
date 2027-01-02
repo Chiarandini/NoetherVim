@@ -64,7 +64,7 @@ read that as `lua/<file>`.
   `<Leader>dD` ask again.
 - **`require("noethervim.run").languages` is gone.** If you put a command of
   yours there, move it to `lua/languages/<filetype>.lua`, with `{file}` where
-  the file goes: `return { file = "python3 -X dev {file}" }`. For one project
+  the file goes: `return { file = "luajit {file}" }` in `lua.lua`. For one project
   only, there is `run = { project = { ["~/code/site"] = "make serve" } }` in
   `lua/config.lua`.
 - **A project's `.venv` wins over the environment active in your shell**, for

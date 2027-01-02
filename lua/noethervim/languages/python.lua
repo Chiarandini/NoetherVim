@@ -239,11 +239,11 @@ local function called(root)
 end
 
 --- How the project is set up, in the words of the tool that manages it.
-function M.place(path)
+function M.place(path, root)
   local python = py.find(path)
   local gone = py.broken(python)
   if gone then return { id = "environment", state = "missing", text = gone.error } end
-  local root = python.root or py.root(path)
+  root = root or python.root
   local whole = called(root)
   local managed = python.manager and python.manager ~= "pip" and (python.manager .. " project") or nil
   if python.env and not python.missing then

@@ -48,7 +48,8 @@ local M = {}
 ---@field busy? string     what the statusline says while it runs
 ---@field says? string     a test command in the words you would type: `make test`
 ---@field each? boolean    of `tests`: neotest runs them one by one as well
----@field yours? boolean   a command of yours in the place of one of NoetherVim's
+---@field from? "config"|"yours"|"ours"  who said it: lua/config.lua, your language file, or NoetherVim's. Filled in
+---@field wrong? boolean  the error is a mistake in what was written. Filled in
 
 ---@class noethervim.CardKey
 ---@field [1] string   the key
@@ -121,9 +122,9 @@ local M = {}
 ---@field name string
 ---@field install { text: string, link: string, exe?: string, cmd?: string }
 ---@field root fun(path: string): string?
----@field file fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan), whose?: "yours"|"ours")
----@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan), whose?: "yours"|"ours")
----@field tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?))
+---@field file fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan), only?: "yours"|"ours")
+---@field project? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan), only?: "yours"|"ours")
+---@field tests? fun(ctx: noethervim.RunContext, done: fun(plan: noethervim.RunPlan?), only?: "yours"|"ours")
 ---@field toolchain fun(path?: string): noethervim.Check
 ---@field place fun(path: string): noethervim.Check
 ---@field start fun(dir?: string): noethervim.ProjectStart
@@ -277,11 +278,12 @@ end
 ---@param ctx noethervim.RunContext
 ---@param done fun(plan: noethervim.RunPlan?)
 ---@param still? boolean  to show it only: nothing may be started to find out
-function M.tests(ctx, done, still)
+---@param only? "yours"|"ours"
+function M.tests(ctx, done, still, only)
   local lang = M.get(ctx.ft)
   if not (lang and lang.tests) then return done(nil) end
   ctx.looking = still
-  lang.tests(ctx, done)
+  lang.tests(ctx, done, only)
 end
 
 --- The filetypes that are described, yours included, in order. NoetherVim's

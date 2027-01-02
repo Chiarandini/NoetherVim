@@ -104,27 +104,41 @@ function M.args(ctx, program, cwd)
   return given ~= "" and require("noethervim.run.arguments").words(given, cwd) or nil
 end
 
---- What to debug for the current file, from a coroutine: the program
---- <Leader>rf runs, or for a file that is part of none, like a library's, the
---- project's. `field` is what such a plan has, `build` or `program`. A command
---- of yours that does not say how to build is for running only, and what
---- NoetherVim would build is debugged.
+--- The plan a debugger can start, from a coroutine: what would run, or
+--- where that is a command that does not say how, what would without it. Yours
+--- in lua/config.lua is asked first, then your language file, then
+--- NoetherVim's.
 ---@param ctx noethervim.RunContext
----@param field "build"|"program"
+---@param kind noethervim.RunKind
+---@param field "build"|"program"|"debug"  what such a plan has
 ---@return noethervim.RunPlan? plan, string|false|nil why  false when the reader picked nothing
-function M.plan(ctx, field)
-  local run = require("noethervim.run")
-  local plans = require("noethervim.run.plan")
-  local first ---@type string?
-  for _, kind in ipairs({ "file", "project" }) do
-    local answer = plans.await(function(done) plans.resolve(kind, 0, done) end)
+function M.find(ctx, kind, field)
+  local run, plans = require("noethervim.run"), require("noethervim.run.plan")
+  local below, why ---@type "config"|"yours"|nil, string?
+  repeat
+    local answer = plans.await(function(done) plans.resolve(kind, 0, done, below) end)
     local plan = run.chosen(ctx, answer)
-    if plan and not plan[field] and answer.yours then
-      plan = run.chosen(ctx, plans.await(function(done) plans.resolve(kind, 0, done, true) end))
-    end
     if not plan then return nil, false end
     if plan[field] then return plan end
-    first = first or plan.error
+    why = why or plan.error
+    -- A mistake in yours is not passed over.
+    below = not plan.wrong and answer.from or nil
+  until not below or below == "ours"
+  return nil, why
+end
+
+--- What to debug for the current file, from a coroutine: the program
+--- <Leader>rf runs, or for a file that is part of none, like a library's, the
+--- project's.
+---@param ctx noethervim.RunContext
+---@param field "build"|"program"
+---@return noethervim.RunPlan? plan, string|false|nil why
+function M.plan(ctx, field)
+  local first ---@type string?
+  for _, kind in ipairs({ "file", "project" }) do
+    local plan, why = M.find(ctx, kind, field)
+    if plan or why == false then return plan, why end
+    first = first or why
   end
   return nil, first or "Nothing to debug in this file. In a test, press `<Leader>td`."
 end

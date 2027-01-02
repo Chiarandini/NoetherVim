@@ -10,7 +10,9 @@ local SYSTEMS = { "environment", "install", "config", "user", "bundles", "langua
 
 function M.check()
   for _, name in ipairs(SYSTEMS) do
-    require("noethervim.health." .. name).check()
+    -- One that fails leaves the others.
+    local ok, why = pcall(require("noethervim.health." .. name).check)
+    if not ok then vim.health.error(("The check `%s` failed: %s"):format(name, why)) end
   end
   for _, file in ipairs(vim.api.nvim_get_runtime_file("lua/noethervim/lib/*/checkhealth.lua", true)) do
     local unit = file:match("lib/([^/]+)/checkhealth%.lua$")

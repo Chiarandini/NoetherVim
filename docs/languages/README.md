@@ -81,9 +81,9 @@ For every project of a language, write what you change in a file named after
 the filetype:
 
 ```lua
--- ~/.config/nvim/lua/languages/python.lua
+-- ~/.config/nvim/lua/languages/lua.lua
 return {
-  file = "python3 -X dev {file}",
+  file = "luajit {file}",
 }
 ```
 

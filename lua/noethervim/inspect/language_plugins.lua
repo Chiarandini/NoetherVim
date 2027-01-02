@@ -64,7 +64,7 @@ function M.lines(ft, name)
   return lines
 end
 
---- The button for it. A file that is there is only opened.
+--- The button for it. A file that is there is opened.
 ---@param ft string
 ---@param name string
 ---@return noethervim.CheckButton?

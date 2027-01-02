@@ -1775,8 +1775,8 @@ Running code: ~
     For every project of a language, and for a language that is not here:
     `lua/languages/<filetype>.lua` (experimental). For one of the above it
     holds only what you change: >lua
-        -- lua/languages/python.lua
-        return { file = "python3 -X dev {file}" }
+        -- lua/languages/lua.lua
+        return { file = "luajit {file}" }
 <
     `:NoetherVim templates` has a whole language, Zig, and
     docs/languages/your-own.md lists the fields.

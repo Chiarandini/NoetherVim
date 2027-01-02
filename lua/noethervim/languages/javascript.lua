@@ -136,7 +136,10 @@ function M.project(ctx)
   local root = ctx.root
   if not root then return { error = "No JavaScript project here (looked for package.json)." } end
   local pkg = js.package(root)
-  if not pkg then return { error = "package.json could not be read as JSON: " .. root .. "/package.json" } end
+  if not pkg then
+    return { error = (project.exists(root, "package.json") and "package.json could not be read as JSON: %s/package.json"
+      or "There is no package.json in %s."):format(root) }
+  end
   local missing = js.not_installed(root)
   if missing then return { error = missing } end
   local pm = js.package_manager(root)

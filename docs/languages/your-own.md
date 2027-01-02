@@ -12,6 +12,9 @@ as it does for the others. One file describes it, named after the filetype:
 `lua/languages/zig.lua` for Zig. Run `:set filetype?` in a file to see the
 name.
 
+`<Leader>rf` and `<Leader>rp` come with the `task-runner` bundle, `<Leader>ta`
+with `test` and `<F5>` with `debug`. Turn them on in `init.lua`.
+
 `:NoetherVim templates` has a complete one for Zig, and one for its language
 server and formatter. A short one:
 
@@ -80,9 +83,12 @@ return {
 - A field of yours replaces NoetherVim's. So does a table, whole: `learn` with
   one page in it is that one page.
 - A function that returns nil leaves it to NoetherVim. Here, a file in a
-  project runs as it did.
+  project runs as it did: with the project's environment, which a `python3` of
+  yours knows nothing of.
 - `<F5>` builds what your command says with `build`. Without one it starts
-  what NoetherVim would.
+  what NoetherVim would. In JavaScript it follows your `project` command.
+- NoetherVim's commands know NoetherVim's project files. With a `root` of
+  yours, say what `project` runs as well.
 - With `tests` of yours, `<Leader>ta` runs them, and `<Leader>tt` still runs
   the one under the cursor.
 
@@ -105,8 +111,9 @@ For a command in one project only, use `run` in `lua/config.lua`
 ## The fields that may change
 
 NoetherVim's own files use some fields more, for what one language needs:
-`toolchain`, `place`, `ready`, `test_file`, `code_file` and others. They are
-described with their types in
+`toolchain`, `place`, `ready`, `test_file`, `code_file` and others. A function
+is given more as well: `await`, `given`, `itself`. They are described with their
+types in
 [lua/noethervim/language/init.lua](../../lua/noethervim/language/init.lua), at
 `noethervim.LanguageFile`. You can use them, but they may change in any
 release.
@@ -116,7 +123,8 @@ release.
 These are plugins that NoetherVim has already, so they are set up in
 `lua/plugins/`, as for any other plugin. In a file of your language, run
 `:NoetherVim language` and press `<CR>` on "Set one up": it begins the file,
-with the names it knows. For Zig:
+with the names it knows. (The card needs `lua/languages/<filetype>.lua`; `name`
+and `install` are enough.) For Zig:
 
 ```lua
 -- ~/.config/nvim/lua/plugins/zig.lua

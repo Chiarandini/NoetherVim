@@ -36,11 +36,9 @@ end
 ---@param dap table
 local function the_project(dap)
   return shared.entry(dap, { type = "python", name = "The project", console = "integratedTerminal" }, function(config, ctx)
-    local run, plans = require("noethervim.run"), require("noethervim.run.plan")
-    local plan = run.chosen(ctx, plans.await(function(done) plans.resolve("project", 0, done) end))
-    if not plan then return false end
-    if not plan.debug then
-      return plan.error or "The project's command is not one the Python debugger can start. \"This file\" debugs the file you are in."
+    local plan, why = shared.find(ctx, "project", "debug")
+    if not plan then
+      return why ~= nil and why or "The project's command is not one the Python debugger can start. \"This file\" debugs the file you are in."
     end
     config.program, config.module, config.cwd = plan.debug.program, plan.debug.module, plan.cwd
     config.pythonPath = require("noethervim.language.python").find(ctx.path).exe

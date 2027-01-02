@@ -44,10 +44,10 @@ local function test(fn, kind)
 	return function()
 		local run = require("noethervim.run")
 		local language = require("noethervim.language")
-		local why = language.ready("test") or (debug and language.ready("debug")) or run.save(vim.api.nvim_get_current_buf())
-		if why then return vim.notify(require("noethervim.util").shown(why), vim.log.levels.WARN) end
+		local function say(text) vim.notify(require("noethervim.util").shown(text), vim.log.levels.WARN, { title = "Tests" }) end
+		local unsaved = run.save(vim.api.nvim_get_current_buf())
+		if unsaved then return say(unsaved) end
 		local file, ctx = vim.api.nvim_buf_get_name(0), require("noethervim.run.plan").context(0)
-		if not ctx then return end
 		--- A first run reads the project's files before it starts any test.
 		local function go()
 			if debug then return fn(require("neotest"), file) end
@@ -57,16 +57,26 @@ local function test(fn, kind)
 				if not ok then error(err) end
 			end)
 		end
-		language.tests(ctx, function(plan)
+		local function start(plan) ---@cast ctx noethervim.RunContext
 			if not plan or plan.each and kind ~= "all" then return go() end
 			if plan.error or kind ~= "all" then
-				return vim.notify(require("noethervim.util").shown(plan.error
-					or require("noethervim.lib.shared.tests").only_all(plan, debug)), vim.log.levels.WARN, { title = "Tests" })
+				return say(plan.error or require("noethervim.lib.shared.tests").only_all(plan, debug))
 			end
 			-- A command, with its output below.
 			run.launch(vim.tbl_extend("force", plan, { kind = "project", ft = ctx.ft, root = plan.cwd, focus = false,
 				busy = plan.says, name = "Tests of " .. vim.fs.basename(plan.cwd) }))
-		end)
+		end
+		local function ours()
+			local why = language.ready("test") or (debug and language.ready("debug"))
+			if why then return say(why) end
+			language.tests(ctx --[[@as noethervim.RunContext]], start)
+		end
+		-- Yours needs nothing of what NoetherVim's asks for.
+		if kind ~= "all" or not ctx then return ours() end
+		language.tests(ctx, function(plan)
+			if plan then return start(plan) end
+			ours()
+		end, nil, "yours")
 	end
 end
 
