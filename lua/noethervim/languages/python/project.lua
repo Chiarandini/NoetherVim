@@ -336,7 +336,11 @@ function M.add_command(python, package)
     return ("conda install -n %s %s"):format(vim.fs.basename(python.env), package)
   end
   if python.manager and ADD[python.manager] then return ADD[python.manager]:format(package) end
-  return ("%s -m pip install %s"):format(vim.fn.fnamemodify(python.exe, ":~:."), package)
+  local exe, here = python.exe, python.root == vim.fs.normalize(vim.uv.cwd() or "")
+  -- Short where it can be: from the project, and without a shell's characters.
+  exe = here and vim.fs.relpath(python.root, exe) or exe
+  if not exe:find("^[%w_./+-]+$") then exe = vim.fn.shellescape(exe) else exe = vim.fn.fnamemodify(exe, ":~") end
+  return ("%s -m pip install %s"):format(exe, package)
 end
 
 --- The names in `[project.scripts]` (or poetry's table) of a pyproject.toml.

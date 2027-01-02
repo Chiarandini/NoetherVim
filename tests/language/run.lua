@@ -1167,6 +1167,36 @@ do
     if java.below(tree .. "/" .. dir) ~= want then fail("a Java build below " .. dir, tostring(not want)) end
   end
 end
+-- Paths with a shell's characters, and tests that need nothing.
+do
+  local py, dir = require("noethervim.languages.python.project"), tmp .. "/o'brien x"
+  write(dir .. "/pyproject.toml", '[project]\nname = "a"\nversion = "1"\n')
+  write(dir .. "/run", "")
+  vim.uv.fs_chmod(dir .. "/run", 493)
+  write(dir .. "/test_a.py", "import unittest\n")
+  own = { quote = { name = "Quote", install = { exe = "x", link = "l" }, file = vim.fn.shellescape(dir .. "/run") .. " {file}" },
+    unquote = { name = "Unquote", install = { exe = "x", link = "l" }, file = vim.fn.shellescape(dir .. "/none") .. " {file}" } }
+  for ft, want in pairs({ quote = false, unquote = dir .. "/none" }) do
+    ran = ran + 1
+    vim.cmd.edit(vim.fn.fnameescape(dir .. "/a." .. ft))
+    vim.bo.filetype = ft
+    local plan
+    plans.resolve("file", 0, function(p) plan = p end)
+    if not want and not plan.cmd or want and not (plan.error or ""):find(want, 1, true) then fail("an apostrophe in a command", vim.inspect(plan)) end
+  end
+  ran = ran + 3
+  local add = py.add_command({ exe = dir .. "/.venv/bin/python", root = dir }, "pytest")
+  if add ~= vim.fn.shellescape(dir .. "/.venv/bin/python") .. " -m pip install pytest" then fail("installing, by a path with a space", add) end
+  stub("uv", "echo uv 1")
+  local function why()
+    return (language.get("python").ready("test", { path = dir .. "/test_a.py", root = dir, dir = dir, text = function() return "import unittest\n" end }))
+  end
+  local bare = why()
+  if bare then fail("unittest without an environment", bare) end
+  write(dir .. "/pyproject.toml", '[project]\nname = "a"\nversion = "1"\ndependencies = [\n  "requests",\n]\n[tool.uv]\n')
+  if not (why() or ""):find("no environment yet", 1, true) then fail("unittest, with packages to install", tostring(why())) end
+  own = {}
+end
 -- What became of a tool that is not there.
 do
   local mason, servers, notice = require("noethervim.util.mason_install"), require("noethervim.inspect.servers"), require("noethervim.util.notice")

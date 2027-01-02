@@ -68,7 +68,7 @@ function M.save(buf)
     if vim.bo[b].modified or not vim.uv.fs_stat(name) then
       local ok, err = pcall(vim.api.nvim_buf_call, b, function() vim.cmd("silent update") end)
       if not ok or vim.bo[b].modified then
-        local why = tostring(err or ""):match("E%d+:.*") or "it still has changes"
+        local why = tostring(err or ""):match("E%d+:[^\n]*") or "it still has changes"
         return ("Not run: %s could not be saved (%s)."):format(vim.fn.fnamemodify(name, ":t"), why)
       end
     end

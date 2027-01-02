@@ -229,7 +229,7 @@ local function ready(kind, buf, lang, ctx, outside)
   end
   if why then
     check.state = soon and "waiting" or outside and kind == "test" and "note" or "missing"
-    check.text, check.cmd, check.keys = why, cmd, nil
+    check.text, check.cmd, check.cwd, check.keys = why, cmd, ctx.root, nil
   end
   return check
 end

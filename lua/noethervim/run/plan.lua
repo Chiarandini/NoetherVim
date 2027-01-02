@@ -165,6 +165,20 @@ function M.yours(kind, ctx)
   return plan
 end
 
+--- The word a command begins with, where the shell would read one in quotes
+--- as it stands. An apostrophe is written outside them: 'o'\''brien/run'.
+---@param cmd string
+---@return string?
+local function quoted(cmd)
+  local word, rest = cmd:match("^'([^']*)'(.*)")
+  while word and rest:find("^\\''") do
+    local more, after = rest:match("^\\''([^']*)'(.*)")
+    if not more then return nil end
+    word, rest = word .. "'" .. more, after
+  end
+  return word ~= "" and word or nil
+end
+
 --- Why nothing can start, when the program a command begins with is not
 --- there: a line in a terminal saying "command not found" does not say
 --- where it comes from.
@@ -180,7 +194,7 @@ local function missing_tool(cmd, lang, cwd)
     if not rest then return nil end
     left = rest
   end
-  local bin = left:match("^'([^']+)'") or left:match("^([%w_./+-]+)%f[%s%z]")
+  local bin = quoted(left) or left:match("^([%w_./+-]+)%f[%s%z]")
   -- Anything else is the shell's to read: a variable, a `~`, a bracket.
   if not bin or vim.fn.executable(bin) == 1 then return nil end
   -- `./run.sh` is beside the project, and `source` is the shell's own.

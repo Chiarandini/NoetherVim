@@ -43,6 +43,16 @@ local function needs_no_pytest(ctx)
   return false
 end
 
+--- Whether the project at `root` names packages, which its tests may import.
+---@param root string
+---@return boolean
+local function has_packages(root)
+  local toml = "\n" .. (project.read(root .. "/pyproject.toml") or "")
+  return toml:find("\n%s*dependencies%s*=%s*%[%s*[\"']") ~= nil or toml:find("\n%s*%[dependency%-groups%]") ~= nil
+    or toml:find("\n%s*%[tool%.[%w_.-]*dependencies[%w_.-]*%]") ~= nil
+    or not toml:find("\n%s*%[project%]")
+end
+
 ---@param ctx noethervim.RunContext
 ---@param takes string
 local function args(ctx, takes)
@@ -140,14 +150,16 @@ function M.ready(kind, ctx)
   local python = py.find(ctx.path)
   local gone = py.broken(python)
   if gone then return gone.error end
-  if python.manager == "uv" and python.missing then
+  -- Tests that need nothing installed, in a project that names nothing.
+  local bare = kind == "test" and python.missing and python.root and not has_packages(python.root) and needs_no_pytest(ctx)
+  if python.manager == "uv" and python.missing and not bare then
     return "This project has no environment yet. Create it with `uv sync`.",
       "uv sync"
   end
   if not python.env and vim.fn.executable(python.exe) ~= 1 then
     return require("noethervim.language").absent("Python", M.install.link)
   end
-  if kind == "test" and not python.env and python.root and python.missing and not imports(python.exe, "pytest") then
+  if kind == "test" and not bare and not python.env and python.root and python.missing and not imports(python.exe, "pytest") then
     local cmd, listed = make_environment(python, python.root)
     if listed then
       return "This project has no environment yet. Create it with `" .. cmd .. "`.", cmd
