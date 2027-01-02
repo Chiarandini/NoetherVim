@@ -115,11 +115,8 @@ local function check_dir(where, suffix)
     { path = where, type = "file", limit = math.huge })
   table.sort(files)
   for _, path in ipairs(files) do
-    -- docs/design quotes names from before the names were settled.
-    if not path:find("/docs/design/", 1, true) then
-      count = count + 1
-      check_file(path, suffix == ".md" and code_lines(vim.fn.readfile(path), false) or nil)
-    end
+    count = count + 1
+    check_file(path, suffix == ".md" and code_lines(vim.fn.readfile(path), false) or nil)
   end
 end
 

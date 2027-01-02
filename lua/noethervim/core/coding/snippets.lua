@@ -1,6 +1,6 @@
 -- NoetherVim plugin: LuaSnip Snippet Engine, managed by snipdex
 -- Snippet files live in <config>/LuaSnip/<ft>.lua or LuaSnip/<ft>/*.lua; edit with
--- SearchLeader+es or :LuaSnipEdit. snipdex (docs/design/snippets.md) knows
+-- SearchLeader+es or :LuaSnipEdit. snipdex (dev-docs/snippets.md) knows
 -- every snippet, yours, NoetherVim's and plugins', and which are on; NoetherVim
 -- is its host (noethervim.snippets.host). Tab/S-Tab jumping is handled by
 -- blink.cmp; <C-q> cycles choice nodes.
@@ -123,7 +123,7 @@ return {
 		-- snipdex's setup only records options and registers autocommands.
 		startup = { ["snippets.host"] = function() require("noethervim.snippets.host").setup() end },
 	}) },
-		-- snipdex: which snippets exist and which are on (docs/design/snippets.md).
+		-- snipdex: which snippets exist and which are on (dev-docs/snippets.md).
 		-- Loaded on its first require, from the startup hook above.
 		{ "Chiarandini/snipdex.nvim", lazy = true },
 		-- LuaSnip is blink.cmp's snippet engine. Without LuaSnip, blink falls
@@ -168,7 +168,7 @@ return {
 						-- And drop what snipdex does not show (off, shadowed, a
 						-- suppressed repeat), so a switched-off snippet can never be
 						-- accepted from the menu, whatever blink's show_condition
-						-- setting (docs/design/snippets.md §11.1, G17).
+						-- setting (dev-docs/snippets.md §11.1, G17).
 						transform_items = function(_, items)
 							return require("noethervim.snippets.host").filter(items)
 						end,

@@ -43,6 +43,7 @@ checkout in your own setup, set `vim.g.noethervim_dev` (see
 | `templates/` | what `:NoetherVim templates` writes into a user's config |
 | `tutor/` | the lessons; `answers.lua` holds the checked answers |
 | `docs/`, `docs-site/` | the guides, and the site built from them |
+| `dev-docs/` | design documents: why larger parts are built the way they are |
 | `tests/`, `tools/` | below |
 
 ## How the parts fit

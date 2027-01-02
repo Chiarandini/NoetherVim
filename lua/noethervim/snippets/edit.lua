@@ -1,4 +1,4 @@
---- :LuaSnipEdit (docs/design/snippets.md §15.5): the snippet files for this
+--- :LuaSnipEdit (dev-docs/snippets.md §15.5): the snippet files for this
 --- buffer's filetypes, yours first, from snipdex's catalog. A plugin's file
 --- opens read-only (snipdex decides who owns a file, §13); a filetype you
 --- have no file for offers one, and writing it is asked first.

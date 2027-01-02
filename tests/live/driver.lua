@@ -1,4 +1,4 @@
---- The live harness's driver (docs/design/snippets.md §21.4, L3): a real
+--- The live harness's driver (dev-docs/snippets.md §21.4, L3): a real
 --- terminal Neovim with full NoetherVim from this checkout, snipdex, and the
 --- fixture plugins, in a private tmux server. Keys go in through RPC as if
 --- typed (nvim_input); state comes back through RPC; what only a terminal

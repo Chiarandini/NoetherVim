@@ -1,5 +1,5 @@
 --- :NoetherVim snippets: every loaded snippet, what it is doing, and why
---- (docs/design/snippets.md §15.4). snipdex decides; this picker shows it
+--- (dev-docs/snippets.md §15.4). snipdex decides; this picker shows it
 --- and sends the keys back to it.
 ---
 --- ROWS

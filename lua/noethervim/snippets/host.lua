@@ -1,4 +1,4 @@
---- NoetherVim as snipdex's host (docs/design/snippets.md §15): the options
+--- NoetherVim as snipdex's host (dev-docs/snippets.md §15): the options
 --- it sets snipdex up with, NoetherVim's own default records, the words for
 --- snipdex's notices, the keys a snippet file gets, and the converter's
 --- inputs. snipdex owns the mechanism (which snippets exist, what is on, what

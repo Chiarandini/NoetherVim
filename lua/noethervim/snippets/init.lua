@@ -1,5 +1,5 @@
 --- `replaces(...)`, for snippet copies made before NoetherVim's snippets
---- moved to snipdex (docs/design/snippets.md §12.1).
+--- moved to snipdex (dev-docs/snippets.md §12.1).
 ---
 --- PERMANENT. Copies written by earlier versions start with
 --- `local replaces = require("noethervim.snippets").replaces`, and a copy

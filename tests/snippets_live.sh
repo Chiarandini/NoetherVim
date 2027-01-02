@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live snippet harness (docs/design/snippets.md §21.4, L3): a real
+# The live snippet harness (dev-docs/snippets.md §21.4, L3): a real
 # terminal Neovim with full NoetherVim from this checkout, snipdex, the
 # fixture plugins and friendly-snippets (pinned), in a private tmux server.
 # Keys go in as typed; assertions read state over RPC and the captured
