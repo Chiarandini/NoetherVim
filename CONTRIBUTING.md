@@ -119,10 +119,11 @@ What a language runs, tests and builds is in
 `lua/noethervim/languages/<filetype>.lua`: the format of
 [a language of your own](docs/languages/your-own.md), with more fields
 (`noethervim.LanguageFile` in `language/init.lua`). A filetype described with
-another returns that one's name. What the bundle needs to know as well goes
-beside the loader, in `language/<toolchain>.lua`. The bundle has the server, the
-adapters and the keys. `tests/language/run.lua` has a case for every kind of
-project.
+another returns that one's name. Modules shared with the bundle go in a
+directory beside it, as in `languages/python/project.lua`. The bundle has the
+server, the adapters and the keys. `tests/language/run.lua` has a case for every
+kind of project. [dev-docs/languages.md](dev-docs/languages.md) describes the
+design.
 
 ## Adding an option
 

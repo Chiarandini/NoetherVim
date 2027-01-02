@@ -7,5 +7,6 @@ documentation is in [`docs/`](../docs) and `:help noethervim`. Start with
 
 | Document | Subject |
 |---|---|
+| [languages.md](languages.md) | Language support: running, testing and debugging |
 | [snippets.md](snippets.md) | Snippet management, and the snipdex.nvim plugin |
 | [snippets-review-ledger.md](snippets-review-ledger.md) | Review history of the snippet design |
