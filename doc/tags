@@ -44,6 +44,7 @@ noethervim-inspect	noethervim.txt	/*noethervim-inspect*
 noethervim-install	noethervim.txt	/*noethervim-install*
 noethervim-keymaps	noethervim.txt	/*noethervim-keymaps*
 noethervim-language	noethervim.txt	/*noethervim-language*
+noethervim-languages	noethervim.txt	/*noethervim-languages*
 noethervim-leader	noethervim.txt	/*noethervim-leader*
 noethervim-lessons	noethervim.txt	/*noethervim-lessons*
 noethervim-line-objects	noethervim.txt	/*noethervim-line-objects*

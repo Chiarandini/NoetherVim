@@ -21,19 +21,20 @@ CONTENTS                                                  *noethervim-contents*
        4.9 Running code last ............... |noethervim-user-overrides|
        4.10 What your config may call ...... |noethervim-api|
     5. Bundles ............................. |noethervim-bundles|
-    6. Inspection .......................... |noethervim-inspect|
-    7. Comparison .......................... |noethervim-diff|
-    8. Toggling ............................ |noethervim-toggle|
-    9. Keymap namespaces ................... |noethervim-keymaps|
-       9.1 Filetype keymaps ................ |noethervim-ftplugin|
-       9.2 Statusline ...................... |noethervim-statusline|
-       9.3 Tabline ......................... |noethervim-tabline|
-       9.4 Pickers ......................... |noethervim-pick|
-   10. Commands ............................ |noethervim-commands|
-   11. Completion sources .................. |noethervim-completion|
-   12. Snippets ............................ |noethervim-snippets|
-   13. Health check ........................ |noethervim-health|
-   14. FAQ ................................. |noethervim-faq|
+    6. Programming languages ............... |noethervim-languages|
+    7. Inspection .......................... |noethervim-inspect|
+    8. Comparison .......................... |noethervim-diff|
+    9. Toggling ............................ |noethervim-toggle|
+   10. Keymap namespaces ................... |noethervim-keymaps|
+       10.1 Filetype keymaps ............... |noethervim-ftplugin|
+       10.2 Statusline ..................... |noethervim-statusline|
+       10.3 Tabline ........................ |noethervim-tabline|
+       10.4 Pickers ........................ |noethervim-pick|
+   11. Commands ............................ |noethervim-commands|
+   12. Completion sources .................. |noethervim-completion|
+   13. Snippets ............................ |noethervim-snippets|
+   14. Health check ........................ |noethervim-health|
+   15. FAQ ................................. |noethervim-faq|
 
 ==============================================================================
 1. INTRODUCTION                                    *noethervim* *neothervim*
@@ -1025,25 +1026,6 @@ are bundles of their own that work in every language, so `<CR>` turns
 those on with it, and `o` takes the language alone. `bundle_offers =
 false` in `lua/config.lua` shows no such window.
 
-                                                        *noethervim-language*
-`:NoetherVim language`, or SearchLeader+cl, shows for the file you are in: ~
-
-    - the compiler or interpreter and its version, or where to get it
-    - the project or environment the file belongs to, or how to start one
-    - the language server, the formatter, running, tests and debugging, each
-      with its keys below it and the command they would run
-    - the commands the bundle adds, and where to learn the language
-
-`✓` is ready and `✗` is missing, with what to do about it below; the top
-line names what is missing. `○` is a bundle that is off, with a button that
-turns it on.
-
-What stands in brackets, `[Install]`, is a button: `<Tab>` goes to the next
-one and `<CR>` selects it. It turns a bundle on, opens a page, or opens a
-terminal with the command typed, for you to read and run. `<CR>` on a key
-presses that key. `r` refreshes, `q` closes.
-`:NoetherVim language rust` is about a language you have no file of yet.
-
                                             *noethervim-bundle-toggle*
 You can also toggle bundles from the picker without editing `init.lua`
 by hand. Open `:NoetherVim bundles` (or SearchLeader+cb) and:
@@ -1344,349 +1326,44 @@ folder is one of your own collections (`@user/<folder>`).
 See `:help noethervim-tex` for the full option list.
 
 ==============================================================================
-6. INSPECTION                                            *noethervim-inspect*
+6. PROGRAMMING LANGUAGES                               *noethervim-languages*
 
-Browse and search NoetherVim source code from within the editor.
-All commands are available as `:NoetherVim <subcommand>` and most have
-keymaps under the SearchLeader+c prefix (default: `<Space>c`; see
-|g:mapsearchleader|). Source files open as non-modifiable to prevent
-accidental edits to the distribution.
+NoetherVim describes how the projects of a language are run, tested and
+debugged. The run keys, `<F5>`, the test keys and `:NoetherVim language` all
+use this description. It is available with the language's bundle on or off.
+That bundle adds the language server and the formatter, and the debugger and
+the tests where the debug and test bundles are on too (|noethervim-bundles|).
 
-    SearchLeader+cf  `:NoetherVim files`      Browse NoetherVim source
-    SearchLeader+cg  `:NoetherVim grep`       Live grep NoetherVim source
-    SearchLeader+cu   (snacks)                 Browse user config files
-    SearchLeader+cb   `:NoetherVim bundles`    Browse bundle source files
-    SearchLeader+cl   `:NoetherVim language`   The language of this file
-    SearchLeader+cs   `:NoetherVim snippets`   Snippets: on, off, copies
-    SearchLeader+cS   `:NoetherVim snippets collections`  Snippet collections
-    SearchLeader+ct   `:NoetherVim templates`  Write user-config templates
-    `<Leader>e`      `:NoetherVim override`   Edit/create user override
-    SearchLeader+cL   (snacks)                 Lazy plugin list
-    SearchLeader+?    `:NoetherVim keymap-guide`  Keymap namespace reference
-    `<Leader>i`     (inspect)                Open init.lua for editing
+Described: Python, Rust, Go, C, C++, Java, JavaScript and TypeScript.
+Lua, Ruby, Julia, Perl, PHP, R and shell files can be run.
 
-In `:NoetherVim files`, a file with a counterpart of yours is followed by
-it (`→ lua/plugins/oil.lua`), highlighted once that file exists;
-`:NoetherVim override` from the source file opens it.
+    |noethervim-language|       what a file's language has, and lacks
+    |noethervim-running|        run a file or a project
+    |noethervim-test-adapters|  tests
+    |noethervim-debug|          debugging
+    |noethervim-own-language|   change a language, or add one
 
-Run `:NoetherVim status` to see which user override files are active.
+A guide to each language is in docs/languages/, and on the website:
+https://nathanaelsrawley.com/noethervim/languages/
 
-                                                       *noethervim-templates*
-Templates: ~
+                                                        *noethervim-language*
+`:NoetherVim language`, or SearchLeader+cl, shows for the file you are in: ~
 
-    SearchLeader+ct   `:NoetherVim templates`
+    - the compiler or interpreter and its version, or where to get it
+    - the project or environment the file belongs to, or how to start one
+    - the language server, the formatter, running, tests and debugging, each
+      with its keys below it and the command they would run
+    - the commands the bundle adds, and where to learn the language
 
-Merge the bundled `templates/<name>.example.lua` files into your config
-as `lua/<name>.lua`. The picker shows each template with `[new]` or
-`[exists]` status; press `<C-y>` on a row to write it. A floating diff
-window shows the exact change before any file is created or overwritten:
-`y` or `<CR>` accepts, `n` rejects, `q` or `<Esc>` cancels.
+`✓` is ready and `✗` is missing, with what to do about it below; the top
+line names what is missing. `○` is a bundle that is off, with a button that
+turns it on.
 
-On accept the new file opens for editing, which is what you wanted the
-template for.
-
-`<CR>` in the picker opens the source template read-only, so you can read
-one without copying anything.
-
-If the destination directory does not exist (e.g. `lua/plugins/`),
-it is created on accept.
-
-                                                         *noethervim-guide*
-Keymap namespace guide: ~
-
-    SearchLeader+?    `:NoetherVim keymap-guide`
-
-Opens a reference buffer showing all active keymaps organized by
-NoetherVim's namespace philosophy:
-
-    SearchLeader      fuzzy navigation and search (sub-grouped by topic)
-    `[` / `]`           directional navigation and option toggles (paired)
-    `<C-w>`             window and panel management
-    `g`                 goto and LSP actions
-    `Z`                 buffer management
-    `<Leader>`          global actions
-    Normal / Insert / Visual / Command-line mode sections
-
-The guide is dynamic: it reads the current keymap state, so it reflects
-active bundles, user additions, and buffer-local LSP keymaps.
-
-Press `q` to close. Press `<CR>` on any keymap line to jump to its
-source definition in the distribution or user config.
-
-                                                   *noethervim-picker-help*
-Picker key list: ~
-
-Every snacks picker binds `<F1>` to a list of the keys it defines, in both
-normal and insert mode, and says so in its title. Snacks also binds `?`,
-but only in normal mode; since pickers open with the prompt in insert
-mode, `?` typed there goes into the query instead.
-
-Where `<CR>` does something other than open what you picked, the prompt
-says which action it is -- `copy` in the registers picker, `git checkout`
-in the branch picker. Pickers that open a file or jump to a line leave the
-prompt bare, since naming the obvious would bury the ones worth reading.
-
-Dismiss the list with `<F1>` again or with `<Esc>`. `<Esc>` closes the
-picker itself only once the list is gone, so with the list open it takes
-two presses to leave.
-
-The list shows normal-mode and insert-mode mappings together, and where a
-key exists in both the normal-mode entry is the one displayed. Entries
-like `q`, `j`, `k`, `gg`, `G`, `/` and `<C-w>H/J/K/L` therefore apply to
-the results window rather than the prompt; reach it with `<A-w>`.
-
-                                            *noethervim-picker-notifications*
-Notification history: ~
-
-SearchLeader+fn lists past notifications. `<CR>` opens the one under the
-cursor in a float: the full message, wrapped, sized to fit, bordered in
-the colour of its level. `q` closes it.
-
-The float's filetype is `noethervim-notification`, so it answers to the
-q-to-close set (|noethervim-q-close|) and skips both filetype profiles.
-
-==============================================================================
-7. COMPARISON                                                *noethervim-diff*
-
-Compare your user overrides against NoetherVim defaults.
-
-    SearchLeader+ck `:NoetherVim diff keymaps`
-                    Smart picker showing all keymaps annotated with:
-                    `[CORE]`: unchanged NoetherVim default
-                    `[USER]`: keymap your config added
-                    `[OVERRIDE]`: NoetherVim or Neovim keymap you changed
-                    `[REPLACED]`: NoetherVim keymap something else took,
-                    a plugin in most cases; one Neovim cannot trace, such
-                    as a string mapping made in `vim.schedule()`, lands
-                    here even when it is yours
-                    `[DELETED]`: NoetherVim or Neovim keymap you removed,
-                    with `vim.keymap.del` or `{ lhs, false }` in a spec
-                    A second column names the bundle or plugin a keymap
-                    came from (`latex`, `debug`, `yanky`, ...) and stays
-                    blank for core and user keymaps. The name is
-                    searchable, so typing `latex` narrows the list to that
-                    bundle.
-                    `<CR>` opens the file and line that defined the key,
-                    or the line of yours that deleted it. `[OVERRIDE]`
-                    and `[REPLACED]` rows end with what the key did
-                    before (`was: ...`), and `<C-o>` opens NoetherVim's
-                    own definition of it.
-                    Space types `␣`, which stands for a space anywhere in
-                    a row: `␣ff` finds a SearchLeader key, and `open␣quick`
-                    a description.
-                    Keymaps set by third-party plugins (surround, mini.ai,
-                    marks, ...) are hidden by default, since they are not
-                    NoetherVim's to explain; `<C-x>` toggles them in and
-                    out, tagged `[PLUGIN]`. On one of those, `<CR>`
-                    opens the spec file that installs the plugin rather
-                    than the plugin's own
-                    source: the spec is where you add `opts` or `keys` to
-                    change or disable the key, and the plugin's tree is
-                    overwritten on update. When the plugin cannot be
-                    identified, `<CR>` says so instead of guessing.
-                    Neovim's own defaults and `<Plug>` handles are never
-                    listed. Use SearchLeader+fk for a plain search over
-                    every key currently mapped.
-                    Buffer-local keymaps, marked `(buffer)`, are those of
-                    the buffer the picker was opened from, so LSP keymaps
-                    appear only when a server is attached there.
-                    Plugins that have not loaded yet have not registered
-                    their keymaps, so the list grows as a session goes on.
-
-    SearchLeader+co `:NoetherVim diff options`
-                    Smart picker showing all tracked options (the set of
-                    options NoetherVim explicitly configures) annotated with:
-                    `[CORE]`: unchanged NoetherVim default
-                    `[OVERRIDE]`: option you changed in lua/options.lua
-
-    SearchLeader+ca `:NoetherVim diff autocmds`
-                    Smart picker showing every augroup NoetherVim
-                    declares, annotated with:
-                    `[CORE]`: unchanged NoetherVim default
-                    `[OVERRIDE]`: augroup you replaced from your config
-                    `[CLEARED]`: augroup you emptied and did not refill
-                    `[INACTIVE]`: not in use this session, because the
-                    bundle is off or the plugin has not loaded. Expected,
-                    not a problem.
-                    `[USER]`: augroup you added
-                    Overriding an autocommand means clearing its augroup
-                    and re-registering, so this is the view that tells you
-                    whether that worked. `<CR>` opens the file and line
-                    that registered the handler.
-
-    SearchLeader+cd `:NoetherVim diff`
-                    Picker over the NoetherVim files a file of yours can
-                    change (the ones `:NoetherVim override` opens), across
-                    Core, Plugin, Bundle, and LSP categories. Each entry
-                    shows whether a user override exists. Selecting a
-                    module opens the upstream file (readonly) and user
-                    override in a side-by-side vertical split.
-                    Also accepts a direct argument:
-                    `:NoetherVim diff snacks`
-
-==============================================================================
-8. TOGGLING                                                *noethervim-toggle*
-
-Disable all user overrides for debugging.
-
-Environment variable (before starting Neovim): >bash
-    NOETHERVIM_NO_USER=1 nvim
-<
-Setting the variable is the switch, whatever its value: `0` or an empty
-value turns your files off too.
-
-Vim global (set in init.lua before lazy.setup): >lua
-    vim.g.noethervim_no_user = true
-<
-When active, nothing in your config directory runs or is read except
-`init.lua` itself: no `lua/config.lua` or hook file, no spec from
-`lua/plugins/` (the conditional import in init.lua.example), none of
-your `plugin/`, `after/` or `ftplugin/` files, and none of your LuaSnip
-snippets, preamble library or spellfile. `:checkhealth noethervim` says so.
-
-This is NOT a runtime toggle; restart Neovim to apply.
-
-Check current status: `:NoetherVim status`
-
-                                                        *noethervim-dashboard*
-The startup dashboard: ~
-
-`nvim` with no file opens the Snacks dashboard. Each entry shows its key;
-`l` opens lazy.nvim, as `<C-w>ll` does from anywhere; `.` opens Oil
-on the working directory, as `:e .` does. `:Dashboard` brings it back
-later without closing your buffers. A bundle can add an
-entry (named-sessions adds Sessions).
-
-The entries show no icons. `dashboard.icons` in `lua/config.lua`
-puts them in, NoetherVim's or your own by entry key: >lua
-    -- lua/config.lua: NoetherVim's icons
-    return { dashboard = { icons = true } }
-    -- or NoetherVim's, with your own for f and q
-    return { dashboard = { icons = { f = "F", q = "Q" } } }
-<
-While it is off, no entry shows an icon, not even one you give an entry
-in your own snacks spec. See |noethervim-user-config-data|.
-
-The dashboard is a snacks.nvim feature, turned off in its options: >lua
-    -- lua/plugins/snacks.lua
-    return { "folke/snacks.nvim", opts = { dashboard = { enabled = false } } }
-<
-`nvim` then opens straight into an empty buffer.
-
-                                                    *noethervim-auto-install*
-Declining toolchain auto-install: ~
-
-Enabling a bundle is how you ask for the tools it drives. A language
-bundle names its language server, formatter, linter and debug adapter,
-and NoetherVim fetches through Mason whatever is missing, the same way
-language servers have always arrived. Enabling `languages/rust` together
-with `tools/debug` gets you codelldb; `languages/python` gets you black.
-
-To decline, set this in your init.lua before `lazy.setup`: >lua
-    vim.g.noethervim_auto_install = false
-<
-No tool, server or parser is then fetched on your behalf. Bundles still
-declare what they need, `:checkhealth noethervim` still names the tools and
-parsers missing, and `:Mason` still installs on request. What a plugin
-downloads or builds for itself is part of installing it: `build = false` in
-a spec of yours for the plugin declines that. Set this when a toolchain is managed
-outside the editor, by Nix, by system packages, or by a project-local
-environment, where a second copy under Mason is at best redundant and at
-worst a version you did not choose.
-
-Language servers in lspconfig's `ensure_installed` are covered too: with
-the flag set, install them with `:Mason`. So are treesitter parsers, both
-the ones core and your bundles list and the one for each filetype you
-open: install them with `:TSInstall`, and `:checkhealth noethervim` lists
-the ones missing.
-
-==============================================================================
-9. KEYMAP NAMESPACES                     *noethervim-keymaps* *neothervim-keymaps*
-
-NoetherVim groups keymaps by prefix. Press any prefix and wait for
-which-key to show available actions, or use SearchLeader+fk to search
-all keymaps interactively.
-
-This section covers the scheme and the keys that need explaining.
-SearchLeader+? lists the keys with a description that are active in the
-buffer you are in, read from the running editor, and SearchLeader+fk
-searches every active mapping. Most bindings that replaced a Vim default
-are argued for individually, with a standalone snippet, at:
-    https://nathanaelsrawley.com/noethervim/guides/notable-keybindings/
-
-The which-key popup appears 1500 ms after a prefix key. That wait is
-which-key's `delay`, and 'timeoutlen' is set to match, so the prefix is
-not abandoned before the popup shows. To shorten both: >lua
-    -- lua/options.lua
-    vim.o.timeoutlen = 500
-
-    -- lua/plugins/whichkey.lua
-    return { "which-key.nvim", opts = { delay = 500 } }
-<
-
-Prefixes: ~
-                                                        *noethervim-space*
-                                                        *noethervim-mapsearchleader*
-    `SearchLeader`      Search & navigation (default: `<Space>`)
-                      f(ind)  g(rep)  G(it)  l(sp)  d(iagnostics)
-                      c(onfig)  D(ebug)  e(ditor files)
-                      o(bsidian)  w(iki)
-                      Configurable via |g:mapsearchleader|.
-                                                        *noethervim-leader*
-    `<Leader>` (\)      Global actions
-                      y/Y/p/P (clipboard)  f(ormat)  h(unk)  d(ebug)
-                      t(est)  r(un/REPL)  R(efactor)  m(inimap)  b(ox)
-                      a(i)  z(en)  H(arpoon add)
-                                                        *noethervim-localleader*
-    `<LocalLeader>` (,) Filetype-specific actions
-                      LaTeX: vimtex commands, image paste,
-                      p(reamble): pn new document from a template,
-                      pf fragment, pt edit templates, ps save as one
-                      Neorg: wiki navigation
-                                                        *noethervim-ctrl-w*
-    `<C-w>`             Windows & panels
-                      l(azy)  s(tatusline)  t(erminal)  F(ugit2)
-                      Q (diagnostics list)  <C-q> (quickfix)
-                      [d / ]d (diffview)  <C-h> (harpoon)  <C-e> (explorer)
-                      <C-o> (Oil)
-                                                        *noethervim-g*
-    `g`                 LSP & go-to
-                      gd(efinition)  gD(eclaration)  gR(eferences float)
-                      gt(ype def)  gi(mplementation)  gs(ignature)
-                      gl(diagnostics)  go(utline)  gy(ank type at cursor)
-                      gr* = Neovim 0.12 defaults (grr/grn/gra…)
-                      gz / gZ (capitalize, see |noethervim-case|)
-                      SearchLeader+li / +lO (call hierarchy in/out)
-                                                        *noethervim-brackets*
-    `[x` / `]x`         Directional navigation
-                      d(iagnostic)  t(ab)  b(uffer)  f(ile)
-                      q(uickfix)
-                      T(odo)  e(xchange line)  <Space>(blank line)
-                                                        *noethervim-option-toggles*
-    `[ox` / `]ox`       Toggle options
-                      w(rap)  s(pell)  n(umbers)  r(elative)  h(lsearch)
-                      L(SP)  b(ackground)  c(ursorline)  l(ist)  t(extwidth)
-                      i(gnorecase)  I(lluminate)  T(reeSitter)
-                      D(irty whitespace/tidy)  G(uide column/deadcolumn)
-                      G is off by default; toggle persists across sessions
-                      (stored in stdpath("state")).
-                      `[oC`/`]oC` toggle blink.cmp completion on/off
-                      `[om`/`]om` toggle inline math
-                      (|noethervim-inline-math|)
-                                                        *noethervim-Z*
-    `Z`                 Closing things, arranged as a grid. Rows say how
-                      much you are willing to lose; columns say what you
-                      are closing. Vim's own `ZZ` and `ZQ` are the bottom
-                      and top of the first column.
-
-                                    this window    everything     this buffer
-                      force         `ZQ`  :q!      `ZW`  :qa!     `ZE`  :bd!
-                      refuse dirty  `ZA`  :q       `ZS`  :qa      `ZD`  :bd
-                      save first    `ZZ`  :x       `ZX`  :wa|qa!  `ZC`  :w|bd
-
-                      `ZQ` and `ZZ` are Vim defaults, listed for the shape.
-                      `ZW` is the "kill nvim" key; `ZX` is the one that saves
-                      every buffer it can before forcing out.
+What stands in brackets, `[Install]`, is a button: `<Tab>` goes to the next
+one and `<CR>` selects it. It turns a bundle on, opens a page, or opens a
+terminal with the command typed, for you to read and run. `<CR>` on a key
+presses that key. `r` refreshes, `q` closes.
+`:NoetherVim language rust` is about a language you have no file of yet.
 
                                                         *noethervim-running*
 Running code: ~
@@ -1803,6 +1480,353 @@ A CMake project to start from: ~
     framework (GoogleTest, Catch2, doctest) are also marked beside the code,
     and run one at a time:
     https://google.github.io/googletest/quickstart-cmake.html
+
+==============================================================================
+7. INSPECTION                                            *noethervim-inspect*
+
+Browse and search NoetherVim source code from within the editor.
+All commands are available as `:NoetherVim <subcommand>` and most have
+keymaps under the SearchLeader+c prefix (default: `<Space>c`; see
+|g:mapsearchleader|). Source files open as non-modifiable to prevent
+accidental edits to the distribution.
+
+    SearchLeader+cf  `:NoetherVim files`      Browse NoetherVim source
+    SearchLeader+cg  `:NoetherVim grep`       Live grep NoetherVim source
+    SearchLeader+cu   (snacks)                 Browse user config files
+    SearchLeader+cb   `:NoetherVim bundles`    Browse bundle source files
+    SearchLeader+cl   `:NoetherVim language`   The language of this file
+    SearchLeader+cs   `:NoetherVim snippets`   Snippets: on, off, copies
+    SearchLeader+cS   `:NoetherVim snippets collections`  Snippet collections
+    SearchLeader+ct   `:NoetherVim templates`  Write user-config templates
+    `<Leader>e`      `:NoetherVim override`   Edit/create user override
+    SearchLeader+cL   (snacks)                 Lazy plugin list
+    SearchLeader+?    `:NoetherVim keymap-guide`  Keymap namespace reference
+    `<Leader>i`     (inspect)                Open init.lua for editing
+
+In `:NoetherVim files`, a file with a counterpart of yours is followed by
+it (`→ lua/plugins/oil.lua`), highlighted once that file exists;
+`:NoetherVim override` from the source file opens it.
+
+Run `:NoetherVim status` to see which user override files are active.
+
+                                                       *noethervim-templates*
+Templates: ~
+
+    SearchLeader+ct   `:NoetherVim templates`
+
+Merge the bundled `templates/<name>.example.lua` files into your config
+as `lua/<name>.lua`. The picker shows each template with `[new]` or
+`[exists]` status; press `<C-y>` on a row to write it. A floating diff
+window shows the exact change before any file is created or overwritten:
+`y` or `<CR>` accepts, `n` rejects, `q` or `<Esc>` cancels.
+
+On accept the new file opens for editing, which is what you wanted the
+template for.
+
+`<CR>` in the picker opens the source template read-only, so you can read
+one without copying anything.
+
+If the destination directory does not exist (e.g. `lua/plugins/`),
+it is created on accept.
+
+                                                         *noethervim-guide*
+Keymap namespace guide: ~
+
+    SearchLeader+?    `:NoetherVim keymap-guide`
+
+Opens a reference buffer showing all active keymaps organized by
+NoetherVim's namespace philosophy:
+
+    SearchLeader      fuzzy navigation and search (sub-grouped by topic)
+    `[` / `]`           directional navigation and option toggles (paired)
+    `<C-w>`             window and panel management
+    `g`                 goto and LSP actions
+    `Z`                 buffer management
+    `<Leader>`          global actions
+    Normal / Insert / Visual / Command-line mode sections
+
+The guide is dynamic: it reads the current keymap state, so it reflects
+active bundles, user additions, and buffer-local LSP keymaps.
+
+Press `q` to close. Press `<CR>` on any keymap line to jump to its
+source definition in the distribution or user config.
+
+                                                   *noethervim-picker-help*
+Picker key list: ~
+
+Every snacks picker binds `<F1>` to a list of the keys it defines, in both
+normal and insert mode, and says so in its title. Snacks also binds `?`,
+but only in normal mode; since pickers open with the prompt in insert
+mode, `?` typed there goes into the query instead.
+
+Where `<CR>` does something other than open what you picked, the prompt
+says which action it is -- `copy` in the registers picker, `git checkout`
+in the branch picker. Pickers that open a file or jump to a line leave the
+prompt bare, since naming the obvious would bury the ones worth reading.
+
+Dismiss the list with `<F1>` again or with `<Esc>`. `<Esc>` closes the
+picker itself only once the list is gone, so with the list open it takes
+two presses to leave.
+
+The list shows normal-mode and insert-mode mappings together, and where a
+key exists in both the normal-mode entry is the one displayed. Entries
+like `q`, `j`, `k`, `gg`, `G`, `/` and `<C-w>H/J/K/L` therefore apply to
+the results window rather than the prompt; reach it with `<A-w>`.
+
+                                            *noethervim-picker-notifications*
+Notification history: ~
+
+SearchLeader+fn lists past notifications. `<CR>` opens the one under the
+cursor in a float: the full message, wrapped, sized to fit, bordered in
+the colour of its level. `q` closes it.
+
+The float's filetype is `noethervim-notification`, so it answers to the
+q-to-close set (|noethervim-q-close|) and skips both filetype profiles.
+
+==============================================================================
+8. COMPARISON                                                *noethervim-diff*
+
+Compare your user overrides against NoetherVim defaults.
+
+    SearchLeader+ck `:NoetherVim diff keymaps`
+                    Smart picker showing all keymaps annotated with:
+                    `[CORE]`: unchanged NoetherVim default
+                    `[USER]`: keymap your config added
+                    `[OVERRIDE]`: NoetherVim or Neovim keymap you changed
+                    `[REPLACED]`: NoetherVim keymap something else took,
+                    a plugin in most cases; one Neovim cannot trace, such
+                    as a string mapping made in `vim.schedule()`, lands
+                    here even when it is yours
+                    `[DELETED]`: NoetherVim or Neovim keymap you removed,
+                    with `vim.keymap.del` or `{ lhs, false }` in a spec
+                    A second column names the bundle or plugin a keymap
+                    came from (`latex`, `debug`, `yanky`, ...) and stays
+                    blank for core and user keymaps. The name is
+                    searchable, so typing `latex` narrows the list to that
+                    bundle.
+                    `<CR>` opens the file and line that defined the key,
+                    or the line of yours that deleted it. `[OVERRIDE]`
+                    and `[REPLACED]` rows end with what the key did
+                    before (`was: ...`), and `<C-o>` opens NoetherVim's
+                    own definition of it.
+                    Space types `␣`, which stands for a space anywhere in
+                    a row: `␣ff` finds a SearchLeader key, and `open␣quick`
+                    a description.
+                    Keymaps set by third-party plugins (surround, mini.ai,
+                    marks, ...) are hidden by default, since they are not
+                    NoetherVim's to explain; `<C-x>` toggles them in and
+                    out, tagged `[PLUGIN]`. On one of those, `<CR>`
+                    opens the spec file that installs the plugin rather
+                    than the plugin's own
+                    source: the spec is where you add `opts` or `keys` to
+                    change or disable the key, and the plugin's tree is
+                    overwritten on update. When the plugin cannot be
+                    identified, `<CR>` says so instead of guessing.
+                    Neovim's own defaults and `<Plug>` handles are never
+                    listed. Use SearchLeader+fk for a plain search over
+                    every key currently mapped.
+                    Buffer-local keymaps, marked `(buffer)`, are those of
+                    the buffer the picker was opened from, so LSP keymaps
+                    appear only when a server is attached there.
+                    Plugins that have not loaded yet have not registered
+                    their keymaps, so the list grows as a session goes on.
+
+    SearchLeader+co `:NoetherVim diff options`
+                    Smart picker showing all tracked options (the set of
+                    options NoetherVim explicitly configures) annotated with:
+                    `[CORE]`: unchanged NoetherVim default
+                    `[OVERRIDE]`: option you changed in lua/options.lua
+
+    SearchLeader+ca `:NoetherVim diff autocmds`
+                    Smart picker showing every augroup NoetherVim
+                    declares, annotated with:
+                    `[CORE]`: unchanged NoetherVim default
+                    `[OVERRIDE]`: augroup you replaced from your config
+                    `[CLEARED]`: augroup you emptied and did not refill
+                    `[INACTIVE]`: not in use this session, because the
+                    bundle is off or the plugin has not loaded. Expected,
+                    not a problem.
+                    `[USER]`: augroup you added
+                    Overriding an autocommand means clearing its augroup
+                    and re-registering, so this is the view that tells you
+                    whether that worked. `<CR>` opens the file and line
+                    that registered the handler.
+
+    SearchLeader+cd `:NoetherVim diff`
+                    Picker over the NoetherVim files a file of yours can
+                    change (the ones `:NoetherVim override` opens), across
+                    Core, Plugin, Bundle, and LSP categories. Each entry
+                    shows whether a user override exists. Selecting a
+                    module opens the upstream file (readonly) and user
+                    override in a side-by-side vertical split.
+                    Also accepts a direct argument:
+                    `:NoetherVim diff snacks`
+
+==============================================================================
+9. TOGGLING                                                *noethervim-toggle*
+
+Disable all user overrides for debugging.
+
+Environment variable (before starting Neovim): >bash
+    NOETHERVIM_NO_USER=1 nvim
+<
+Setting the variable is the switch, whatever its value: `0` or an empty
+value turns your files off too.
+
+Vim global (set in init.lua before lazy.setup): >lua
+    vim.g.noethervim_no_user = true
+<
+When active, nothing in your config directory runs or is read except
+`init.lua` itself: no `lua/config.lua` or hook file, no spec from
+`lua/plugins/` (the conditional import in init.lua.example), none of
+your `plugin/`, `after/` or `ftplugin/` files, and none of your LuaSnip
+snippets, preamble library or spellfile. `:checkhealth noethervim` says so.
+
+This is NOT a runtime toggle; restart Neovim to apply.
+
+Check current status: `:NoetherVim status`
+
+                                                        *noethervim-dashboard*
+The startup dashboard: ~
+
+`nvim` with no file opens the Snacks dashboard. Each entry shows its key;
+`l` opens lazy.nvim, as `<C-w>ll` does from anywhere; `.` opens Oil
+on the working directory, as `:e .` does. `:Dashboard` brings it back
+later without closing your buffers. A bundle can add an
+entry (named-sessions adds Sessions).
+
+The entries show no icons. `dashboard.icons` in `lua/config.lua`
+puts them in, NoetherVim's or your own by entry key: >lua
+    -- lua/config.lua: NoetherVim's icons
+    return { dashboard = { icons = true } }
+    -- or NoetherVim's, with your own for f and q
+    return { dashboard = { icons = { f = "F", q = "Q" } } }
+<
+While it is off, no entry shows an icon, not even one you give an entry
+in your own snacks spec. See |noethervim-user-config-data|.
+
+The dashboard is a snacks.nvim feature, turned off in its options: >lua
+    -- lua/plugins/snacks.lua
+    return { "folke/snacks.nvim", opts = { dashboard = { enabled = false } } }
+<
+`nvim` then opens straight into an empty buffer.
+
+                                                    *noethervim-auto-install*
+Declining toolchain auto-install: ~
+
+Enabling a bundle is how you ask for the tools it drives. A language
+bundle names its language server, formatter, linter and debug adapter,
+and NoetherVim fetches through Mason whatever is missing, the same way
+language servers have always arrived. Enabling `languages/rust` together
+with `tools/debug` gets you codelldb; `languages/python` gets you black.
+
+To decline, set this in your init.lua before `lazy.setup`: >lua
+    vim.g.noethervim_auto_install = false
+<
+No tool, server or parser is then fetched on your behalf. Bundles still
+declare what they need, `:checkhealth noethervim` still names the tools and
+parsers missing, and `:Mason` still installs on request. What a plugin
+downloads or builds for itself is part of installing it: `build = false` in
+a spec of yours for the plugin declines that. Set this when a toolchain is managed
+outside the editor, by Nix, by system packages, or by a project-local
+environment, where a second copy under Mason is at best redundant and at
+worst a version you did not choose.
+
+Language servers in lspconfig's `ensure_installed` are covered too: with
+the flag set, install them with `:Mason`. So are treesitter parsers, both
+the ones core and your bundles list and the one for each filetype you
+open: install them with `:TSInstall`, and `:checkhealth noethervim` lists
+the ones missing.
+
+==============================================================================
+10. KEYMAP NAMESPACES                    *noethervim-keymaps* *neothervim-keymaps*
+
+NoetherVim groups keymaps by prefix. Press any prefix and wait for
+which-key to show available actions, or use SearchLeader+fk to search
+all keymaps interactively.
+
+This section covers the scheme and the keys that need explaining.
+SearchLeader+? lists the keys with a description that are active in the
+buffer you are in, read from the running editor, and SearchLeader+fk
+searches every active mapping. Most bindings that replaced a Vim default
+are argued for individually, with a standalone snippet, at:
+    https://nathanaelsrawley.com/noethervim/guides/notable-keybindings/
+
+The which-key popup appears 1500 ms after a prefix key. That wait is
+which-key's `delay`, and 'timeoutlen' is set to match, so the prefix is
+not abandoned before the popup shows. To shorten both: >lua
+    -- lua/options.lua
+    vim.o.timeoutlen = 500
+
+    -- lua/plugins/whichkey.lua
+    return { "which-key.nvim", opts = { delay = 500 } }
+<
+
+Prefixes: ~
+                                                        *noethervim-space*
+                                                        *noethervim-mapsearchleader*
+    `SearchLeader`      Search & navigation (default: `<Space>`)
+                      f(ind)  g(rep)  G(it)  l(sp)  d(iagnostics)
+                      c(onfig)  D(ebug)  e(ditor files)
+                      o(bsidian)  w(iki)
+                      Configurable via |g:mapsearchleader|.
+                                                        *noethervim-leader*
+    `<Leader>` (\)      Global actions
+                      y/Y/p/P (clipboard)  f(ormat)  h(unk)  d(ebug)
+                      t(est)  r(un/REPL)  R(efactor)  m(inimap)  b(ox)
+                      a(i)  z(en)  H(arpoon add)
+                                                        *noethervim-localleader*
+    `<LocalLeader>` (,) Filetype-specific actions
+                      LaTeX: vimtex commands, image paste,
+                      p(reamble): pn new document from a template,
+                      pf fragment, pt edit templates, ps save as one
+                      Neorg: wiki navigation
+                                                        *noethervim-ctrl-w*
+    `<C-w>`             Windows & panels
+                      l(azy)  s(tatusline)  t(erminal)  F(ugit2)
+                      Q (diagnostics list)  <C-q> (quickfix)
+                      [d / ]d (diffview)  <C-h> (harpoon)  <C-e> (explorer)
+                      <C-o> (Oil)
+                                                        *noethervim-g*
+    `g`                 LSP & go-to
+                      gd(efinition)  gD(eclaration)  gR(eferences float)
+                      gt(ype def)  gi(mplementation)  gs(ignature)
+                      gl(diagnostics)  go(utline)  gy(ank type at cursor)
+                      gr* = Neovim 0.12 defaults (grr/grn/gra…)
+                      gz / gZ (capitalize, see |noethervim-case|)
+                      SearchLeader+li / +lO (call hierarchy in/out)
+                                                        *noethervim-brackets*
+    `[x` / `]x`         Directional navigation
+                      d(iagnostic)  t(ab)  b(uffer)  f(ile)
+                      q(uickfix)
+                      T(odo)  e(xchange line)  <Space>(blank line)
+                                                        *noethervim-option-toggles*
+    `[ox` / `]ox`       Toggle options
+                      w(rap)  s(pell)  n(umbers)  r(elative)  h(lsearch)
+                      L(SP)  b(ackground)  c(ursorline)  l(ist)  t(extwidth)
+                      i(gnorecase)  I(lluminate)  T(reeSitter)
+                      D(irty whitespace/tidy)  G(uide column/deadcolumn)
+                      G is off by default; toggle persists across sessions
+                      (stored in stdpath("state")).
+                      `[oC`/`]oC` toggle blink.cmp completion on/off
+                      `[om`/`]om` toggle inline math
+                      (|noethervim-inline-math|)
+                                                        *noethervim-Z*
+    `Z`                 Closing things, arranged as a grid. Rows say how
+                      much you are willing to lose; columns say what you
+                      are closing. Vim's own `ZZ` and `ZQ` are the bottom
+                      and top of the first column.
+
+                                    this window    everything     this buffer
+                      force         `ZQ`  :q!      `ZW`  :qa!     `ZE`  :bd!
+                      refuse dirty  `ZA`  :q       `ZS`  :qa      `ZD`  :bd
+                      save first    `ZZ`  :x       `ZX`  :wa|qa!  `ZC`  :w|bd
+
+                      `ZQ` and `ZZ` are Vim defaults, listed for the shape.
+                      `ZW` is the "kill nvim" key; `ZX` is the one that saves
+                      every buffer it can before forcing out.
+
+Running code: see |noethervim-running|.
 
                                                           *noethervim-debug*
 Debugging: ~
@@ -2232,7 +2256,7 @@ Shadowed defaults: ~
     The cmdline becomes a one-key hop and the habit sticks fast.
 
 ------------------------------------------------------------------------------
-9.1 FILETYPE KEYMAPS                                   *noethervim-ftplugin*
+10.1 FILETYPE KEYMAPS                                  *noethervim-ftplugin*
 
 These keymaps activate only in their respective filetype, except for the
 "all filetypes" group below which applies globally.
@@ -2443,7 +2467,7 @@ Select mode in Oil: ~
 <
 
 ------------------------------------------------------------------------------
-9.2 STATUSLINE                                        *noethervim-statusline*
+10.2 STATUSLINE                                       *noethervim-statusline*
 
 NoetherVim uses heirline.nvim for its statusline. Toggle components
 with the `<C-w>B` prefix (B for bar):
@@ -2827,7 +2851,7 @@ Override the cooldown with `vim.g.heirline_recovery_ms` (default
 whose markers name them.
 
 ------------------------------------------------------------------------------
-9.3 TABLINE                                              *noethervim-tabline*
+10.3 TABLINE                                             *noethervim-tabline*
 
 NoetherVim ships a tab-based tabline (not a bufferline). Each tab shows
 its focused buffer's file icon, `project: filename` label (derived from
@@ -2893,7 +2917,7 @@ straightforward. See the example in
 <
 
 ------------------------------------------------------------------------------
-9.4 PICKERS                                                  *noethervim-pick*
+10.4 PICKERS                                                 *noethervim-pick*
 
 The keys that find files, grep and the like each open a picker verb, and
 an engine serves the verb. snacks serves every verb unless a bundle, or
@@ -2958,7 +2982,7 @@ for each new directory. `[oF` and `]oF` switch between fff and snacks for
 the session.
 
 ==============================================================================
-10. COMMANDS                                            *noethervim-commands*
+11. COMMANDS                                            *noethervim-commands*
 
 `:NoetherVim` [subcommand]    Inspection and comparison commands.
                               See |noethervim-inspect| and |noethervim-diff|.
@@ -3110,7 +3134,7 @@ Tab-completion is available for engine names and the `set` / `?`
 subcommands.
 
 ==============================================================================
-11. COMPLETION                                        *noethervim-completion*
+12. COMPLETION                                        *noethervim-completion*
 
 NoetherVim uses blink.cmp for completion. The default keybindings are
 designed around a "Tab jumps snippets, C-n/p navigates the menu" model.
@@ -3224,7 +3248,7 @@ user_config ~
     what you are offered is what the distribution will accept.
 
 ==============================================================================
-12. SNIPPETS                                             *noethervim-snippets*
+13. SNIPPETS                                             *noethervim-snippets*
 
 LuaSnip expands the snippets and snipdex decides which are on. Both are
 core. Which snippets you have, and what each one does, is in the snippet
@@ -3569,7 +3593,7 @@ lose to a conditional one of yours, and whether `snippet-policy.json` is
 readable and writable.
 
 ==============================================================================
-13. HEALTH CHECK                                         *noethervim-health*
+14. HEALTH CHECK                                         *noethervim-health*
 
 Run `:checkhealth noethervim` to verify your setup. The report has one
 group of sections per part of the setup:
@@ -3617,7 +3641,7 @@ Nerd Font presence cannot be detected at all. The check prints sample
 glyphs instead; if they render as boxes, the font is missing.
 
 ==============================================================================
-14. FAQ                                          *noethervim-faq* *neothervim-faq*
+15. FAQ                                          *noethervim-faq* *neothervim-faq*
 
 Q: How do I add a new LSP server?~
 A: Call `vim.lsp.config()` and `vim.lsp.enable()` in
