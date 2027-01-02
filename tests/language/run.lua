@@ -1135,6 +1135,46 @@ do
     if wrong then fail("card: " .. case[1], wrong .. "\n" .. text) end
   end
 end
+-- The end of a path says what it is; and the key for more is the one you have
+-- hover on.
+do
+  local card = require("noethervim.inspect.language")
+  local function check(name, got, want)
+    ran = ran + 1
+    if got ~= want then fail(name, vim.inspect(got)) end
+  end
+  for _, case in ipairs({
+    { "what fits stays", "go run .", 20, "go run ." },
+    { "a path loses its start", "~/.local/share/mise/installs/python/3.12/bin/python3 -u tmp.py", 33, "…/3.12/bin/python3 -u tmp.py" },
+    { "the longest path first", "/opt/a/tool --dir /home/me/some/long/place", 30, "/opt/a/tool --dir …/long/place" },
+    { "no path to cut", "cargo run --release --features one,two", 20, "cargo run --release…" },
+  }) do
+    check("fit: " .. case[1], card.fit(case[2], case[3]), case[4])
+  end
+  local buf = vim.api.nvim_create_buf(false, true)
+  local hover = vim.lsp.buf.hover
+  for _, case in ipairs({
+    { "nothing moved", {}, {}, "K" },
+    { "K is something else, and nothing hovers", { K = "gk" }, {}, "K" },
+    { "hover is on L too", { L = hover }, {}, "K" },
+    { "hover moved to L, by what it says", { K = "gk", L = { function() end, "hover" } }, {}, "L" },
+    { "by what it is, over what it says", { K = "gk", gh = hover, L = { function() end, "hover docs" } }, {}, "gh" },
+    { "the debugger's hover is another", { K = "gk", ["\\dh"] = { function() end, "debug hover" } }, {}, "K" },
+    { "hover on K by a server", { K = "gk" }, { K = hover }, "K" },
+    { "hover on L by a server", { K = "gk" }, { L = hover }, "L" },
+  }) do
+    for at, maps in pairs({ [case[2]] = false, [case[3]] = buf }) do
+      for lhs, to in pairs(at) do
+        local does, desc = to, nil
+        if type(to) == "table" then does, desc = to[1], to[2] end
+        vim.keymap.set("n", lhs, does, { buf = maps or nil, desc = desc })
+      end
+    end
+    check("more_key: " .. case[1], card.more_key(buf), case[4])
+    for lhs in pairs(case[2]) do vim.keymap.del("n", lhs) end
+    for lhs in pairs(case[3]) do vim.keymap.del("n", lhs, { buf = buf }) end
+  end
+end
 -- Opening a Python file asks no Python whether it is a provider, and leaves
 -- the question open for a plugin that needs the answer.
 do

@@ -37,7 +37,8 @@ read that as `lua/<file>`.
   lacks.** The compiler, the project, the language server, the formatter,
   running, tests and debugging each have a mark, and their keys below them.
   The buttons among them open a page, type a command for you, turn on a bundle
-  or begin the file's tests. `SearchLeader+cl` opens it.
+  or begin the file's tests. `SearchLeader+cl` opens it, and there `K` shows
+  the whole command a key runs.
   Each language also has a page in
   [docs/languages](docs/languages/README.md).
 - **`SearchLeader+t` finds tests in files of code** when the test bundle is on,

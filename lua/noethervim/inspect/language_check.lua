@@ -102,6 +102,16 @@ local function brief(cmd, cwd)
   return (cmd:gsub(vim.pesc(cwd .. "/"), ""):gsub(vim.pesc(vim.env.HOME or "~"), "~"):gsub("'([%w_./~:-]+)'", "%1"))
 end
 
+--- The whole of it, which can be pasted into a shell at `cwd`.
+---@param cmd string
+---@param cwd string
+---@return noethervim.CheckCommand
+local function whole(cmd, cwd)
+  return { cwd = cwd, cmd = (cmd:gsub("'([%w_./~:@+-]+)'", function(word)
+    return (word:gsub("^" .. vim.pesc(cwd .. "/"), ""):gsub("^" .. vim.pesc((vim.env.HOME or "~") .. "/"), "~/"))
+  end)) }
+end
+
 --- What a run key would do. Calls back: working it out can take a moment.
 ---@param kind "file"|"project"
 ---@param buf integer
@@ -124,7 +134,8 @@ local function run(kind, buf, lang, ctx, last, done)
   local function shows(plan)
     if plan.cmd then
       check.text = "ready"
-      check.keys[1][3] = brief(plan.cmd, plan.cwd or ctx.dir)
+      local cwd = plan.cwd or ctx.dir
+      check.keys[1][3], check.keys[1][4] = brief(plan.cmd, cwd), whole(plan.cmd, cwd)
     elseif plan.choose then
       check.text = "ready"
       check.keys[1][3] = "asks which: " .. table.concat(vim.tbl_map(function(i) return i.label end, plan.choose.items), ", ")
@@ -168,7 +179,7 @@ local function ready(kind, buf, lang, ctx, outside)
     language.tests(ctx, function(plan) mine = plan end, true, "yours")
     if mine and not mine.error then
       check.text = "all at once, with " .. mine.says
-      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(mine.cmd, mine.cwd) } }
+      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(mine.cmd, mine.cwd), whole(mine.cmd, mine.cwd) } }
       return check
     end
   end
@@ -180,11 +191,11 @@ local function ready(kind, buf, lang, ctx, outside)
         return
       end
       if own.each then
-        check.keys[2][3] = brief(own.cmd, own.cwd)
+        check.keys[2][3], check.keys[2][4] = brief(own.cmd, own.cwd), whole(own.cmd, own.cwd)
         return
       end
       check.text = "all at once, with " .. own.says
-      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(own.cmd, own.cwd) } }
+      check.keys = { { shown("<Leader>ta"), "run all the tests", brief(own.cmd, own.cwd), whole(own.cmd, own.cwd) } }
       if lang.test_file or lang.code_file then
         table.insert(check.keys, { shown("<Leader>tg"), "go to this file's tests, or back to the code" })
       end

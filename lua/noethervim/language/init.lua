@@ -51,10 +51,15 @@ local M = {}
 ---@field from? "config"|"yours"|"ours"  who said it: lua/config.lua, your language file, or NoetherVim's. Filled in
 ---@field wrong? boolean  the error is a mistake in what was written. Filled in
 
+---@class noethervim.CheckCommand
+---@field cmd string  the whole of it, as you would type it at `cwd`
+---@field cwd string
+
 ---@class noethervim.CardKey
 ---@field [1] string   the key
 ---@field [2] string   what it does
 ---@field [3]? string  with what: the command, the program
+---@field [4]? noethervim.CheckCommand  of a command: all of it
 
 ---@class noethervim.Check  one line of the language card
 ---@field id string  `toolchain`, `project`, `tests`, `debug`, ...

@@ -1362,7 +1362,9 @@ turns it on.
 What stands in brackets, `[Install]`, is a button: `<Tab>` goes to the next
 one and `<CR>` selects it. It turns a bundle on, opens a page, or opens a
 terminal with the command typed, for you to read and run. `<CR>` on a key
-presses that key. `r` refreshes, `q` closes.
+presses that key. `K` on it shows the whole command and the directory it
+runs in; if you have moved hover from `K` to another key, that key does.
+`r` refreshes, `q` closes.
 `:NoetherVim language rust` is about a language you have no file of yet.
 
                                                         *noethervim-running*
