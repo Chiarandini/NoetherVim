@@ -18,7 +18,7 @@ from there:
 
 | Feature | Information used |
 |---|---|
-| `\rc`, `\rr` | the command that runs the file or project |
+| `\rf`, `\rp`, `\rc` | the command that runs the file or project |
 | `<F5>` | the build command and the program to debug |
 | `\tt`, `\ta` | whether the project can run tests, and the command for all tests |
 | `<Space>cl`, `:checkhealth noethervim` | the state of the toolchain, project and tools |
@@ -108,5 +108,5 @@ interfaces of plugins and are more likely to break when those plugins change:
 | `lib/rust/loose.lua` | rustaceanvim |
 
 `tests/capability.sh` tests each language with its real toolchain. It runs
-weekly on GitHub and when a related file changes. Workarounds should be removed
-once the underlying issue is fixed upstream.
+weekly on GitHub, and on pull requests that change a related file. Workarounds
+should be removed once the underlying issue is fixed upstream.
